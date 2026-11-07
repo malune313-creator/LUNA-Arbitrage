@@ -10,9 +10,9 @@
 | 3 | Exploration | IMPLEMENTED BUT NOT VALIDATED | EXPLORATION_DECISIONS.md records provisional choices; benchmark and protocol evidence pending |
 | 4 | Evaluation | IMPLEMENTED BUT NOT VALIDATED | EVALUATION.md identifies feasibility, risks and no-go gates; evidence-based reassessment pending |
 | 5 | Requirements & Specification | IMPLEMENTED BUT NOT VALIDATED | REQUIREMENTS_SPECIFICATION.md contains draft testable requirements; operator approval and parameter values pending |
-| 6 | Modeling | IMPLEMENTED BUT NOT VALIDATED | MATHEMATICAL_MODEL.md defines conversion and paper-cycle models; independent test vectors and fee semantics pending |
+| 6 | Modeling | IMPLEMENTED BUT NOT VALIDATED | MATHEMATICAL_MODEL.md plus CURRENCY_AND_CYCLE_CONTRACT.md define conversion, IRR reporting contract and 3–5 leg cycle rules; runtime IRR normalization and fee semantics pending |
 | 7 | Architecture Design | IMPLEMENTED BUT NOT VALIDATED | ARCHITECTURE.md defines modular boundaries; prototype/failure-injection validation pending |
-| 8 | Engineering | IMPLEMENTED BUT NOT VALIDATED | Initial package, Decimal order-book model, depth conversion primitives, tests and CI workflow committed; CI result and broader implementation pending |
+| 8 | Engineering | IMPLEMENTED BUT NOT VALIDATED | Initial package, Decimal order-book model, depth conversion primitives, deterministic 3–5 leg cycle finder, tests and CI workflow committed; latest cycle CI runs pending |
 | 9 | Validation | NOT IMPLEMENTED | Requires local/CI test results, contract tests, static checks and independent review |
 | 10 | Problem Diagnosis & Resolution | NOT IMPLEMENTED | Requires defect register, root-cause analysis and regression evidence |
 | 11 | Integration & System Testing | NOT IMPLEMENTED | Requires end-to-end public feed → synchronized books → scan → risk → paper execution → archive/replay tests |
@@ -28,13 +28,13 @@
 - GitHub Actions test workflow for the rebuild-v2 branch.
 
 ## Important validation note
-The initial source slice has been committed to GitHub but has not yet been demonstrated green by a completed CI run. The ordering-validation defect found during review was corrected before declaring this slice validated. Do not treat a commit as a passing test.
+The order-book/conversion baseline has previously passed CI on commit dac11f3f0bac370d026074d7c2b2a3627330a829. The newest cycle-discovery commits are awaiting their own CI results. The cycle finder is not yet integrated with executable pricing, fee calculation, risk admission or paper execution. Do not treat a commit as a passing test.
 
 ## Next execution order
 1. Verify the GitHub Actions run and fix any failures.
 2. Expand unit tests for parser edge cases, fee rules, precision and minimums.
 3. Complete market identity and metadata research from official Nobitex sources.
-4. Implement graph construction and deterministic triangular cycle discovery.
-5. Implement full cycle calculations with explicit fee and rounding contracts.
+4. Extend cycle discovery tests and validate CI; then implement market graph construction and directed market-to-edge mapping.
+5. Implement full cycle calculations with explicit fee, IRR normalization and rounding contracts.
 6. Implement portfolio risk admission and paper-cycle state transitions.
 7. Build runtime orchestration only after these module contracts are stable.
