@@ -17,7 +17,7 @@ def setup():
     return cycle, markets, books, rules
 
 def policies(limit="2000"):
-    return {"freshness_policy": BookFreshnessPolicy(500, 1000, 100), "liquidity_policy": LiquidityPolicy(Decimal("1100"), Decimal("0.001")), "slippage_policy": SlippagePolicy(Decimal(limit)), "now_ms": 10000}
+    return {"freshness_policy": BookFreshnessPolicy(500, 1000, 100), "liquidity_policy": LiquidityPolicy(Decimal("3000"), Decimal("0.001")), "slippage_policy": SlippagePolicy(Decimal(limit)), "now_ms": 10000}
 
 def test_paper_admission_accepts_cycle_within_slippage_policy():
     cycle, markets, books, rules = setup()
