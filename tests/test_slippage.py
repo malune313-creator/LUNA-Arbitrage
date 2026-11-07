@@ -8,13 +8,13 @@ def book():
 
 def test_buy_slippage_consumes_asks_and_calculates_vwap():
     result = estimate_slippage(book(), ExecutionSide.BUY_BASE, Decimal("3"))
-    assert result.vwap == Decimal( (101*2+103)/3 )
+    assert result.vwap == Decimal("305") / Decimal("3")
     assert result.levels_consumed == 2
     assert result.slippage_bps > 0
 
 def test_sell_slippage_consumes_bids():
     result = estimate_slippage(book(), ExecutionSide.SELL_BASE, Decimal("3"))
-    assert result.vwap == Decimal((99*2+98)/3)
+    assert result.vwap == Decimal("296") / Decimal("3")
     assert result.slippage_bps > 0
 
 def test_rejects_insufficient_depth():
