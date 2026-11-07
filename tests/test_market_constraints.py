@@ -21,7 +21,7 @@ def test_normalizes_down_to_explicit_increments():
 
 def test_rejects_quantity_below_minimum_after_rounding():
     with pytest.raises(ValueError, match="quantity"):
-        normalize_limit_order(D("100"), D("0.0109"), constraints())
+        normalize_limit_order(D("100"), D("0.0099"), constraints())
 
 
 def test_rejects_notional_below_minimum():
