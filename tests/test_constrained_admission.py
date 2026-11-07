@@ -37,6 +37,6 @@ def test_constraints_gate_rejects_minimum_notional():
 
 def test_constraints_gate_rejects_quantity_step_mismatch():
     cycle, markets, books, rules = setup()
-    rules["BTCIRT"] = MarketConstraints(Decimal("0.01"), Decimal("0.1"), Decimal("0.001"), Decimal("0.01"))
+    rules["BTCIRT"] = MarketConstraints(Decimal("0.01"), Decimal("0.3"), Decimal("0.001"), Decimal("0.01"))
     with pytest.raises(ValueError, match="quantity step"):
         evaluate_cycle_with_constraints(cycle, Decimal("10"), markets, books, rules, **args())
