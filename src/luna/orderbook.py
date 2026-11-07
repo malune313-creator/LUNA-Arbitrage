@@ -44,12 +44,20 @@ class OrderBook:
             raise ValueError("timestamps must be positive")
         if not self.bids or not self.asks:
             raise ValueError("both bids and asks are required")
-        if any(a.price > b.price for a, b in zip(self.bids, self.bids[1:])):
+        if any(a.price < b.price for a, b in zip(self.bids, self.bids[1:])):
             raise ValueError("bids must be sorted descending")
-        if any(a.price < b.price for a, b in zip(self.asks, self.asks[1:])):
+        if any(a.price > b.price for a, b in zip(self.asks, self.asks[1:])):
             raise ValueError("asks must be sorted ascending")
         if self.best_bid >= self.best_ask:
             raise ValueError("crossed or locked order book")
+
+    @property
+    def best_bid(self) -> Decimal:
+        return self.bids[0].price
+
+    @property
+    def best_ask(self) -> Decimal:
+        return self.asks[0].price
 
 
 def parse_levels(raw: Iterable[Iterable[str]]) -> tuple[Level, ...]:
