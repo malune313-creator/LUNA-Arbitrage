@@ -97,3 +97,20 @@ A provisional choice must be reopened if:
 
 ## 5. Stage 3 status
 **IMPLEMENTED BUT NOT VALIDATED.** Alternatives and provisional decisions are documented. Decisions remain subject to official-contract tests, benchmarks, and operator approval.
+
+
+### 2.10 Maximum cycle length
+- Option A: triangle-only (3 legs).
+- Option B: unbounded multi-asset cycles.
+- Option C: bounded cycles of 3, 4, or 5 legs.
+
+**Selected decision:** Option C. Three legs are the first validation baseline; four- and five-leg cycles are in product scope but are enabled only after their independent correctness, liquidity, performance and risk tests pass. Five legs is a hard maximum. Six or more legs are rejected.
+
+### 2.11 Repeat entry on a previously completed route
+- Option A: permanently blacklist a route after one execution.
+- Option B: permit repeated entries without instance-level controls.
+- Option C: allow a fresh entry on a recurring route after full re-evaluation, while preventing duplicate concurrent execution of the same opportunity instance.
+
+**Selected decision:** Option C. A completed route can be entered again when the same characteristics recur, but each entry must use fresh synchronized books, a new opportunity/execution ID, full recalculation, available capital and current risk approval. The same opportunity instance cannot be executed twice concurrently. An incomplete prior cycle must first have its residual exposure reconciled.
+
+**Rationale:** A route is a reusable path, not a one-time signal. However, a previous profitable observation is not evidence that the next observation remains profitable.
