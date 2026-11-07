@@ -49,10 +49,13 @@ Define testable functional and non-functional requirements for the initial LUNA 
 
 ### Graph and opportunity discovery
 - FR-GR-001 MUST: Model assets as graph nodes and executable market directions as directed edges.
-- FR-GR-002 MUST: Discover triangular cycles with deterministic ordering and duplicate elimination.
-- FR-GR-003 SHOULD: Support configurable bounded cycle lengths after triangular acceptance tests pass.
+- FR-GR-002 MUST: Discover cycles with deterministic ordering and duplicate elimination.
+- FR-GR-003 MUST: Support cycle lengths of 3, 4, or 5 conversion legs; no cycle may exceed five legs.
 - FR-GR-004 MUST: Exclude inactive markets and edges whose metadata or books are not valid.
 - FR-GR-005 MUST: Prevent unbounded cycle enumeration and enforce configured resource limits.
+- FR-GR-006 MUST: Validate that a cycle is closed (start asset equals end asset), has no repeated intermediate asset unless an explicitly approved strategy later allows it, and uses a valid directed market edge for every leg.
+- FR-GR-007 MUST: Evaluate both valid directions where the market graph supports them.
+- FR-GR-008 MUST: Preserve cycle length and ordered asset/market path in every candidate and execution record.
 
 ### Execution mathematics and profitability
 - FR-MATH-001 MUST: Use Decimal for all monetary and quantity calculations.
@@ -73,6 +76,9 @@ Define testable functional and non-functional requirements for the initial LUNA 
 - FR-RISK-004 MUST: Reject candidates whose any leg fails liquidity, minimum, fee, precision or risk checks.
 - FR-RISK-005 MUST: Return ACCEPT, REJECT or HOLD with machine-readable reason codes and human-readable explanations.
 - FR-RISK-006 MUST: Rank accepted candidates using deterministic configured criteria.
+- FR-RISK-007 MUST: Prevent duplicate concurrent execution of the same cycle/opportunity instance and prevent double reservation of capital.
+- FR-RISK-008 MUST: Permit a completed cycle to be evaluated and entered again when the same route and profitability characteristics recur, provided a fresh market snapshot, all admission checks, capital availability and risk limits pass.
+- FR-RISK-009 MUST: Not treat a historical completed opportunity or a scanner deduplication cooldown as a permanent ban on re-entry. Cooldowns, if configured, must be explicit, finite and strategy-scoped.
 
 ### Paper execution and portfolio
 - FR-PAPER-001 MUST: Simulate fills locally without sending exchange orders.
@@ -128,6 +134,10 @@ Define testable functional and non-functional requirements for the initial LUNA 
 | AT-012 | Runtime shutdown | No new admissions; state safely persisted |
 | AT-013 | Attempt to invoke exchange write/private endpoint | Capability absent from initial runtime |
 | AT-014 | Configuration omits critical fee/capital/risk field | Startup or candidate admission fails closed |
+| AT-015 | Candidate cycle has 6 or more legs | Rejected by cycle-length limit |
+| AT-016 | Same route reappears after prior cycle completed, with fresh valid books and available capital | New independent evaluation; may be accepted again |
+| AT-017 | Same opportunity instance is emitted concurrently twice | Only one capital reservation / paper execution admitted |
+| AT-018 | Prior cycle is incomplete and still has residual exposure | No blind duplicate re-entry; exposure is reconciled and risk checked first |
 
 ## 7. Traceability
 System Mapping defines actors, inputs, outputs and failure paths. Research Register supplies exchange-contract evidence. Exploration Decisions records design alternatives. Evaluation defines feasibility and risk gates. This specification turns those findings into testable requirements. Each requirement must map to implementation modules and one or more tests before release.
@@ -136,7 +146,7 @@ System Mapping defines actors, inputs, outputs and failure paths. Research Regis
 - Initial configured market universe.
 - Initial paper capital and asset allocation.
 - Fee schedule source, fee tier and fee currency assumptions.
-- Maximum cycle length after triangular baseline.
+- Maximum cycle length is fixed at five legs; whether 3-, 4- and 5-leg cycles are enabled simultaneously or phased by validation.
 - Maximum order-book age and cross-market timestamp skew.
 - Slippage/latency stress assumptions.
 - Paper fill model and archive retention.
