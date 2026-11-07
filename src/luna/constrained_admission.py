@@ -26,8 +26,8 @@ def evaluate_cycle_with_constraints(cycle: ArbitrageCycle, initial_amount: Decim
         market = markets[leg.market]
         rule = constraints[leg.market]
         buying_base = leg.input_asset == market.quote_asset and leg.output_asset == market.base_asset
-        base_quantity = leg.net_output if buying_base else leg.input_amount
-        quote_notional = leg.input_amount if buying_base else leg.net_output
+        base_quantity = leg.gross_output if buying_base else leg.input_amount
+        quote_notional = leg.input_amount if buying_base else leg.gross_output
         stepped_quantity = (base_quantity / rule.quantity_step).to_integral_value(rounding="ROUND_DOWN") * rule.quantity_step
         if stepped_quantity != base_quantity:
             raise ValueError(f"{leg.market}: base quantity violates quantity step")
