@@ -12,7 +12,7 @@
 | 5 | Requirements & Specification | IMPLEMENTED BUT NOT VALIDATED | REQUIREMENTS_SPECIFICATION.md contains draft testable requirements; operator approval and parameter values pending |
 | 6 | Modeling | IMPLEMENTED BUT NOT VALIDATED | MATHEMATICAL_MODEL.md plus CURRENCY_AND_CYCLE_CONTRACT.md define conversion, IRR reporting contract and 3–5 leg cycle rules; runtime IRR normalization and fee semantics pending |
 | 7 | Architecture Design | IMPLEMENTED BUT NOT VALIDATED | ARCHITECTURE.md defines modular boundaries; prototype/failure-injection validation pending |
-| 8 | Engineering | IMPLEMENTED BUT NOT VALIDATED | Initial package, Decimal order-book model, depth conversion primitives, deterministic 3–5 leg cycle finder, initial fee-aware cycle pricing in IRR, snapshot-scoped opportunity identity/re-entry guard, directed market graph builder, tests and CI workflow committed; graph-builder CI pending |
+| 8 | Engineering | IMPLEMENTED BUT NOT VALIDATED | Initial package, Decimal order-book model, depth conversion primitives, deterministic 3–5 leg cycle finder, initial fee-aware cycle pricing in IRR, snapshot-scoped opportunity identity/re-entry guard, directed market graph builder and tests passed CI; Decimal precision/minimum-order gate committed with CI pending |
 | 9 | Validation | NOT IMPLEMENTED | Requires local/CI test results, contract tests, static checks and independent review |
 | 10 | Problem Diagnosis & Resolution | NOT IMPLEMENTED | Requires defect register, root-cause analysis and regression evidence |
 | 11 | Integration & System Testing | NOT IMPLEMENTED | Requires end-to-end public feed → synchronized books → scan → risk → paper execution → archive/replay tests |
@@ -28,13 +28,13 @@
 - GitHub Actions test workflow for the rebuild-v2 branch.
 
 ## Important validation note
-The order-book/conversion baseline has previously passed CI on commit dac11f3f0bac370d026074d7c2b2a3627330a829. Cycle discovery and its tests passed CI (runs 42426494808 and 42426496258). The initial cycle-pricing implementation and tests passed CI (runs 42426573423 and 42426576422). Opportunity identity and re-entry tests passed CI (runs 42426602116 and 42426604251). Market graph builder CI is pending. Fee support is intentionally limited to proportional fees deducted from each leg's output asset. Market precision, verified Nobitex fee semantics, risk admission and paper execution are not yet implemented. Do not treat a commit as a passing test.
+The order-book/conversion baseline has previously passed CI on commit dac11f3f0bac370d026074d7c2b2a3627330a829. Cycle discovery and its tests passed CI (runs 42426494808 and 42426496258). The initial cycle-pricing implementation and tests passed CI (runs 42426573423 and 42426576422). Opportunity identity and re-entry tests passed CI (runs 42426602116 and 42426604251). Market graph builder implementation, tests and documentation passed CI (runs 42426622363, 42426624543, 42426626525). Decimal market precision/minimum-order implementation, tests and documentation are committed; CI runs 42426727746, 42426730349 and 42426732143 are still in progress at this status update. Fee support is intentionally limited to proportional fees deducted from each leg's output asset. Market precision, verified Nobitex fee semantics, risk admission and paper execution are not yet implemented. Do not treat a commit as a passing test.
 
 ## Next execution order
-1. Verify the GitHub Actions run and fix any failures.
-2. Expand unit tests for parser edge cases, fee rules, precision and minimums.
-3. Complete market identity and metadata research from official Nobitex sources.
-4. Extend cycle discovery tests and validate CI; then implement market graph construction and directed market-to-edge mapping.
-5. Extend fee semantics only after official Nobitex fee rules are verified; implement market precision, minimums and rounding.
-6. Persist opportunity identity and atomic capital reservations; implement portfolio risk admission and paper-cycle state transitions.
-7. Build runtime orchestration only after these module contracts are stable.
+1. Verify the current precision/minimum-order CI runs and fix any failures.
+2. Add explicit market-side price rounding policy and wire precision/minimum checks into cycle feasibility without inventing exchange metadata.
+3. Complete official Nobitex market metadata and fee-contract verification.
+4. Implement freshness/skew and liquidity gates for multi-book cycle pricing.
+5. Persist opportunity identity and atomic capital reservations; implement portfolio risk admission and paper-cycle state transitions.
+6. Add REST snapshot and WebSocket synchronization adapters.
+7. Build end-to-end paper orchestration, replay, monitoring and release gates.
