@@ -30,7 +30,7 @@ Each active market creates up to two directed conversion edges:
 An edge is eligible only when market metadata and book state are valid.
 
 ### Cycle
-A cycle is an ordered sequence of directed edges that starts and ends at the same asset. The initial accepted cycle length is exactly three edges. Longer cycles remain disabled until separately validated.
+A cycle is an ordered sequence of directed edges that starts and ends at the same asset. An arbitrage cycle contains 3, 4, or 5 directed conversion edges. Five is the hard maximum; cycles with 6 or more edges are invalid. Three-leg triangles are the baseline validation case, while four- and five-leg paths must pass the same independent mathematical, liquidity, risk and integration test gates before activation. A cycle must close back to its starting asset.
 
 ## 3. Executable conversion mathematics
 
@@ -173,3 +173,43 @@ Decision output contains ACCEPT, REJECT or HOLD plus stable reason codes. Candid
 
 ## 12. Stage 6 status
 **IMPLEMENTED BUT NOT VALIDATED.** Core mathematical and state models are specified. Formula correctness must be confirmed through independently calculated test vectors and verified Nobitex fee/precision semantics before implementation acceptance.
+
+
+## 10. Cycle length and repeat-entry semantics
+
+### 10.1 Maximum cycle length
+Let a cycle be C = (e_1, e_2, ..., e_n). The supported domain is:
+- n ∈ {3, 4, 5}
+- n ≤ 5 is a hard system invariant.
+- The output asset of each edge must equal the input asset of the next edge.
+- The final output asset must equal the initial input asset.
+- Every edge must map to an active market and a valid conversion direction.
+- Intermediate-asset repetition is rejected in the baseline cycle finder to avoid loops that are not useful simple cycles.
+
+Three-leg cycles are the first validation target. Four- and five-leg cycles are supported by the model but are enabled only after their test and resource budgets are approved.
+
+### 10.2 Re-entry after a completed cycle
+A completed cycle does not permanently blacklist its route. If the same route and similar profitability characteristics appear again, LUNA may create a new independent candidate and may enter it again.
+
+Re-entry is permitted only when:
+1. The previous cycle is in a terminal COMPLETED state, or any residual exposure from an incomplete cycle has been explicitly reconciled.
+2. A fresh, valid, synchronized set of order books is captured for all legs.
+3. The entire cycle is recalculated from the new snapshot, including depth, fees, precision, minimums, slippage assumptions and net return.
+4. The candidate passes current risk, capital, inventory and exposure checks.
+5. No active execution already owns the same opportunity instance or reserved capital.
+
+A repeated route is not proof that the old price edge still exists. LUNA must never reuse a previous calculation or fill estimate as the basis for a new entry.
+
+### 10.3 Identity and deduplication
+Separate these concepts:
+- Route identity: canonical ordered cycle path (with direction).
+- Opportunity instance identity: route identity + snapshot/book versions + config/model version.
+- Execution identity: unique ID for one admitted paper execution.
+
+Deduplication may suppress duplicate processing of the same opportunity instance, but must not suppress a later opportunity instance merely because it uses the same route. A cooldown, if configured, is a finite explicit admission policy, not a permanent route blacklist.
+
+## 11. State transition constraints for repeated cycles
+- A cycle execution may transition to COMPLETED only after all required legs have met their completion conditions and final portfolio accounting is recorded.
+- A completed route may return as a fresh candidate with a new opportunity and execution ID.
+- An INCOMPLETE cycle retains its residual balances and exposure. It cannot be treated as a completed prior run or silently restarted from the original capital.
+- Capital reservation is scoped to an execution instance and released only according to the terminal-state and accounting rules.
