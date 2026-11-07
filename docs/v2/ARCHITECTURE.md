@@ -212,3 +212,7 @@ Before implementation:
 
 ## 11. Stage 7 status
 **IMPLEMENTED BUT NOT VALIDATED.** The proposed architecture and dependency boundaries are documented. Architecture validation requires interface review, failure-injection tests and a working runtime prototype.
+
+
+## 12. Repeated route execution and cycle bound
+The strategy layer must support closed cycles of 3, 4 or 5 conversion legs. Five legs is the absolute maximum. A route that completed successfully is not permanently disabled: if the route's characteristics recur, the scanner may emit a new opportunity instance. Admission must always use fresh book versions and rerun the full calculation and risk checks. The opportunity/execution instance IDs must be new. Deduplication is scoped to the same instance, not to the route forever. Active duplicates are blocked, and incomplete-cycle residual exposure must be reconciled before a new entry is considered.
