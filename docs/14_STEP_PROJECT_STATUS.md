@@ -1,60 +1,72 @@
 # LUNA — 14-Step Project Status
 
-Review baseline: 2026-11-08
-Project: Deterministic, event-driven, single-exchange Nobitex Spot triangular and multi-asset arbitrage.
-Current safety mode: public market data, historical replay, and paper simulation only. Live order placement and private-account trading are disabled.
+Review date: 2026-11-08
 
-## Executive status
+## Product boundary
 
-Increment 1.6 has a locally reviewed source package (66 cleaned files), 152 passing offline tests, and a successful compile check. The reviewed package is present in the user's ChatGPT Library as `LUNA_engineering_increment_1_6_reviewed.zip`.
+LUNA is a deterministic, event-driven, single-exchange Nobitex Spot triangular and multi-asset arbitrage research and paper-trading system. Current scope is public market data, historical replay, and local paper simulation only. Live order placement, cancellation, withdrawals, private-account trading, and cross-exchange arbitrage are out of scope. All monetary calculations use Decimal; unknown fees, precision, minimums, liquidity, or account configuration must block readiness rather than be guessed. No generative AI or LLM participates in trading decisions.
 
-Important repository discrepancy: the GitHub repository currently contains the README, .gitignore, and documentation only. The reviewed `src/luna` source tree, tests, and `pyproject.toml` are not yet committed to GitHub. The local ZIP must be synchronized to the repository before GitHub CI can validate the same artifact.
+## Current verified baseline
 
-Offline tests use deterministic fixtures/mocked transports. They do not prove live Nobitex connectivity, production synchronization, or strategy profitability. No genuine historical order-book archive has yet been collected.
+- Local reviewed package: `LUNA_engineering_increment_1_6_reviewed.zip` (66 cleaned files).
+- Offline test suite rerun in a clean extracted copy: **152 passed**.
+- Compile check: `PYTHONPATH=src python -m compileall -q src tests` passed.
+- Tests use deterministic fixtures/mocked HTTP, WebSocket, and stream transports.
+- Live Nobitex endpoint compatibility, long-duration feed stability, real archive coverage, and empirical strategy profitability are not established.
 
-## 14-step framework status
+## Repository synchronization finding
 
-| # | Stage | Status | Evidence / remaining work |
-|---|---|---|---|
-| 1 | System Mapping | Complete for Increment 1.6 | Market-data, graph, conversion, execution, risk, replay, and archive boundaries are documented in the engineering log. |
-| 2 | Research | Complete for current offline scope | Exchange assumptions and documented market-data constraints are recorded; re-check official API behavior before live-data qualification. |
-| 3 | Exploration | Complete for current increments | Deterministic alternatives and conservative partial-fill behavior are recorded. |
-| 4 | Evaluation | Complete for offline scope | Profitability and risk gates are implemented; live performance remains unmeasured. |
-| 5 | Requirements & Specification | Complete through Increment 1.6 | Increment specifications 1.0–1.6 exist. Operational monitoring and live-data acceptance criteria remain to be specified. |
-| 6 | Modeling | Complete for offline scope | Decimal accounting, market graph, cycle ledger, risk state, historical frames, and archive models are implemented. |
-| 7 | Architecture Design | Complete for Increment 1.6 | Modular `src/luna` package separates adapters, market data, fees, arbitrage, execution, risk, backtesting, and performance. |
-| 8 | Engineering | Implemented locally through Increment 1.6 | 66-file reviewed package exists locally; source has not yet been synchronized to GitHub. |
-| 9 | Validation | Passed offline baseline | 152 tests passed; compile check passed. Live API, WebSocket resynchronization, and empirical strategy validation are not covered. |
-| 10 | Problem Diagnosis & Resolution | Complete for known offline defects | Prior defects and fixes are recorded in the engineering log. New findings require regression tests. |
-| 11 | Integration & System Testing | Passed with synthetic/offline fixtures | End-to-end offline pipeline is tested; no production exchange integration claim is made. |
-| 12 | Optimization | Baseline only | Local microbenchmarks exist for selected modules; optimize only after profiling representative workloads. |
-| 13 | Completion & Release | Partial | Increment 1.6 ZIP reviewed; repository source sync, reproducible CI, release tagging, and release artifact publication remain. |
-| 14 | Monitoring | Not complete | Need market-data health telemetry, lag/staleness metrics, reconnect/resync monitoring, archive completeness, risk events, and operational alerts. |
+The GitHub repository `malune313-creator/LUNA-Arbitrage` currently contains project documentation and metadata, but the reviewed ZIP's `src/luna`, `tests`, and `pyproject.toml` source package have not yet been synchronized to the repository. Therefore the 152-test result is a local-package validation result, not a GitHub CI result.
 
-## Next controlled milestone — Increment 1.7
+## Mandatory 14-stage lifecycle
 
-1. Synchronize the exact reviewed Increment 1.6 source, tests, and packaging metadata into `LUNA-Arbitrage`.
-2. Re-run the 152-test suite from a clean checkout and add GitHub Actions CI for supported Python versions.
-3. Verify packaging and installation from the repository, not only from the local ZIP.
-4. Add a read-only Nobitex qualification run: REST market catalogue/order-book checks and WebSocket connect, subscribe, heartbeat, disconnect, reconnect, and snapshot-resynchronization checks.
-5. Record timestamps, sequence/gap behavior where available, book age, reconnect count, parse failures, and archive write failures.
-6. Collect genuine order-book snapshots to JSONL with source timestamps and provenance; do not reconstruct depth from OHLC candles.
-7. Run historical replay only after archive quality gates pass; report net fees, slippage assumptions, incomplete cycles, residual inventory, and per-asset results.
-8. Keep all order placement, cancellation, withdrawal, and private-account actions disabled.
+| # | Stage | Status | Remaining exit evidence |
+|---:|---|---|---|
+| 1 | System Mapping | Implemented, not validated | Consolidated operational map of runtime actors, data flow, and failure paths |
+| 2 | Research | Implemented, not validated | Live compatibility review and periodic fee-source refresh |
+| 3 | Exploration | Implemented, not validated | Complete alternatives/trade-off record |
+| 4 | Evaluation | Implemented, not validated | Whole-system feasibility and acceptance evaluation |
+| 5 | Requirements & Specification | Implemented, not validated | End-to-end release requirements and non-functional acceptance criteria |
+| 6 | Modeling | Implemented, not validated | Calibration against production-quality public market data |
+| 7 | Architecture Design | Implemented, not validated | Runtime/deployment design and fault-isolation validation |
+| 8 | Engineering | Implemented locally through 1.6 | Synchronize exact reviewed source, tests, and packaging metadata to GitHub |
+| 9 | Validation | Implemented, not validated | Live read-only contract tests, soak tests, clean GitHub CI |
+| 10 | Problem Diagnosis & Resolution | Implemented, not validated | Consolidated issue register and regression evidence |
+| 11 | Integration & System Testing | Not implemented | End-to-end feed → scan → profitability → risk → paper execution → archive/replay acceptance test |
+| 12 | Optimization | Implemented, not validated | Representative workload profiling and reproducible load/soak baseline |
+| 13 | Completion & Release | Not implemented | Clean install, CI, release notes, tagged paper-only release, rollback instructions |
+| 14 | Monitoring & Maintenance | Not implemented | Feed health, metrics, alerts, retention, graceful degradation, recovery and update policy |
+
+A completed increment does not mean the whole product is production-ready. Stage status must not be promoted without the listed evidence.
+
+## Implemented increments
+
+- 0.1–0.4: REST order-book ingestion, Decimal snapshots, freshness validation, WebSocket protocol/lifecycle, reconnect/resynchronization, market registry and feed hub.
+- 0.5–0.8: directed asset graph, deterministic cycle finder, public market metadata, explicit symbol mapping, precision/minimum constraints, catalog and benchmark utilities.
+- 0.9: versioned public fee schedule and received-asset fee calculation; account tier must be explicit.
+- 1.0: depth-aware executable conversion with fees and market constraints.
+- 1.1: three-leg paper-cycle orchestration and residual inventory tracking.
+- 1.2–1.3: profitability validation, candidate ranking/allocation and opportunity scanner.
+- 1.4: per-asset portfolio risk admission and conflict prevention.
+- 1.5: deterministic historical replay framework using archived order-book snapshots.
+- 1.6: read-only historical market-data collector and schema-versioned JSONL archive.
+
+## Next implementation sequence
+
+1. **Increment 1.7 — Runtime orchestration:** explicit configuration, safe startup/shutdown, public metadata/catalog refresh, feed supervision, collector lifecycle, and health reporting. Default mode remains read-only/paper-only.
+2. **Increment 1.8 — End-to-end paper pipeline:** synchronized snapshot set → graph/cycle scan → profitability → portfolio risk → paper execution → durable decision/event record. Fail closed on stale, skewed, incomplete, or conflicting data.
+3. **Increment 1.9 — Observability:** structured logs, counters, feed health, scan latency, decision reasons, archive health, graceful degradation, and bounded resource use.
+4. **Increment 2.0 — Dashboard/API:** read-only FastAPI endpoints and dashboard after runtime/event contracts stabilize. No endpoint may trigger real orders.
+5. **Increment 2.1 — Historical evidence:** collect a sufficiently long real public order-book archive, quantify coverage/data gaps/skew, replay with conservative taker assumptions, and report net results including fees, depth, slippage, and residual inventory.
+6. **Increment 2.2 — Release hardening:** packaging, CI, dependency/security review, configuration validation, backup/retention, runbooks, recovery drills, and tagged paper-only release.
 
 ## Release gates
 
-- Source and tests in GitHub match the reviewed ZIP.
-- Clean-install test passes from a fresh environment.
-- CI passes on the default branch.
-- REST/WebSocket qualification is read-only and its limitations are documented.
-- Archive integrity, freshness, completeness, and timestamp-skew checks pass.
-- Paper/replay reports are reproducible and do not claim profitability without real historical depth data.
-- Live trading remains disabled unless separately specified, reviewed, and explicitly authorized.
-
-## Non-goals
-
-- No cross-exchange arbitrage.
-- No generative-AI or LLM-based market decisions.
-- No fabricated order-book depth from candles.
-- No live orders or private-account access in this milestone.
+- Exact reviewed source and tests are synchronized to GitHub.
+- Clean install on supported Python versions and green CI.
+- Reproducible end-to-end tests cover success, stale data, timestamp skew, partial fills, rejected legs, insufficient depth, minimum-size failure, feed disconnect, and restart.
+- No exchange write/private-account capability in the release path.
+- No secrets in source, logs, fixtures, or archives.
+- Explicit fee tier/configuration and current fee-source review date.
+- Real archive coverage and backtest limitations are disclosed; no profitability claim is based only on synthetic data.
+- Operational health reporting, graceful shutdown, retention, and recovery instructions exist.
