@@ -93,3 +93,16 @@ Unknown values must remain unknown. They must not be replaced with guessed defau
 **IMPLEMENTED BUT NOT VALIDATED.** Official documentation has been reviewed and preliminary constraints recorded. No live API contract test, fee verification, or production-network stability test has been performed.
 
 Stage 2 cannot be marked COMPLETE AND TESTED until open research items that affect correctness are resolved or explicitly bounded by fail-closed requirements.
+
+
+## 5. External engineering research
+A separate source-level evaluation of relevant open-source projects is recorded in [EXTERNAL_PROJECT_RESEARCH.md](EXTERNAL_PROJECT_RESEARCH.md).
+
+Repositories reviewed:
+- Hrachia-B/triangular-arbitrage-research-system — Decimal depth simulation, book synchronization, conservative research gates and paper-only safety boundary.
+- Pann13223029/crypto-triangular-arbitrage — modular decomposition, affected-cycle scanning, virtual exchange, risk controls and state/ledger concepts; reviewed financial code uses float and must not be copied into LUNA.
+- timothim/arbitrage-engine — event-driven orchestration, telemetry and simulation boundaries; reviewed financial code uses float and includes live recovery behavior that is out of scope.
+- hummingbot/hummingbot — connector architecture reference; not selected as a wholesale dependency.
+- ccxt/ccxt — possible adapter reference only; Nobitex support and required method semantics remain to be verified.
+
+The external review is source inspection only. Third-party projects were not executed or independently benchmarked in this review. No third-party source code was copied into LUNA.
