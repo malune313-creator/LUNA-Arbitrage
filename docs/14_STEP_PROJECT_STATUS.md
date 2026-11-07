@@ -8,15 +8,16 @@ LUNA is a deterministic, event-driven, single-exchange Nobitex Spot triangular a
 
 ## Current verified baseline
 
-- Local reviewed package: `LUNA_engineering_increment_1_6_reviewed.zip` (66 cleaned files).
-- Offline test suite rerun in a clean extracted copy: **152 passed**.
+- Local reviewed Increment 1.6 package: 66 cleaned files.
+- Increment 1.7 runtime orchestration added locally: explicit market allowlist, public catalogue refresh, fail-closed market validation, collector lifecycle supervision, health snapshot, graceful shutdown.
+- Full local offline suite after Increment 1.7: **155 passed**.
 - Compile check: `PYTHONPATH=src python -m compileall -q src tests` passed.
 - Tests use deterministic fixtures/mocked HTTP, WebSocket, and stream transports.
 - Live Nobitex endpoint compatibility, long-duration feed stability, real archive coverage, and empirical strategy profitability are not established.
 
 ## Repository synchronization finding
 
-The GitHub repository `malune313-creator/LUNA-Arbitrage` currently contains project documentation and metadata, but the reviewed ZIP's `src/luna`, `tests`, and `pyproject.toml` source package have not yet been synchronized to the repository. Therefore the 152-test result is a local-package validation result, not a GitHub CI result.
+The GitHub repository `malune313-creator/LUNA-Arbitrage` contains the README and project governance/specification documents. The reviewed package's `src/luna`, `tests`, and `pyproject.toml` source package have not yet been synchronized to GitHub. Therefore the 155-test result is a local-package validation result, not a GitHub CI result.
 
 ## Mandatory 14-stage lifecycle
 
@@ -28,14 +29,14 @@ The GitHub repository `malune313-creator/LUNA-Arbitrage` currently contains proj
 | 4 | Evaluation | Implemented, not validated | Whole-system feasibility and acceptance evaluation |
 | 5 | Requirements & Specification | Implemented, not validated | End-to-end release requirements and non-functional acceptance criteria |
 | 6 | Modeling | Implemented, not validated | Calibration against production-quality public market data |
-| 7 | Architecture Design | Implemented, not validated | Runtime/deployment design and fault-isolation validation |
-| 8 | Engineering | Implemented locally through 1.6 | Synchronize exact reviewed source, tests, and packaging metadata to GitHub |
-| 9 | Validation | Implemented, not validated | Live read-only contract tests, soak tests, clean GitHub CI |
+| 7 | Architecture Design | Implemented, not validated | Deployment design and fault-isolation validation |
+| 8 | Engineering | Implemented locally through 1.7 | Synchronize exact reviewed source, tests, and packaging metadata to GitHub |
+| 9 | Validation | Offline baseline passed | Live read-only contract tests, soak tests, clean GitHub CI |
 | 10 | Problem Diagnosis & Resolution | Implemented, not validated | Consolidated issue register and regression evidence |
 | 11 | Integration & System Testing | Not implemented | End-to-end feed → scan → profitability → risk → paper execution → archive/replay acceptance test |
 | 12 | Optimization | Implemented, not validated | Representative workload profiling and reproducible load/soak baseline |
 | 13 | Completion & Release | Not implemented | Clean install, CI, release notes, tagged paper-only release, rollback instructions |
-| 14 | Monitoring & Maintenance | Not implemented | Feed health, metrics, alerts, retention, graceful degradation, recovery and update policy |
+| 14 | Monitoring & Maintenance | Basic runtime health only | Metrics, alerts, retention, graceful degradation, recovery and update policy |
 
 A completed increment does not mean the whole product is production-ready. Stage status must not be promoted without the listed evidence.
 
@@ -50,15 +51,15 @@ A completed increment does not mean the whole product is production-ready. Stage
 - 1.4: per-asset portfolio risk admission and conflict prevention.
 - 1.5: deterministic historical replay framework using archived order-book snapshots.
 - 1.6: read-only historical market-data collector and schema-versioned JSONL archive.
+- 1.7: explicit runtime configuration, public catalogue refresh, fail-closed configured-market validation, collector supervision, health reporting, and graceful shutdown.
 
 ## Next implementation sequence
 
-1. **Increment 1.7 — Runtime orchestration:** explicit configuration, safe startup/shutdown, public metadata/catalog refresh, feed supervision, collector lifecycle, and health reporting. Default mode remains read-only/paper-only.
-2. **Increment 1.8 — End-to-end paper pipeline:** synchronized snapshot set → graph/cycle scan → profitability → portfolio risk → paper execution → durable decision/event record. Fail closed on stale, skewed, incomplete, or conflicting data.
-3. **Increment 1.9 — Observability:** structured logs, counters, feed health, scan latency, decision reasons, archive health, graceful degradation, and bounded resource use.
-4. **Increment 2.0 — Dashboard/API:** read-only FastAPI endpoints and dashboard after runtime/event contracts stabilize. No endpoint may trigger real orders.
-5. **Increment 2.1 — Historical evidence:** collect a sufficiently long real public order-book archive, quantify coverage/data gaps/skew, replay with conservative taker assumptions, and report net results including fees, depth, slippage, and residual inventory.
-6. **Increment 2.2 — Release hardening:** packaging, CI, dependency/security review, configuration validation, backup/retention, runbooks, recovery drills, and tagged paper-only release.
+1. **Increment 1.8 — End-to-end paper pipeline:** synchronized snapshot set → graph/cycle scan → profitability → portfolio risk → paper execution → durable decision/event record. Fail closed on stale, skewed, incomplete, or conflicting data.
+2. **Increment 1.9 — Observability:** structured logs, counters, feed health, scan latency, decision reasons, archive health, graceful degradation, and bounded resource use.
+3. **Increment 2.0 — Dashboard/API:** read-only FastAPI endpoints and dashboard after runtime/event contracts stabilize. No endpoint may trigger real orders.
+4. **Increment 2.1 — Historical evidence:** collect a sufficiently long real public order-book archive, quantify coverage/data gaps/skew, replay with conservative taker assumptions, and report net results including fees, depth, slippage, and residual inventory.
+5. **Increment 2.2 — Release hardening:** synchronize source to GitHub, clean-install packaging, CI, dependency/security review, configuration validation, backup/retention, runbooks, recovery drills, and tagged paper-only release.
 
 ## Release gates
 
