@@ -28,4 +28,4 @@ def test_paper_admission_rejects_excessive_leg_slippage():
     cycle, markets, books, rules = setup()
     books["BTCIRT"] = OrderBook("BTCIRT", (Level(Decimal("9"), Decimal("100")),), (Level(Decimal("12"), Decimal("100")),), 9900, 9900)
     with pytest.raises(ValueError, match="slippage limit exceeded"):
-        evaluate_cycle_for_paper_execution(cycle, Decimal("10"), markets, books, rules, **policies("1"))
+        evaluate_cycle_for_paper_execution(cycle, Decimal("12"), markets, books, rules, **policies("1"))
