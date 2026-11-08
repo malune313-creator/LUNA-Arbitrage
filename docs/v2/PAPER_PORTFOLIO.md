@@ -41,3 +41,16 @@ This gate is only as complete as its configured policy: exposure is measured
 per asset in native units, not converted into IRR. A future valuation layer is
 required before a portfolio-wide cross-asset notional cap can be interpreted
 as a common-currency economic risk limit.
+
+## Atomic paper settlement
+settle_many(batch_id, settlement_id, deltas) applies signed Decimal balance
+deltas and closes the active reservation batch in one SQLite write transaction.
+Negative values debit an asset; positive values credit it. The method rejects
+unknown balances, duplicate settlement IDs with changed payloads, second
+settlement of the same batch, and any debit that would impair another active
+reservation. Identical settlement retries are idempotent. Failed settlements
+leave both balances and reservations unchanged.
+
+This records paper balance movements only. It does not prove that a real
+exchange fill occurred, compute a common-numeraire valuation for residual
+inventory, or calculate realized P&L when non-accounting assets remain.
