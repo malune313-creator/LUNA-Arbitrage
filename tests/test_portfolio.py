@@ -113,3 +113,40 @@ def test_risk_admission_counts_existing_active_batches(tmp_path):
     with pytest.raises(RiskAdmissionRejected):
         p.reserve_many_with_risk("cycle-2", {"IRR":D("100")}, policy)
     assert p.available_balance("IRR")==D("900")
+
+def test_settlement_applies_signed_deltas_and_closes_batch(tmp_path):
+    p=PaperPortfolio(tmp_path/"paper.db")
+    p.set_balance("IRR",D("1000")); p.set_balance("BTC",D("2"))
+    p.reserve_many("cycle-1",{"IRR":D("300"),"BTC":D("0.5")})
+    p.settle_many("cycle-1","settle-1",{"IRR":D("20"),"BTC":D("-0.5")})
+    assert p.available_balance("IRR")==D("1020")
+    assert p.available_balance("BTC")==D("1.5")
+    with pytest.raises(ReservationConflict):
+        p.settle_many("cycle-1","settle-2",{"IRR":D("20")})
+
+def test_settlement_is_idempotent_only_for_identical_payload(tmp_path):
+    p=PaperPortfolio(tmp_path/"paper.db")
+    p.set_balance("IRR",D("100")); p.reserve_many("c1",{"IRR":D("20")})
+    p.settle_many("c1","s1",{"IRR":D("5")})
+    p.settle_many("c1","s1",{"IRR":D("5")})
+    assert p.available_balance("IRR")==D("105")
+    with pytest.raises(ReservationConflict):
+        p.settle_many("c1","s1",{"IRR":D("6")})
+
+def test_settlement_rolls_back_if_it_impairs_another_reservation(tmp_path):
+    p=PaperPortfolio(tmp_path/"paper.db")
+    p.set_balance("IRR",D("100"))
+    p.reserve_many("cycle-1",{"IRR":D("30")})
+    p.reserve_many("cycle-2",{"IRR":D("40")})
+    with pytest.raises(InsufficientAvailableBalance):
+        p.settle_many("cycle-1","s1",{"IRR":D("-70")})
+    assert p.available_balance("IRR")==D("30")
+    p.settle_many("cycle-1","s2",{"IRR":D("-20")})
+    assert p.available_balance("IRR")==D("40")
+
+def test_settlement_failure_does_not_release_reservation(tmp_path):
+    p=PaperPortfolio(tmp_path/"paper.db")
+    p.set_balance("IRR",D("100")); p.reserve_many("c1",{"IRR":D("50")})
+    with pytest.raises(InsufficientAvailableBalance):
+        p.settle_many("c1","s1",{"DOGE":D("1")})
+    assert p.available_balance("IRR")==D("50")
