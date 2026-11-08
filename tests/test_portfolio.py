@@ -99,7 +99,7 @@ def test_missing_asset_risk_limit_holds_without_reserving(tmp_path):
     p=PaperPortfolio(tmp_path/"paper.db")
     p.set_balance("DOGE",D("100"))
     policy=RiskPolicy(max_cycle_capital=D("100"), max_total_capital=D("500"),
-        max_open_cycles=2, max_asset_exposure={"IRR":D("500")})
+        max_open_cycles=2, accounting_asset="IRR", max_asset_exposure={"IRR":D("500")})
     with pytest.raises(RiskAdmissionHold):
         p.reserve_many_with_risk("cycle-1", {"IRR":D("10"),"DOGE":D("10")}, policy)
     assert p.available_balance("DOGE")==D("100")
