@@ -11,7 +11,7 @@ Official source: https://github.com/nobitex/docs-api/blob/master/source/includes
 
 ## Normalization
 parse_nobitex_options requires an explicit market_assets map and explicit
-quote_option_codes map. It does not split concatenated market symbols by guess.
+asset_option_codes map. It does not split concatenated market symbols by guess.
 It maps pricePrecisions to price_tick, amountPrecisions to quantity_step, and
 minOrders to min_notional. Active status requires both mapped assets to appear
 in activeCurrencies.
