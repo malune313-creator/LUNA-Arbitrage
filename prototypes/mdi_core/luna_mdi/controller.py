@@ -167,7 +167,8 @@ class PathController:
             self._p1_stable_since = now
         self._p1_success_streak += 1
 
-        stable_for = now - (self._p1_stable_since or now)
+        stable_since = self._p1_stable_since if self._p1_stable_since is not None else now
+        stable_for = now - stable_since
         if (
             self._p1_success_streak >= self._failback_successes
             and stable_for >= self._failback_stability_seconds
