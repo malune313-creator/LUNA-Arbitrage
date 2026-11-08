@@ -89,7 +89,7 @@ def test_risk_rejection_does_not_reserve_any_asset(tmp_path):
     p=PaperPortfolio(tmp_path/"paper.db")
     p.set_balance("IRR",D("1000")); p.set_balance("BTC",D("2"))
     policy=RiskPolicy(max_cycle_capital=D("100"), max_total_capital=D("900"),
-        max_open_cycles=2, max_asset_exposure={"IRR":D("800"),"BTC":D("1.5")})
+        max_open_cycles=2, accounting_asset="IRR", max_asset_exposure={"IRR":D("800"),"BTC":D("1.5")})
     with pytest.raises(RiskAdmissionRejected):
         p.reserve_many_with_risk("cycle-1", {"IRR":D("300"),"BTC":D("0.5")}, policy)
     assert p.available_balance("IRR")==D("1000")
