@@ -20,7 +20,7 @@ def test_options_metadata_is_normalized_without_guessing_fees_or_min_quantity():
  assert registry.eligible()==()
 
 def test_missing_quote_mapping_leaves_minimum_notional_unknown():
- registry=parse_nobitex_options(payload(),{"BTCIRT":("BTC","IRR")},{"BTC":"btc","IRR":"rls"})
+ registry=parse_nobitex_options(payload(),{"BTCIRT":("BTC","IRR")},{"BTC":"btc"})
  assert registry.get("BTCIRT").min_notional is None
 
 def test_inactive_asset_does_not_create_active_market():
