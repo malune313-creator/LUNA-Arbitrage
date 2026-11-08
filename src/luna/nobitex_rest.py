@@ -6,6 +6,7 @@ from typing import Callable, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from luna.orderbook import OrderBook, parse_orderbook
+from luna.request_budget import SlidingWindowRequestBudget
 
 BASE_URL = "https://apiv2.nobitex.ir"
 
@@ -27,10 +28,11 @@ class NobitexRestError(RuntimeError):
     """Safe, credential-free public REST failure."""
 
 class NobitexRestClient:
-    def __init__(self, config: NobitexRestConfig = NobitexRestConfig(), *, opener: Callable = urlopen, clock_ms: Callable[[], int]):
+    def __init__(self, config: NobitexRestConfig = NobitexRestConfig(), *, opener: Callable = urlopen, clock_ms: Callable[[], int], request_budget: SlidingWindowRequestBudget | None = None):
         self._config = config
         self._opener = opener
         self._clock_ms = clock_ms
+        self._request_budget = request_budget
 
     def fetch_orderbook(self, symbol: str) -> OrderBook:
         normalized = symbol.strip().upper()
@@ -42,6 +44,8 @@ class NobitexRestClient:
             method="GET",
         )
         try:
+            if self._request_budget is not None:
+                self._request_budget.acquire()
             with self._opener(request, timeout=self._config.timeout_seconds) as response:
                 if response.status != 200:
                     raise NobitexRestError(f"Nobitex returned HTTP {response.status}")
