@@ -36,11 +36,16 @@ class PathControllerTests(unittest.TestCase):
         self.assertIsNone(c.probe_path("ws-primary", valid=True, now=10.0))
         self.assertEqual(c.snapshot().states["ws-primary"], PathState.POLICY_BLOCKED)
 
-    def test_secondary_probe_does_not_preempt_active_path(self):
+    def test_inactive_probe_does_not_preempt_active_path(self):
         c = PathController("nobitex", "orderbook", paths())
         c.report_active_result("ws-primary", valid=False, now=1.0, failure=FailureKind.TIMEOUT)
-        self.assertIsNone(c.probe_path("rest-snapshot", valid=True, now=2.0))
+        self.assertIsNone(c.probe_path("tertiary-stream", valid=True, now=2.0))
         self.assertEqual(c.active_path, "rest-snapshot")
+
+    def test_active_path_cannot_be_probed_as_standby(self):
+        c = PathController("nobitex", "orderbook", paths())
+        with self.assertRaises(ValueError):
+            c.probe_path("ws-primary", valid=True, now=1.0)
 
     def test_empty_feed_recovers_on_successful_probe(self):
         c = PathController("nobitex", "orderbook", paths())
