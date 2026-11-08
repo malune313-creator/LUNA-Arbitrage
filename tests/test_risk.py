@@ -25,7 +25,7 @@ def test_rejects_aggregate_cap():
     assert "MAX_TOTAL_CAPITAL_EXCEEDED" in result.reason_codes
 
 def test_rejects_asset_exposure_cap():
-    result=evaluate_reservation_risk({"BTC":D("0.4")},{"BTC":D("1.8")},0,policy())
+    result=evaluate_reservation_risk({"IRR":D("10"),"BTC":D("0.4")},{"IRR":D("0"),"BTC":D("1.8")},0,policy())
     assert "MAX_ASSET_EXPOSURE_EXCEEDED:BTC" in result.reason_codes
 
 def test_rejects_when_active_cycle_limit_reached():
@@ -38,7 +38,7 @@ def test_missing_policy_returns_hold():
     assert result.reason_codes == ("RISK_POLICY_MISSING",)
 
 def test_missing_asset_limit_returns_hold():
-    result=evaluate_reservation_risk({"DOGE":D("10")},{},0,policy())
+    result=evaluate_reservation_risk({"IRR":D("10"),"DOGE":D("10")},{},0,policy())
     assert result.decision is RiskDecision.HOLD
     assert result.reason_codes == ("ASSET_LIMIT_MISSING:DOGE",)
 
