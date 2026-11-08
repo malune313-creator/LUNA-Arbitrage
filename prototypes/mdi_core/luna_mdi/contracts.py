@@ -2,6 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
+from math import isfinite
 from typing import Any, AsyncIterator, Protocol
 
 class DataKind(str, Enum):
@@ -33,7 +34,7 @@ class DataEnvelope:
         for name in ("exchange", "capability", "symbol", "source_path"):
             if not getattr(self, name).strip():
                 raise ValueError(f"{name} must be non-empty")
-        if self.received_monotonic < 0:
+        if not isfinite(self.received_monotonic) or self.received_monotonic < 0:
             raise ValueError("received_monotonic must be >= 0")
         if self.source_event_time_ms is not None and self.source_event_time_ms < 0:
             raise ValueError("source_event_time_ms must be >= 0")
@@ -47,7 +48,7 @@ class FreshnessPolicy:
     max_age_seconds: float
 
     def __post_init__(self) -> None:
-        if self.max_age_seconds <= 0:
+        if not isfinite(self.max_age_seconds) or self.max_age_seconds <= 0:
             raise ValueError("max_age_seconds must be > 0")
 
 @dataclass(frozen=True, slots=True)
@@ -59,7 +60,7 @@ class FreshnessAssessment:
 def assess_freshness(envelope: DataEnvelope, *, now_monotonic: float,
                      policy: FreshnessPolicy) -> FreshnessAssessment:
     """Assess receive-age using one monotonic clock domain; never wall-clock time."""
-    if now_monotonic < 0 or now_monotonic < envelope.received_monotonic:
+    if not isfinite(now_monotonic) or now_monotonic < 0 or now_monotonic < envelope.received_monotonic:
         return FreshnessAssessment(FreshnessStatus.INVALID_TIME, None,
                                    "now precedes receive timestamp or is negative")
     age = now_monotonic - envelope.received_monotonic
