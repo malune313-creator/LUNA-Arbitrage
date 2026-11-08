@@ -1,23 +1,36 @@
-"""SQLite-backed atomic paper portfolio reservations using Decimal text values."""
+"""SQLite-backed paper ledger with atomic single- and multi-asset reservations."""
 from __future__ import annotations
+
 import sqlite3
 from contextlib import contextmanager
 from decimal import Decimal
 from pathlib import Path
+from typing import Mapping
+
 
 class ReservationConflict(RuntimeError):
     pass
 
+
 class InsufficientAvailableBalance(RuntimeError):
     pass
 
+
 class PaperPortfolio:
     """Durable local paper ledger; never connects to exchange balances."""
+
     def __init__(self, database_path: str | Path):
         self.database_path = str(database_path)
         with self._connect() as db:
             db.execute("CREATE TABLE IF NOT EXISTS balances (asset TEXT PRIMARY KEY, amount TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS reservations (reservation_id TEXT PRIMARY KEY, asset TEXT NOT NULL, amount TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('ACTIVE','RELEASED')))")
+            db.execute("CREATE TABLE IF NOT EXISTS reservation_batches (batch_id TEXT PRIMARY KEY, state TEXT NOT NULL CHECK(state IN ('ACTIVE','RELEASED')))")
+            db.execute("""CREATE TABLE IF NOT EXISTS reservation_items (
+                batch_id TEXT NOT NULL REFERENCES reservation_batches(batch_id),
+                asset TEXT NOT NULL,
+                amount TEXT NOT NULL,
+                PRIMARY KEY(batch_id, asset)
+            )""")
 
     @contextmanager
     def _connect(self):
@@ -33,17 +46,31 @@ class PaperPortfolio:
         if not asset or not amount.is_finite() or amount <= 0:
             raise ValueError("asset and finite positive amount are required")
 
+    @staticmethod
+    def _active_reserved(db: sqlite3.Connection, asset: str) -> Decimal:
+        singles = db.execute(
+            "SELECT amount FROM reservations WHERE asset=? AND state='ACTIVE'", (asset,)
+        ).fetchall()
+        batches = db.execute(
+            """SELECT i.amount FROM reservation_items i
+               JOIN reservation_batches b ON b.batch_id=i.batch_id
+               WHERE i.asset=? AND b.state='ACTIVE'""", (asset,)
+        ).fetchall()
+        return sum((Decimal(row[0]) for row in singles + batches), Decimal("0"))
+
     def set_balance(self, asset: str, amount: Decimal) -> None:
         if not asset or not amount.is_finite() or amount < 0:
             raise ValueError("asset and finite non-negative balance are required")
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            rows = db.execute("SELECT amount FROM reservations WHERE asset=? AND state='ACTIVE'", (asset,)).fetchall()
-            reserved = sum((Decimal(row[0]) for row in rows), Decimal("0"))
-            if amount < reserved:
+            if amount < self._active_reserved(db, asset):
                 db.rollback()
                 raise InsufficientAvailableBalance("new balance is below active reservations")
-            db.execute("INSERT INTO balances(asset,amount) VALUES(?,?) ON CONFLICT(asset) DO UPDATE SET amount=excluded.amount", (asset, str(amount)))
+            db.execute(
+                "INSERT INTO balances(asset,amount) VALUES(?,?) "
+                "ON CONFLICT(asset) DO UPDATE SET amount=excluded.amount",
+                (asset, str(amount)),
+            )
             db.commit()
 
     def reserve(self, reservation_id: str, asset: str, amount: Decimal) -> None:
@@ -52,35 +79,113 @@ class PaperPortfolio:
             raise ValueError("reservation_id is required")
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            existing = db.execute("SELECT asset,amount,state FROM reservations WHERE reservation_id=?", (reservation_id,)).fetchone()
+            existing = db.execute(
+                "SELECT asset,amount,state FROM reservations WHERE reservation_id=?",
+                (reservation_id,),
+            ).fetchone()
             if existing:
                 db.rollback()
                 if existing == (asset, str(amount), "ACTIVE"):
                     return
-                raise ReservationConflict("reservation id already exists with different or closed state")
+                raise ReservationConflict(
+                    "reservation id already exists with different or closed state"
+                )
             row = db.execute("SELECT amount FROM balances WHERE asset=?", (asset,)).fetchone()
-            if row is None:
-                db.rollback()
-                raise InsufficientAvailableBalance("asset balance is not configured")
-            active = db.execute("SELECT amount FROM reservations WHERE asset=? AND state='ACTIVE'", (asset,)).fetchall()
-            available = Decimal(row[0]) - sum((Decimal(item[0]) for item in active), Decimal("0"))
-            if amount > available:
+            if row is None or amount > Decimal(row[0]) - self._active_reserved(db, asset):
                 db.rollback()
                 raise InsufficientAvailableBalance("insufficient unreserved paper balance")
-            db.execute("INSERT INTO reservations VALUES(?,?,?,'ACTIVE')", (reservation_id, asset, str(amount)))
+            db.execute(
+                "INSERT INTO reservations VALUES(?,?,?,'ACTIVE')",
+                (reservation_id, asset, str(amount)),
+            )
+            db.commit()
+
+    def reserve_many(self, batch_id: str, amounts: Mapping[str, Decimal]) -> None:
+        """Atomically reserve all requested assets or reserve none.
+
+        Repeating an identical active batch is idempotent. A released batch ID
+        or a reused ID with a different asset/amount set is rejected.
+        """
+        if not batch_id:
+            raise ValueError("batch_id is required")
+        if not amounts:
+            raise ValueError("at least one asset reservation is required")
+        normalized = dict(sorted(amounts.items()))
+        for asset, amount in normalized.items():
+            self._validate(asset, amount)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                "SELECT state FROM reservation_batches WHERE batch_id=?", (batch_id,)
+            ).fetchone()
+            if existing:
+                rows = db.execute(
+                    "SELECT asset,amount FROM reservation_items WHERE batch_id=? ORDER BY asset",
+                    (batch_id,),
+                ).fetchall()
+                expected = [(asset, str(amount)) for asset, amount in normalized.items()]
+                db.rollback()
+                if existing[0] == "ACTIVE" and rows == expected:
+                    return
+                raise ReservationConflict(
+                    "batch id already exists with different payload or closed state"
+                )
+
+            # Validate every asset before inserting any reservation row.
+            for asset, amount in normalized.items():
+                row = db.execute(
+                    "SELECT amount FROM balances WHERE asset=?", (asset,)
+                ).fetchone()
+                if row is None or amount > Decimal(row[0]) - self._active_reserved(db, asset):
+                    db.rollback()
+                    raise InsufficientAvailableBalance(
+                        f"insufficient unreserved paper balance: {asset}"
+                    )
+
+            db.execute(
+                "INSERT INTO reservation_batches(batch_id,state) VALUES(?,'ACTIVE')",
+                (batch_id,),
+            )
+            db.executemany(
+                "INSERT INTO reservation_items(batch_id,asset,amount) VALUES(?,?,?)",
+                [(batch_id, asset, str(amount)) for asset, amount in normalized.items()],
+            )
             db.commit()
 
     def release(self, reservation_id: str) -> None:
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT state FROM reservations WHERE reservation_id=?", (reservation_id,)).fetchone()
+            row = db.execute(
+                "SELECT state FROM reservations WHERE reservation_id=?", (reservation_id,)
+            ).fetchone()
             if row is None:
                 db.rollback()
                 raise KeyError(reservation_id)
             if row[0] == "RELEASED":
                 db.commit()
                 return
-            db.execute("UPDATE reservations SET state='RELEASED' WHERE reservation_id=?", (reservation_id,))
+            db.execute(
+                "UPDATE reservations SET state='RELEASED' WHERE reservation_id=?",
+                (reservation_id,),
+            )
+            db.commit()
+
+    def release_many(self, batch_id: str) -> None:
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT state FROM reservation_batches WHERE batch_id=?", (batch_id,)
+            ).fetchone()
+            if row is None:
+                db.rollback()
+                raise KeyError(batch_id)
+            if row[0] == "RELEASED":
+                db.commit()
+                return
+            db.execute(
+                "UPDATE reservation_batches SET state='RELEASED' WHERE batch_id=?",
+                (batch_id,),
+            )
             db.commit()
 
     def available_balance(self, asset: str) -> Decimal:
@@ -88,5 +193,4 @@ class PaperPortfolio:
             row = db.execute("SELECT amount FROM balances WHERE asset=?", (asset,)).fetchone()
             if row is None:
                 return Decimal("0")
-            active = db.execute("SELECT amount FROM reservations WHERE asset=? AND state='ACTIVE'", (asset,)).fetchall()
-            return Decimal(row[0]) - sum((Decimal(item[0]) for item in active), Decimal("0"))
+            return Decimal(row[0]) - self._active_reserved(db, asset)
