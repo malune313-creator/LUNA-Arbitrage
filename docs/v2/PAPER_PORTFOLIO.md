@@ -27,3 +27,17 @@ preventing double allocation across the two APIs.
 
 Tests cover rollback across assets, idempotency, conflict handling, release,
 persistence, and shared balance limits.
+
+## Risk-gated atomic admission
+reserve_many_with_risk(batch_id, amounts, policy) evaluates explicit risk caps
+and inserts the reservation rows under the same SQLite BEGIN IMMEDIATE write
+transaction. It derives current reserved exposure and active batch count from
+the ledger itself, avoiding a separate stale pre-check. Explicit limit breaches
+raise RiskAdmissionRejected; missing policy coverage raises RiskAdmissionHold;
+insufficient seeded paper balance raises InsufficientAvailableBalance. All
+failure paths roll back without reserving any asset.
+
+This gate is only as complete as its configured policy: exposure is measured
+per asset in native units, not converted into IRR. A future valuation layer is
+required before a portfolio-wide cross-asset notional cap can be interpreted
+as a common-currency economic risk limit.
