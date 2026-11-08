@@ -216,3 +216,22 @@ def test_documented_candidate_is_not_selectable_until_adapter_and_contract_tests
     assert candidate.priority == RoutePriority.P1
     assert not candidate.selectable
     assert selectable_candidates("nobitex", "orderbook_stream") == ()
+
+
+def test_exhausted_routes_do_not_restart_p1_without_a_successful_probe():
+    controller = FailoverController(routes())
+    controller.start("venue")
+    controller.record_failure("venue", "venue.p1")
+    controller.record_failure("venue", "venue.p2")
+    controller.record_failure("venue", "venue.p3")
+    assert controller.is_unavailable("venue")
+    assert controller.start("venue") is None
+
+
+def test_failed_background_primary_probe_does_not_displace_active_p3():
+    controller = FailoverController(routes())
+    controller.start("venue")
+    controller.record_failure("venue", "venue.p1")
+    controller.record_failure("venue", "venue.p2")
+    assert controller.active("venue").route_id == "venue.p3"
+    assert controller.record_failure("venue", "venue.p1").route_id == "venue.p3"
