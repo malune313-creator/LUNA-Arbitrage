@@ -17,6 +17,7 @@ class RiskPolicy:
     max_cycle_capital: Decimal
     max_total_capital: Decimal
     max_open_cycles: int
+    accounting_asset: str
     max_asset_exposure: Mapping[str, Decimal]
 
     def __post_init__(self) -> None:
@@ -26,6 +27,8 @@ class RiskPolicy:
                 raise ValueError(f"{name} must be finite and positive")
         if self.max_open_cycles <= 0:
             raise ValueError("max_open_cycles must be positive")
+        if not self.accounting_asset:
+            raise ValueError("accounting_asset is required")
         if not self.max_asset_exposure:
             raise ValueError("explicit per-asset exposure limits are required")
         for asset, limit in self.max_asset_exposure.items():
@@ -65,8 +68,12 @@ def evaluate_reservation_risk(
                 raise ValueError("exposures must have asset names and finite non-negative amounts")
     reasons: list[str] = []
     explanations: list[str] = []
-    cycle_total = sum(requested.values(), Decimal("0"))
-    total_reserved = sum(current_reserved.values(), Decimal("0"))
+    if policy.accounting_asset not in requested:
+        return RiskResult(RiskDecision.HOLD, ("ACCOUNTING_ASSET_RESERVATION_MISSING",),
+                          (f"Reservation must include accounting asset {policy.accounting_asset}.",))
+    # Capital caps are denominated only in the configured accounting asset.
+    cycle_total = requested[policy.accounting_asset]
+    total_reserved = current_reserved.get(policy.accounting_asset, Decimal("0"))
     if cycle_total > policy.max_cycle_capital:
         reasons.append("MAX_CYCLE_CAPITAL_EXCEEDED")
         explanations.append("Requested cycle capital exceeds the configured cycle cap.")
