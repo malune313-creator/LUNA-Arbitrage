@@ -11,7 +11,7 @@ def payload():
 def test_options_metadata_is_normalized_without_guessing_fees_or_min_quantity():
  registry=parse_nobitex_options(payload(),
   {"BTCIRT":("BTC","IRR"),"BTCUSDT":("BTC","USDT")},
-  {"IRR":"rls","USDT":"usdt"})
+  {"BTC":"btc","IRR":"rls","USDT":"usdt"})
  irr=registry.get("BTCIRT")
  assert irr.price_tick==Decimal("10")
  assert irr.quantity_step==Decimal("0.000001")
@@ -20,12 +20,12 @@ def test_options_metadata_is_normalized_without_guessing_fees_or_min_quantity():
  assert registry.eligible()==()
 
 def test_missing_quote_mapping_leaves_minimum_notional_unknown():
- registry=parse_nobitex_options(payload(),{"BTCIRT":("BTC","IRR")},{})
+ registry=parse_nobitex_options(payload(),{"BTCIRT":("BTC","IRR")},{"BTC":"btc","IRR":"rls"})
  assert registry.get("BTCIRT").min_notional is None
 
 def test_inactive_asset_does_not_create_active_market():
  data=payload(); data["nobitex"]["activeCurrencies"]=["btc"]
- registry=parse_nobitex_options(data,{"BTCIRT":("BTC","IRR")},{"IRR":"rls"})
+ registry=parse_nobitex_options(data,{"BTCIRT":("BTC","IRR")},{"BTC":"btc","IRR":"rls"})
  assert not registry.get("BTCIRT").is_active
 
 def test_invalid_options_schema_rejected():
