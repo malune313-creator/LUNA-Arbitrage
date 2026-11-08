@@ -102,3 +102,83 @@ def test_http_status_classification_respects_rate_limits_and_access_denial():
     assert denied.failover_eligible
     assert classify_http_status(503).retryable
     assert not classify_http_status(404).failover_eligible
+
+
+import asyncio
+
+import pytest
+
+from luna_data_fabric.security import PublicEndpointPolicy, SecurityPolicyError
+from luna_data_fabric.transport import (
+    AsyncPublicHttpTransport,
+    PublicTransportError,
+)
+
+
+class FakeResponse:
+    def __init__(self, status_code, payload=None, headers=None):
+        self.status_code = status_code
+        self._payload = payload
+        self.headers = headers or {}
+
+    def json(self):
+        if isinstance(self._payload, Exception):
+            raise self._payload
+        return self._payload
+
+
+class FakeAsyncClient:
+    def __init__(self, response):
+        self.response = response
+        self.calls = []
+        self.closed = False
+
+    async def get(self, url, *, params=None, follow_redirects=False):
+        self.calls.append((url, params, follow_redirects))
+        return self.response
+
+    async def aclose(self):
+        self.closed = True
+
+
+def test_public_transport_allows_only_policy_approved_get_and_disables_redirects():
+    client = FakeAsyncClient(FakeResponse(200, {"bids": [], "asks": []}))
+    policy = PublicEndpointPolicy(frozenset({"api.example.test"}), ("/public/",))
+    transport = AsyncPublicHttpTransport(policy, _client=client)
+    payload = asyncio.run(transport.get_json("https://api.example.test/public/depth"))
+    assert payload == {"bids": [], "asks": []}
+    assert client.calls == [("https://api.example.test/public/depth", None, False)]
+    with pytest.raises(SecurityPolicyError):
+        asyncio.run(transport.get_json("https://api.example.test/publicevil/depth"))
+
+
+def test_public_transport_exposes_429_retry_after_without_retrying():
+    client = FakeAsyncClient(FakeResponse(429, {"detail": "slow down"}, {"Retry-After": "25"}))
+    policy = PublicEndpointPolicy(frozenset({"api.example.test"}), ("/public/",))
+    transport = AsyncPublicHttpTransport(policy, _client=client)
+    with pytest.raises(PublicTransportError) as error:
+        asyncio.run(transport.get_json("https://api.example.test/public/depth"))
+    assert error.value.status_code == 429
+    assert error.value.decision.retry_after_seconds == 25.0
+    assert len(client.calls) == 1
+
+
+def test_public_transport_does_not_follow_redirects():
+    client = FakeAsyncClient(FakeResponse(302, {}, {"Location": "https://other.example/path"}))
+    policy = PublicEndpointPolicy(frozenset({"api.example.test"}), ("/public/",))
+    transport = AsyncPublicHttpTransport(policy, _client=client)
+    with pytest.raises(PublicTransportError) as error:
+        asyncio.run(transport.get_json("https://api.example.test/public/depth"))
+    assert error.value.status_code == 302
+    assert client.calls[0][2] is False
+
+
+def test_endpoint_policy_rejects_prefix_confusion_encoded_traversal_and_nonstandard_port():
+    policy = PublicEndpointPolicy(frozenset({"api.example.test"}), ("/public/",))
+    for url in (
+        "https://api.example.test/publicevil/depth",
+        "https://api.example.test/public/%2e%2e/private",
+        "https://api.example.test:8443/public/depth",
+    ):
+        with pytest.raises(SecurityPolicyError):
+            policy.validate("GET", url)
