@@ -2,33 +2,75 @@ from decimal import Decimal
 import pytest
 from luna.portfolio import InsufficientAvailableBalance, PaperPortfolio, ReservationConflict
 
+D = Decimal
+
 def test_reservation_reduces_available_balance_and_release_restores_it(tmp_path):
     portfolio=PaperPortfolio(tmp_path/"paper.db")
-    portfolio.set_balance("IRR",Decimal("1000"))
-    portfolio.reserve("opp-1","IRR",Decimal("250"))
-    assert portfolio.available_balance("IRR")==Decimal("750")
+    portfolio.set_balance("IRR",D("1000"))
+    portfolio.reserve("opp-1","IRR",D("250"))
+    assert portfolio.available_balance("IRR")==D("750")
     portfolio.release("opp-1")
-    assert portfolio.available_balance("IRR")==Decimal("1000")
+    assert portfolio.available_balance("IRR")==D("1000")
 
 def test_insufficient_balance_rejected(tmp_path):
-    portfolio=PaperPortfolio(tmp_path/"paper.db"); portfolio.set_balance("IRR",Decimal("100"))
-    with pytest.raises(InsufficientAvailableBalance): portfolio.reserve("opp-1","IRR",Decimal("101"))
+    portfolio=PaperPortfolio(tmp_path/"paper.db"); portfolio.set_balance("IRR",D("100"))
+    with pytest.raises(InsufficientAvailableBalance): portfolio.reserve("opp-1","IRR",D("101"))
 
 def test_identical_active_reservation_is_idempotent(tmp_path):
-    portfolio=PaperPortfolio(tmp_path/"paper.db"); portfolio.set_balance("IRR",Decimal("100"))
-    portfolio.reserve("opp-1","IRR",Decimal("20")); portfolio.reserve("opp-1","IRR",Decimal("20"))
-    assert portfolio.available_balance("IRR")==Decimal("80")
+    portfolio=PaperPortfolio(tmp_path/"paper.db"); portfolio.set_balance("IRR",D("100"))
+    portfolio.reserve("opp-1","IRR",D("20")); portfolio.reserve("opp-1","IRR",D("20"))
+    assert portfolio.available_balance("IRR")==D("80")
 
 def test_reused_id_with_different_payload_rejected(tmp_path):
-    portfolio=PaperPortfolio(tmp_path/"paper.db"); portfolio.set_balance("IRR",Decimal("100"))
-    portfolio.reserve("opp-1","IRR",Decimal("20"))
-    with pytest.raises(ReservationConflict): portfolio.reserve("opp-1","IRR",Decimal("30"))
+    portfolio=PaperPortfolio(tmp_path/"paper.db"); portfolio.set_balance("IRR",D("100"))
+    portfolio.reserve("opp-1","IRR",D("20"))
+    with pytest.raises(ReservationConflict): portfolio.reserve("opp-1","IRR",D("30"))
 
 def test_cannot_lower_balance_below_active_reservations(tmp_path):
-    portfolio=PaperPortfolio(tmp_path/"paper.db"); portfolio.set_balance("IRR",Decimal("100"))
-    portfolio.reserve("opp-1","IRR",Decimal("80"))
-    with pytest.raises(InsufficientAvailableBalance): portfolio.set_balance("IRR",Decimal("50"))
+    portfolio=PaperPortfolio(tmp_path/"paper.db"); portfolio.set_balance("IRR",D("100"))
+    portfolio.reserve("opp-1","IRR",D("80"))
+    with pytest.raises(InsufficientAvailableBalance): portfolio.set_balance("IRR",D("50"))
 
 def test_reservation_survives_reopening_database(tmp_path):
-    path=tmp_path/"paper.db"; p=PaperPortfolio(path); p.set_balance("IRR",Decimal("100")); p.reserve("opp-1","IRR",Decimal("25"))
-    reopened=PaperPortfolio(path); assert reopened.available_balance("IRR")==Decimal("75")
+    path=tmp_path/"paper.db"; p=PaperPortfolio(path); p.set_balance("IRR",D("100")); p.reserve("opp-1","IRR",D("25"))
+    reopened=PaperPortfolio(path); assert reopened.available_balance("IRR")==D("75")
+
+def test_multi_asset_reservation_is_atomic_and_release_restores_all(tmp_path):
+    p=PaperPortfolio(tmp_path/"paper.db")
+    p.set_balance("IRR",D("1000")); p.set_balance("BTC",D("2")); p.set_balance("ETH",D("5"))
+    p.reserve_many("cycle-1", {"IRR":D("300"),"BTC":D("0.5"),"ETH":D("1.25")})
+    assert p.available_balance("IRR")==D("700")
+    assert p.available_balance("BTC")==D("1.5")
+    assert p.available_balance("ETH")==D("3.75")
+    p.release_many("cycle-1")
+    assert p.available_balance("IRR")==D("1000")
+    assert p.available_balance("BTC")==D("2")
+    assert p.available_balance("ETH")==D("5")
+
+def test_multi_asset_reservation_rolls_back_every_asset_on_failure(tmp_path):
+    p=PaperPortfolio(tmp_path/"paper.db")
+    p.set_balance("IRR",D("1000")); p.set_balance("BTC",D("1"))
+    with pytest.raises(InsufficientAvailableBalance):
+        p.reserve_many("cycle-fail", {"IRR":D("200"),"BTC":D("2")})
+    assert p.available_balance("IRR")==D("1000")
+    assert p.available_balance("BTC")==D("1")
+
+def test_multi_asset_batch_idempotency_and_conflict(tmp_path):
+    p=PaperPortfolio(tmp_path/"paper.db")
+    p.set_balance("IRR",D("1000")); p.set_balance("BTC",D("2"))
+    payload={"IRR":D("100"),"BTC":D("0.25")}
+    p.reserve_many("cycle-1",payload); p.reserve_many("cycle-1",payload)
+    assert p.available_balance("IRR")==D("900")
+    with pytest.raises(ReservationConflict):
+        p.reserve_many("cycle-1", {"IRR":D("100"),"BTC":D("0.5")})
+    p.release_many("cycle-1")
+    with pytest.raises(ReservationConflict):
+        p.reserve_many("cycle-1",payload)
+
+def test_single_and_multi_asset_reservations_share_balance_limits(tmp_path):
+    p=PaperPortfolio(tmp_path/"paper.db")
+    p.set_balance("IRR",D("100"))
+    p.reserve("single", "IRR", D("40"))
+    with pytest.raises(InsufficientAvailableBalance):
+        p.reserve_many("batch", {"IRR":D("61")})
+    assert p.available_balance("IRR")==D("60")
