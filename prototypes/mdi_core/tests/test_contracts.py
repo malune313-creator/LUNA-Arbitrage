@@ -30,6 +30,14 @@ class ContractTests(unittest.TestCase):
                          source_path="ws", kind=DataKind.SNAPSHOT,
                          received_monotonic=1.0, payload={})
 
+    def test_non_finite_timestamps_are_rejected(self):
+        with self.assertRaises(ValueError):
+            DataEnvelope(exchange="nobitex", capability="orderbook", symbol="BTCIRT",
+                         source_path="ws", kind=DataKind.UPDATE,
+                         received_monotonic=float("nan"), payload={})
+        with self.assertRaises(ValueError):
+            FreshnessPolicy(max_age_seconds=float("inf"))
+
     def test_envelope_rejects_negative_sequence(self):
         with self.assertRaises(ValueError):
             DataEnvelope(exchange="nobitex", capability="orderbook", symbol="BTCIRT",
