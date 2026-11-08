@@ -1,6 +1,7 @@
 """SQLite-backed atomic paper portfolio reservations using Decimal text values."""
 from __future__ import annotations
 import sqlite3
+from contextlib import contextmanager
 from decimal import Decimal
 from pathlib import Path
 
@@ -18,10 +19,14 @@ class PaperPortfolio:
             db.execute("CREATE TABLE IF NOT EXISTS balances (asset TEXT PRIMARY KEY, amount TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS reservations (reservation_id TEXT PRIMARY KEY, asset TEXT NOT NULL, amount TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('ACTIVE','RELEASED')))")
 
+    @contextmanager
     def _connect(self):
         db = sqlite3.connect(self.database_path, timeout=10, isolation_level=None)
-        db.execute("PRAGMA foreign_keys = ON")
-        return db
+        try:
+            db.execute("PRAGMA foreign_keys = ON")
+            yield db
+        finally:
+            db.close()
 
     @staticmethod
     def _validate(asset: str, amount: Decimal) -> None:
