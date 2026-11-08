@@ -27,7 +27,7 @@ def _decimal_field(mapping: Mapping, key: str, label: str) -> Decimal | None:
 def parse_nobitex_options(
     payload: Mapping,
     market_assets: Mapping[str, tuple[str,str]],
-    quote_option_codes: Mapping[str,str],
+    asset_option_codes: Mapping[str,str],
 ) -> MarketRegistry:
     """Normalize supplied market pairs using explicit asset and quote-code maps.
 
@@ -50,14 +50,14 @@ def parse_nobitex_options(
     active_set={str(item).upper() for item in active}
     markets=[]
     for symbol,(base,quote) in sorted(market_assets.items()):
-        quote_code=quote_option_codes.get(quote)
+        quote_code=asset_option_codes.get(quote)
         min_notional=_decimal_field(minimums,quote_code,"min order value") if quote_code else None
         markets.append(MarketMetadata(
             symbol=symbol,
             base_asset=base,
             quote_asset=quote,
             is_spot=True,
-            is_active=base.upper() in active_set and quote.upper() in active_set,
+            is_active=(asset_option_codes.get(base, base.lower()).upper() in active_set\n                      and asset_option_codes.get(quote, quote.lower()).upper() in active_set),
             fee_rate=None,
             price_tick=_decimal_field(price,symbol,"price precision"),
             quantity_step=_decimal_field(amount,symbol,"amount precision"),
