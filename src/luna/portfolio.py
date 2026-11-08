@@ -7,12 +7,22 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Mapping
 
+from luna.risk import RiskDecision, RiskPolicy, evaluate_reservation_risk
+
 
 class ReservationConflict(RuntimeError):
     pass
 
 
 class InsufficientAvailableBalance(RuntimeError):
+    pass
+
+
+class RiskAdmissionRejected(RuntimeError):
+    pass
+
+
+class RiskAdmissionHold(RuntimeError):
     pass
 
 
@@ -142,6 +152,67 @@ class PaperPortfolio:
                         f"insufficient unreserved paper balance: {asset}"
                     )
 
+            db.execute(
+                "INSERT INTO reservation_batches(batch_id,state) VALUES(?,'ACTIVE')",
+                (batch_id,),
+            )
+            db.executemany(
+                "INSERT INTO reservation_items(batch_id,asset,amount) VALUES(?,?,?)",
+                [(batch_id, asset, str(amount)) for asset, amount in normalized.items()],
+            )
+            db.commit()
+
+    def reserve_many_with_risk(
+        self, batch_id: str, amounts: Mapping[str, Decimal], policy: RiskPolicy
+    ) -> None:
+        """Check risk and reserve the whole batch in the same SQLite write lock."""
+        if not batch_id:
+            raise ValueError("batch_id is required")
+        if not amounts:
+            raise ValueError("at least one asset reservation is required")
+        normalized = dict(sorted(amounts.items()))
+        for asset, amount in normalized.items():
+            self._validate(asset, amount)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                "SELECT state FROM reservation_batches WHERE batch_id=?", (batch_id,)
+            ).fetchone()
+            if existing:
+                rows = db.execute(
+                    "SELECT asset,amount FROM reservation_items WHERE batch_id=? ORDER BY asset",
+                    (batch_id,),
+                ).fetchall()
+                expected = [(asset, str(amount)) for asset, amount in normalized.items()]
+                db.rollback()
+                if existing[0] == "ACTIVE" and rows == expected:
+                    return
+                raise ReservationConflict(
+                    "batch id already exists with different payload or closed state"
+                )
+
+            assets = [row[0] for row in db.execute("SELECT asset FROM balances").fetchall()]
+            current = {asset: self._active_reserved(db, asset) for asset in assets}
+            active_cycles = db.execute(
+                "SELECT COUNT(*) FROM reservation_batches WHERE state='ACTIVE'"
+            ).fetchone()[0]
+            result = evaluate_reservation_risk(normalized, current, active_cycles, policy)
+            if result.decision is RiskDecision.HOLD:
+                db.rollback()
+                raise RiskAdmissionHold(";".join(result.reason_codes))
+            if result.decision is RiskDecision.REJECT:
+                db.rollback()
+                raise RiskAdmissionRejected(";".join(result.reason_codes))
+
+            for asset, amount in normalized.items():
+                row = db.execute(
+                    "SELECT amount FROM balances WHERE asset=?", (asset,)
+                ).fetchone()
+                if row is None or amount > Decimal(row[0]) - self._active_reserved(db, asset):
+                    db.rollback()
+                    raise InsufficientAvailableBalance(
+                        f"insufficient unreserved paper balance: {asset}"
+                    )
             db.execute(
                 "INSERT INTO reservation_batches(batch_id,state) VALUES(?,'ACTIVE')",
                 (batch_id,),
