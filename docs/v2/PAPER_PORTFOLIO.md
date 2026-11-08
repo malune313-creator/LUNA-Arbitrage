@@ -1,5 +1,29 @@
 # Persistent Paper Portfolio and Atomic Reservations
 
-PaperPortfolio uses SQLite transactions with BEGIN IMMEDIATE to serialize reservation writes. Monetary values are stored as decimal strings and parsed with Decimal; binary floating point is not used. A reservation ID is idempotent only when its asset, amount and ACTIVE state match exactly. Reuse with a different payload or closed reservation is rejected.
+PaperPortfolio uses SQLite transactions with BEGIN IMMEDIATE. Monetary values
+are stored as decimal strings and parsed with Decimal; binary floating point is
+not used. Balances are manually seeded paper balances, never exchange balances.
 
-Balances are manually seeded paper balances, not exchange balances. Reservations reduce available balance but do not debit the ledger; release restores availability. This first slice does not yet settle fills, book realized P&L, handle multi-asset atomic cycle reservations, or recover partially completed routes. Do not use it as a live portfolio.
+## Single-asset reservations
+A reservation ID is idempotent only when its asset, amount and ACTIVE state
+match exactly. Reuse with a different payload or closed reservation is rejected.
+
+## Multi-asset atomic reservations
+reserve_many(batch_id, amounts) validates all assets and available balances
+inside one write transaction before inserting any rows. If any asset is missing
+or insufficient, the whole batch rolls back. Identical active batches are
+idempotent; changed payloads and reuse after release are rejected.
+release_many releases every asset reservation in the batch atomically.
+Single and batch reservations share the same available-balance calculation,
+preventing double allocation across the two APIs.
+
+## Scope and limitations
+- This is a paper-only reservation ledger, not an exchange balance connector.
+- Reserving does not debit balances or settle fills.
+- No fill settlement, realized/unrealized P&L, fees, residual asset reconciliation,
+  multi-process opportunity lease or cycle recovery state machine is provided.
+- Batch reservations are atomic within this SQLite database transaction.
+- No live orders, credentials or withdrawals are supported.
+
+Tests cover rollback across assets, idempotency, conflict handling, release,
+persistence, and shared balance limits.
