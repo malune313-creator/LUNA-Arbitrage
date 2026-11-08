@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 
 class SecurityPolicyError(ValueError):
@@ -19,13 +19,36 @@ class PublicEndpointPolicy:
         parsed = urlparse(url)
         if parsed.scheme != "https":
             raise SecurityPolicyError("HTTPS is required")
-        if not parsed.hostname or parsed.hostname.lower() not in self.allowed_hosts:
+        if not parsed.hostname or parsed.hostname.lower() not in {
+            host.lower() for host in self.allowed_hosts
+        }:
             raise SecurityPolicyError("host is not allowlisted")
         if parsed.username or parsed.password:
             raise SecurityPolicyError("URL user-info is forbidden")
-        if not any(parsed.path.startswith(prefix) for prefix in self.allowed_path_prefixes):
+        try:
+            if parsed.port not in (None, 443):
+                raise SecurityPolicyError("only the standard HTTPS port is permitted")
+        except ValueError as exc:
+            raise SecurityPolicyError("invalid URL port") from exc
+        if parsed.fragment:
+            raise SecurityPolicyError("URL fragments are forbidden")
+
+        path = unquote(unquote(parsed.path))
+        if "\\" in path or "//" in path or any(
+            segment in {".", ".."} for segment in path.split("/")
+        ):
+            raise SecurityPolicyError("ambiguous or traversing URL path is forbidden")
+
+        allowed = False
+        for prefix in self.allowed_path_prefixes:
+            base = prefix.rstrip("/")
+            if path == base or path.startswith(base + "/"):
+                allowed = True
+                break
+        if not allowed:
             raise SecurityPolicyError("path is not allowlisted")
-        lowered = parsed.path.lower()
+
+        lowered = path.lower()
         forbidden = ("/private", "/account", "/orders", "/withdraw", "/deposit", "/cancel")
         if any(part in lowered for part in forbidden):
             raise SecurityPolicyError("private or write-capable path is forbidden")
