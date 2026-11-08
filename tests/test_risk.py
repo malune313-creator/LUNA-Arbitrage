@@ -49,3 +49,8 @@ def test_invalid_exposure_rejected_as_input_error():
 def test_policy_requires_explicit_positive_limits():
     with pytest.raises(ValueError):
         policy(max_total_capital=D("0"))
+
+def test_missing_accounting_asset_returns_hold():
+    result=evaluate_reservation_risk({"BTC":D("0.2")},{},0,policy())
+    assert result.decision is RiskDecision.HOLD
+    assert result.reason_codes == ("ACCOUNTING_ASSET_RESERVATION_MISSING",)
