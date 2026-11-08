@@ -57,7 +57,10 @@ def parse_nobitex_options(
             base_asset=base,
             quote_asset=quote,
             is_spot=True,
-            is_active=(asset_option_codes.get(base, base.lower()).upper() in active_set\n                      and asset_option_codes.get(quote, quote.lower()).upper() in active_set),
+            is_active=(
+                asset_option_codes.get(base, base.lower()).upper() in active_set
+                and asset_option_codes.get(quote, quote.lower()).upper() in active_set
+            ),
             fee_rate=None,
             price_tick=_decimal_field(price,symbol,"price precision"),
             quantity_step=_decimal_field(amount,symbol,"amount precision"),
