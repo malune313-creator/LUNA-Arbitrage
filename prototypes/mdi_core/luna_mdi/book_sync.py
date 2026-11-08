@@ -1,0 +1,74 @@
+"""Venue-rule-driven order-book continuity guard.
+
+This module never guesses an exchange's sequence semantics and never merges
+books from different venues. A venue adapter must supply the documented rule.
+"""
+from __future__ import annotations
+from dataclasses import dataclass
+from enum import Enum
+from typing import Protocol
+
+from .contracts import DataEnvelope, DataKind
+
+class BookSyncState(str, Enum):
+    AWAITING_SNAPSHOT = "AWAITING_SNAPSHOT"
+    LIVE = "LIVE"
+    INVALID = "INVALID"
+
+class SequenceContinuityRule(Protocol):
+    def is_contiguous(self, last_sequence: int, sequence: int,
+                      previous_sequence: int | None) -> bool: ...
+
+@dataclass(frozen=True, slots=True)
+class BookSyncResult:
+    accepted: bool
+    state: BookSyncState
+    last_sequence: int | None
+    reason: str
+
+class BookSyncGuard:
+    """Validates snapshot bootstrap and deltas; it does not mutate a price book."""
+    def __init__(self, exchange: str, symbol: str,
+                 sequence_rule: SequenceContinuityRule) -> None:
+        if not exchange.strip() or not symbol.strip():
+            raise ValueError("exchange and symbol must be non-empty")
+        self.exchange = exchange
+        self.symbol = symbol
+        self._rule = sequence_rule
+        self._state = BookSyncState.AWAITING_SNAPSHOT
+        self._last_sequence: int | None = None
+
+    @property
+    def state(self) -> BookSyncState:
+        return self._state
+
+    @property
+    def last_sequence(self) -> int | None:
+        return self._last_sequence
+
+    def invalidate(self, reason: str) -> BookSyncResult:
+        self._state = BookSyncState.INVALID
+        self._last_sequence = None
+        return BookSyncResult(False, self._state, None, reason)
+
+    def apply_snapshot(self, envelope: DataEnvelope) -> BookSyncResult:
+        if envelope.exchange != self.exchange or envelope.symbol != self.symbol:
+            return self.invalidate("snapshot venue or symbol mismatch")
+        if envelope.kind != DataKind.SNAPSHOT or envelope.sequence is None:
+            return self.invalidate("a sequenced snapshot is required")
+        self._last_sequence = envelope.sequence
+        self._state = BookSyncState.LIVE
+        return BookSyncResult(True, self._state, self._last_sequence, "snapshot accepted")
+
+    def apply_update(self, envelope: DataEnvelope) -> BookSyncResult:
+        if envelope.exchange != self.exchange or envelope.symbol != self.symbol:
+            return self.invalidate("update venue or symbol mismatch")
+        if envelope.kind != DataKind.UPDATE or envelope.sequence is None:
+            return self.invalidate("a sequenced update is required")
+        if self._state != BookSyncState.LIVE or self._last_sequence is None:
+            return self.invalidate("update received without a valid snapshot")
+        if not self._rule.is_contiguous(self._last_sequence, envelope.sequence,
+                                        envelope.previous_sequence):
+            return self.invalidate("sequence discontinuity; fresh snapshot required")
+        self._last_sequence = envelope.sequence
+        return BookSyncResult(True, self._state, self._last_sequence, "update accepted")
