@@ -5,7 +5,7 @@ D = Decimal
 
 def policy(**overrides):
     values=dict(max_cycle_capital=D("1000"), max_total_capital=D("2500"),
-        max_open_cycles=3, max_asset_exposure={"IRR":D("2000"),"BTC":D("2"),"ETH":D("10")})
+        max_open_cycles=3, accounting_asset="IRR", max_asset_exposure={"IRR":D("2000"),"BTC":D("2"),"ETH":D("10")})
     values.update(overrides)
     return RiskPolicy(**values)
 
