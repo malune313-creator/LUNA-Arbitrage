@@ -182,3 +182,37 @@ def test_endpoint_policy_rejects_prefix_confusion_encoded_traversal_and_nonstand
     ):
         with pytest.raises(SecurityPolicyError):
             policy.validate("GET", url)
+
+
+from luna_data_fabric.endpoint_catalog import (
+    EvidenceLevel,
+    ORDERBOOK_CANDIDATES,
+    RoutePriority,
+    candidates_for,
+    selectable_candidates,
+)
+
+
+def test_endpoint_catalog_covers_five_venues_and_preserves_priority_order():
+    expected = {"nobitex", "wallex", "bitpin", "tabdeal", "ramzinex"}
+    assert {candidate.venue for candidate in ORDERBOOK_CANDIDATES} == expected
+    for venue in expected:
+        candidates = candidates_for(venue, "orderbook_stream")
+        snapshots = candidates_for(venue, "orderbook_snapshot")
+        assert candidates or snapshots
+        priorities = [item.priority.value for item in candidates + snapshots]
+        assert priorities == sorted(priorities)
+
+
+def test_community_only_ramzinex_routes_cannot_become_selectable():
+    candidates = candidates_for("ramzinex", "orderbook_snapshot")
+    assert candidates
+    assert all(item.evidence_level == EvidenceLevel.COMMUNITY_ONLY for item in candidates)
+    assert selectable_candidates("ramzinex", "orderbook_snapshot") == ()
+
+
+def test_documented_candidate_is_not_selectable_until_adapter_and_contract_tests_exist():
+    candidate = next(item for item in ORDERBOOK_CANDIDATES if item.venue == "nobitex")
+    assert candidate.priority == RoutePriority.P1
+    assert not candidate.selectable
+    assert selectable_candidates("nobitex", "orderbook_stream") == ()
