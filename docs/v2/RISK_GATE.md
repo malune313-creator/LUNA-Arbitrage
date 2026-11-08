@@ -6,15 +6,18 @@ capital and inventory limits. It is a pure deterministic gate and has no
 exchange access or live-order capability.
 
 ## Policy inputs
-- max_cycle_capital: maximum sum of requested reservation amounts for one cycle
-- max_total_capital: maximum sum of currently reserved plus requested amounts
+- accounting_asset: the explicit numeraire used for capital caps (IRR in the current LUNA contract)
+- max_cycle_capital: maximum requested amount in the accounting asset for one cycle
+- max_total_capital: maximum currently reserved plus requested amount in the accounting asset
 - max_open_cycles: maximum concurrent active paper cycles
 - max_asset_exposure: explicit cap for each asset
 
-All monetary/quantity values use Decimal. Each asset's exposure is compared
-only with its own same-asset limit. The module does not convert BTC, ETH, IRR
-or other assets into a common numeraire; doing so requires a separately
-validated valuation source and timestamp.
+All monetary/quantity values use Decimal. Capital caps are evaluated only in
+the configured accounting asset; the candidate must include a reservation for
+that asset or the result is HOLD. Each other asset's exposure is compared only
+with its own same-asset inventory limit. Unlike asset quantities are never
+summed together or implicitly converted. A broader portfolio valuation cap
+requires a separately validated valuation source and timestamp.
 
 ## Decisions
 - ACCEPT: every configured cap passes
