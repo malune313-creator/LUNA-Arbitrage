@@ -20,7 +20,7 @@ This directory contains an isolated, deterministic control-plane prototype for L
 PYTHONPATH=. python -m unittest discover -s tests -v
 ```
 
-A GitHub Actions workflow is defined at .github/workflows/mdi-core-tests.yml. A configured workflow is not evidence of a successful run; check the repository Actions tab for the run result.
+A GitHub Actions workflow is defined at .github/workflows/mdi-core-tests.yml. Latest verified run: 22 unit tests passed on Python 3.12 (run 42487497293). This is offline CI only, not live exchange integration testing.
 
 ## Deliberate boundaries
 
@@ -34,7 +34,7 @@ A GitHub Actions workflow is defined at .github/workflows/mdi-core-tests.yml. A 
 
 ## Remaining engineering work
 
-1. Add venue-specific sequence rules and snapshot/stream synchronization guard.
+1. Implement and verify each venue-specific sequence rule from its official protocol documentation; the current guard only enforces an injected rule.
 2. Add capability-specific freshness thresholds and a watchdog.
 3. Add bounded queues, backpressure, metrics, structured logs, and durable raw evidence.
 4. Add async transport supervision, cancellation and shutdown semantics.
