@@ -44,6 +44,27 @@ class BookSyncGuardTests(unittest.TestCase):
         bad = guard.apply_update(envelope(DataKind.UPDATE, 104, exchange="wallex", previous=101))
         self.assertFalse(bad.accepted)
 
+    def test_update_from_different_path_requires_new_snapshot(self):
+        guard = BookSyncGuard("nobitex", "BTCIRT", NextSequenceRule())
+        guard.apply_snapshot(envelope(DataKind.SNAPSHOT, 10))
+        changed = envelope(DataKind.UPDATE, 11)
+        changed = DataEnvelope(exchange=changed.exchange, capability=changed.capability,
+                               symbol=changed.symbol, source_path="rest-fallback",
+                               kind=changed.kind, received_monotonic=changed.received_monotonic,
+                               payload=changed.payload, sequence=changed.sequence)
+        self.assertFalse(guard.apply_update(changed).accepted)
+        replacement = DataEnvelope(exchange="nobitex", capability="orderbook", symbol="BTCIRT",
+                                    source_path="rest-fallback", kind=DataKind.SNAPSHOT,
+                                    received_monotonic=2.0, payload={}, sequence=500)
+        self.assertTrue(guard.apply_snapshot(replacement).accepted)
+
+    def test_capability_mismatch_invalidates(self):
+        guard = BookSyncGuard("nobitex", "BTCIRT", NextSequenceRule())
+        wrong = DataEnvelope(exchange="nobitex", capability="trades", symbol="BTCIRT",
+                             source_path="ws-primary", kind=DataKind.SNAPSHOT,
+                             received_monotonic=1.0, payload={}, sequence=1)
+        self.assertFalse(guard.apply_snapshot(wrong).accepted)
+
     def test_wrong_symbol_or_venue_invalidates(self):
         guard = BookSyncGuard("nobitex", "BTCIRT", NextSequenceRule())
         result = guard.apply_snapshot(envelope(DataKind.SNAPSHOT, 1, symbol="ETHIRT"))
