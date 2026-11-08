@@ -47,10 +47,15 @@ class FailoverController:
         state = self._state(venue)
         if state.active_route_id is not None and not state.unavailable:
             return self._find_route(venue, state.active_route_id)
-        primary = self._primary(venue)
-        state.active_route_id = primary.route_id if primary else None
-        state.unavailable = primary is None
-        return primary
+        # Do not immediately restart routes already exhausted by the failover chain.
+        candidate = next(
+            (route for route in self._enabled_routes(venue)
+             if route.route_id not in state.failed_route_ids),
+            None,
+        )
+        state.active_route_id = candidate.route_id if candidate else None
+        state.unavailable = candidate is None
+        return candidate
 
     def _find_route(self, venue: str, route_id: str) -> Route | None:
         return next(
@@ -69,11 +74,15 @@ class FailoverController:
         if route is None:
             raise ValueError("route is not enabled for this venue")
         state.failed_route_ids.add(route_id)
-        state.primary_probe_successes = 0
+        if route.priority == self._primary(venue).priority:
+            state.primary_probe_successes = 0
 
-        candidates = self._enabled_routes(venue)
+        # A failed background P1 health probe must not displace an active P2/P3 route.
+        if state.active_route_id != route_id:
+            return self.active(venue)
+
         next_route = next(
-            (candidate for candidate in candidates
+            (candidate for candidate in self._enabled_routes(venue)
              if candidate.priority > route.priority
              and candidate.route_id not in state.failed_route_ids),
             None,
