@@ -4,70 +4,73 @@ Review date: 2026-11-08
 
 ## Product boundary
 
-LUNA is a deterministic, event-driven, single-exchange Nobitex Spot triangular and multi-asset arbitrage research and paper-trading system. Current scope is public market data, historical replay, and local paper simulation only. Live order placement, cancellation, withdrawals, private-account trading, and cross-exchange arbitrage are out of scope. All monetary calculations use Decimal; unknown fees, precision, minimums, liquidity, or account configuration must block readiness rather than be guessed. No generative AI or LLM participates in trading decisions.
+LUNA's original arbitrage engine remains a deterministic, event-driven, single-exchange Nobitex Spot triangular/multi-asset research and paper-trading system. The new luna-data-fabric package is a separate read-only data-ingestion foundation for five Iranian venues; it does not itself enable cross-exchange arbitrage. No live order placement, cancellation, withdrawals, private-account trading, or cross-exchange execution is included. Financial calculations use Decimal; unknown fees, precision, minimums, liquidity, or account configuration block readiness. No generative AI/LLM participates in trade decisions.
 
-## Current verified baseline
+## GitHub-verified implementation in this branch
 
-- Local reviewed Increment 1.6 package: 66 cleaned files.
-- Increment 1.7 runtime orchestration added locally: explicit market allowlist, public catalogue refresh, fail-closed market validation, collector lifecycle supervision, health snapshot, graceful shutdown.
-- Full local offline suite after Increment 1.7: **155 passed**.
-- Compile check: `PYTHONPATH=src python -m compileall -q src tests` passed.
-- Tests use deterministic fixtures/mocked HTTP, WebSocket, and stream transports.
-- Live Nobitex endpoint compatibility, long-duration feed stability, real archive coverage, and empirical strategy profitability are not established.
+- New standalone Python package luna-data-fabric with Python 3.12+ packaging.
+- Decimal-safe financial value parser and immutable order-book/health models.
+- Order-book validation for identity, freshness, positive levels, side ordering, and crossed books.
+- HTTPS GET-only endpoint policy with exact host/path allowlists.
+- Deterministic failover route selector isolated by venue.
+- Conservative five-venue route registry; unverified stream contracts remain disabled.
+- Initial offline tests covering Decimal safety, book validation, endpoint policy, and venue-isolated failover.
+- This is a foundation/scaffold, not five completed exchange adapters. Concrete HTTP/WS clients, payload parsers, sequence-aware books, rate-limit enforcement, persistence, and live tests remain outstanding.
 
-## Repository synchronization finding
+## Original LUNA source synchronization
 
-The GitHub repository `malune313-creator/LUNA-Arbitrage` contains the README and project governance/specification documents. The reviewed package's `src/luna`, `tests`, and `pyproject.toml` source package have not yet been synchronized to GitHub. Therefore the 155-test result is a local-package validation result, not a GitHub CI result.
+The GitHub repository still does not contain the original reviewed src/luna engine, its original tests, or its original project metadata. The separate src/luna_data_fabric package added in this branch does not replace that source. The previously reported local Increment 1.7 baseline of 155 offline tests is not reproducible from this GitHub checkout until the exact original package is synchronized.
 
 ## Mandatory 14-stage lifecycle
 
 | # | Stage | Status | Remaining exit evidence |
 |---:|---|---|---|
-| 1 | System Mapping | Implemented, not validated | Consolidated operational map of runtime actors, data flow, and failure paths |
-| 2 | Research | Implemented, not validated | Live compatibility review and periodic fee-source refresh |
+| 1 | System Mapping | Implemented, not validated | Consolidated operational map and failure-path validation |
+| 2 | Research | Implemented, not validated | Live compatibility review and fee-source refresh |
 | 3 | Exploration | Implemented, not validated | Complete alternatives/trade-off record |
 | 4 | Evaluation | Implemented, not validated | Whole-system feasibility and acceptance evaluation |
-| 5 | Requirements & Specification | Implemented, not validated | End-to-end release requirements and non-functional acceptance criteria |
-| 6 | Modeling | Implemented, not validated | Calibration against production-quality public market data |
-| 7 | Architecture Design | Implemented, not validated | Deployment design and fault-isolation validation |
-| 8 | Engineering | Implemented locally through 1.7 | Synchronize exact reviewed source, tests, and packaging metadata to GitHub |
-| 9 | Validation | Offline baseline passed | Live read-only contract tests, soak tests, clean GitHub CI |
-| 10 | Problem Diagnosis & Resolution | Implemented, not validated | Consolidated issue register and regression evidence |
-| 11 | Integration & System Testing | Not implemented | End-to-end feed → scan → profitability → risk → paper execution → archive/replay acceptance test |
-| 12 | Optimization | Implemented, not validated | Representative workload profiling and reproducible load/soak baseline |
-| 13 | Completion & Release | Not implemented | Clean install, CI, release notes, tagged paper-only release, rollback instructions |
-| 14 | Monitoring & Maintenance | Basic runtime health only | Metrics, alerts, retention, graceful degradation, recovery and update policy |
+| 5 | Requirements & Specification | Implemented, not validated | End-to-end release requirements |
+| 6 | Modeling | Partially implemented | Calibration against real public market data |
+| 7 | Architecture Design | Implemented, not validated | Deployment and fault-isolation validation |
+| 8 | Engineering | Data-fabric foundation committed | Original LUNA source sync; concrete adapters and runtime |
+| 9 | Validation | Initial tests authored; not executed in CI | Green GitHub CI, contract tests, live read-only smoke and soak tests |
+| 10 | Problem Diagnosis & Resolution | In progress | Consolidated defect register and regression evidence |
+| 11 | Integration & System Testing | Not implemented | End-to-end feed → scan → profitability → risk → paper → archive/replay |
+| 12 | Optimization | Not validated | Representative workload profiling and reproducible benchmarks |
+| 13 | Completion & Release | Not implemented | Clean install, green CI, release notes, tagged paper-only release |
+| 14 | Monitoring & Maintenance | Basic design only | Metrics, alerts, retention, recovery and update policy |
 
-A completed increment does not mean the whole product is production-ready. Stage status must not be promoted without the listed evidence.
+## Original LUNA increments (locally reported, not synchronized here)
 
-## Implemented increments
+- 0.1–0.4: REST ingestion, Decimal snapshots, freshness, WebSocket lifecycle/reconnect, market registry/feed hub.
+- 0.5–0.8: asset graph, cycle finder, metadata, symbol mapping, precision/minimum constraints.
+- 0.9: versioned public fee schedule and received-asset fee calculation.
+- 1.0: depth-aware executable conversion.
+- 1.1: three-leg paper-cycle orchestration and residual inventory.
+- 1.2–1.3: profitability validation, candidate ranking/allocation, opportunity scanner.
+- 1.4: per-asset portfolio risk admission.
+- 1.5: historical replay.
+- 1.6: read-only market-data collector and JSONL archive.
+- 1.7: runtime configuration, catalogue validation, collector supervision, health and graceful shutdown.
 
-- 0.1–0.4: REST order-book ingestion, Decimal snapshots, freshness validation, WebSocket protocol/lifecycle, reconnect/resynchronization, market registry and feed hub.
-- 0.5–0.8: directed asset graph, deterministic cycle finder, public market metadata, explicit symbol mapping, precision/minimum constraints, catalog and benchmark utilities.
-- 0.9: versioned public fee schedule and received-asset fee calculation; account tier must be explicit.
-- 1.0: depth-aware executable conversion with fees and market constraints.
-- 1.1: three-leg paper-cycle orchestration and residual inventory tracking.
-- 1.2–1.3: profitability validation, candidate ranking/allocation and opportunity scanner.
-- 1.4: per-asset portfolio risk admission and conflict prevention.
-- 1.5: deterministic historical replay framework using archived order-book snapshots.
-- 1.6: read-only historical market-data collector and schema-versioned JSONL archive.
-- 1.7: explicit runtime configuration, public catalogue refresh, fail-closed configured-market validation, collector supervision, health reporting, and graceful shutdown.
+These increments are described in project records but their original source package has not yet been verified in this repository.
 
 ## Next implementation sequence
 
-1. **Increment 1.8 — End-to-end paper pipeline:** synchronized snapshot set → graph/cycle scan → profitability → portfolio risk → paper execution → durable decision/event record. Fail closed on stale, skewed, incomplete, or conflicting data.
-2. **Increment 1.9 — Observability:** structured logs, counters, feed health, scan latency, decision reasons, archive health, graceful degradation, and bounded resource use.
-3. **Increment 2.0 — Dashboard/API:** read-only FastAPI endpoints and dashboard after runtime/event contracts stabilize. No endpoint may trigger real orders.
-4. **Increment 2.1 — Historical evidence:** collect a sufficiently long real public order-book archive, quantify coverage/data gaps/skew, replay with conservative taker assumptions, and report net results including fees, depth, slippage, and residual inventory.
-5. **Increment 2.2 — Release hardening:** synchronize source to GitHub, clean-install packaging, CI, dependency/security review, configuration validation, backup/retention, runbooks, recovery drills, and tagged paper-only release.
+1. Synchronize the exact reviewed original LUNA source and tests.
+2. Execute CI and resolve packaging/test failures.
+3. Complete read-only adapters in this order: Nobitex, Bitpin, Ramzinex, Wallex, Tabdeal (after exact contract verification).
+4. Add rate limiting, sequence-aware book state, persistent archive and health metrics.
+5. Wire the data fabric to the single-venue paper pipeline only after contracts stabilize.
+6. Run public read-only smoke/soak tests and gather historical evidence.
+7. Release only a tested paper-only build.
 
 ## Release gates
 
-- Exact reviewed source and tests are synchronized to GitHub.
-- Clean install on supported Python versions and green CI.
-- Reproducible end-to-end tests cover success, stale data, timestamp skew, partial fills, rejected legs, insufficient depth, minimum-size failure, feed disconnect, and restart.
-- No exchange write/private-account capability in the release path.
+- Exact reviewed source and tests are synchronized.
+- Clean install and green CI.
+- Tests cover stale/skewed data, sequence gaps, partial/rejected legs, insufficient depth, min-size failure, disconnect/restart.
+- No exchange write/private-account capability.
 - No secrets in source, logs, fixtures, or archives.
-- Explicit fee tier/configuration and current fee-source review date.
-- Real archive coverage and backtest limitations are disclosed; no profitability claim is based only on synthetic data.
-- Operational health reporting, graceful shutdown, retention, and recovery instructions exist.
+- Real archive coverage and backtest limitations disclosed.
+- Health reporting, graceful shutdown, retention and recovery instructions exist.
