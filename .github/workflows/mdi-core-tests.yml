@@ -1,0 +1,32 @@
+name: MDI Core Tests
+
+on:
+  push:
+    branches:
+      - feature/luna-multi-exchange-connectivity
+    paths:
+      - 'prototypes/mdi_core/**'
+      - '.github/workflows/mdi-core-tests.yml'
+  pull_request:
+    paths:
+      - 'prototypes/mdi_core/**'
+      - '.github/workflows/mdi-core-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run MDI core unit tests
+        working-directory: prototypes/mdi_core
+        env:
+          PYTHONPATH: .
+        run: python -m unittest discover -s tests -v
