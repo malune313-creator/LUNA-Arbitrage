@@ -41,3 +41,20 @@ def test_transport_error_is_sanitized():
     from urllib.error import URLError
     client=NobitexRestClient(opener=lambda *a,**k:(_ for _ in ()).throw(URLError("offline")),clock_ms=lambda:123500)
     with pytest.raises(NobitexRestError,match="transport failure"): client.fetch_orderbook("BTCIRT")
+
+
+def test_rest_adapter_enforces_request_budget_before_network():
+    from luna.request_budget import RequestBudgetExceeded, RequestBudgetPolicy, SlidingWindowRequestBudget
+    class Clock:
+        def __call__(self): return 1.0
+    clock=Clock()
+    budget=SlidingWindowRequestBudget(RequestBudgetPolicy(1,60),clock)
+    calls=[]
+    def opener(*args,**kwargs):
+        calls.append(True)
+        return FakeResponse(payload())
+    client=NobitexRestClient(opener=opener,clock_ms=lambda:123500,request_budget=budget)
+    client.fetch_orderbook("BTCIRT")
+    with pytest.raises(RequestBudgetExceeded):
+        client.fetch_orderbook("ETHIRT")
+    assert len(calls)==1
