@@ -40,7 +40,7 @@ A gate is not complete merely because code exists; it requires passing tests and
 ## Current evidence
 - Nobitex: public REST and Centrifugo WebSocket BTCIRT tested in one GitHub Actions run; ten consecutive publications and twelve unit tests passed in that run. This is a short sample, not production certification.
 - Ramzinex: public endpoint candidates and a probe are committed. Live execution result and current schema have not yet been confirmed; endpoint references are community-sourced pending official confirmation.
-- Bitpin: official SDK/specification reviewed; live connectivity and response semantics have not yet been verified.
+- Bitpin: current official SDK specification reviewed; a public read-only probe and GitHub Actions workflow have been added. Live execution evidence and response semantics remain unconfirmed.
 - Out-of-scope venues: no further work is planned.
 
 ## Current implementation increment
@@ -68,6 +68,9 @@ A gate is not complete merely because code exists; it requires passing tests and
 
 ## Latest integration increment
 
+- Added a shared stream-integrity monitor for freshness, duplicate events, timestamp regression, sequence regression, and sequence-gap reporting. Sequence gaps are reported for adapter-specific recovery decisions rather than assumed to mean packet loss.
+- Added a read-only Bitpin probe for public markets, tickers, order book, and recent matches, plus a dedicated GitHub Actions workflow. It uses public GET endpoints only; its live result has not yet been inspected.
+- Tightened canonical order-book validation to reject boolean timestamps and invalid sequence values.
 - Added a validated ingestion boundary that rejects invalid order books before
   persistence and stores normalized snapshots with event-time and receive-time.
 - Added a Nobitex-to-canonical-model bridge. The bridge preserves the Centrifugo
@@ -77,8 +80,8 @@ A gate is not complete merely because code exists; it requires passing tests and
 
 ## Next sequence
 1. Run and inspect the complete core test workflow; resolve any failures.
-2. Add Bitpin public REST/WebSocket probe and verify live market-data schemas.
-3. Complete Bitpin adapter only after endpoint and payload behavior are confirmed.
+2. Execute and inspect the Bitpin public probe; verify live market-data response schemas.
+3. Complete Bitpin adapter only after endpoint and payload behavior are confirmed, then validate its WebSocket protocol.
 4. Confirm Ramzinex API contract and probe results; implement its adapter from observed evidence.
 5. Complete Nobitex ticker/trades/markets and reconnect/snapshot-recovery tests.
 6. Integrate all three adapters into validated ingestion and SQLite storage.
