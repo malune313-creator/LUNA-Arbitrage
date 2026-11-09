@@ -132,3 +132,30 @@ async def test_websocket(rest_snapshot):
         return True
     finally:
         await client.disconnect()
+
+
+async def main():
+    emit("INTEGRITY_SOAK_START", True, symbol="BTCIRT", target_publications=TARGET_PUBLICATIONS)
+    try:
+        snapshot = test_rest()
+    except Exception as exc:
+        emit("REST_VALIDATION_FAILED", False, error=repr(exc))
+        return 2
+
+    try:
+        ok = await test_websocket(snapshot)
+    except Exception as exc:
+        emit("WEBSOCKET_OR_SEQUENCE_FAILED", False, error=repr(exc))
+        return 3
+
+    emit("INTEGRITY_SOAK_RESULT", ok,
+         result="REST_WS_AND_10_PUBLICATION_SEQUENCE_CONFIRMED" if ok else "STREAM_SOAK_INCOMPLETE")
+    return 0 if ok else 4
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(asyncio.run(main()))
+    except KeyboardInterrupt:
+        emit("PROBE_INTERRUPTED", False)
+        raise SystemExit(130)
