@@ -15,8 +15,14 @@ def _positive(value, field):
 def validate_order_book(book):
     if not book.venue or not book.symbol:
         raise ValueError("venue and symbol are required")
-    if not isinstance(book.timestamp_ms, int) or book.timestamp_ms <= 0:
+    if isinstance(book.timestamp_ms, bool) or not isinstance(book.timestamp_ms, int) or book.timestamp_ms <= 0:
         raise ValueError("timestamp_ms must be a positive integer")
+    if book.sequence is not None and (
+        isinstance(book.sequence, bool)
+        or not isinstance(book.sequence, int)
+        or book.sequence < 0
+    ):
+        raise ValueError("sequence must be a non-negative integer")
     if not book.bids or not book.asks:
         raise ValueError("both bids and asks must be non-empty")
     bids = [(_positive(x.price, "bid.price"), _positive(x.quantity, "bid.quantity")) for x in book.bids]
