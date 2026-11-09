@@ -84,6 +84,20 @@ A gate is not complete merely because code exists; it requires passing tests and
   in the event store. This is a code-level integration; a live end-to-end
   adapter-to-SQLite run has not yet been demonstrated.
 
+### Latest Bitpin rate-safety increment
+
+- Added a thread-safe, per-adapter REST request pacer for the documented
+  public market-data buckets: markets, tickers, orderbook, and matches.
+- Orderbook and matches are paced at no more than one request per second;
+  markets and tickers use conservative spacing below their documented
+  per-minute limits.
+- Added deterministic fake-clock tests for pacing and bucket independence,
+  plus explicit non-success HTTP status coverage.
+- The limiter is per process/adapter instance, not distributed across multiple
+  workers or hosts. Live rate-limit behavior and server Retry-After handling
+  remain unverified; deployments must not run multiple unconstrained adapter
+  instances against the same public IP.
+
 ## Next sequence
 1. Run and inspect the complete core test workflow; resolve any failures.
 2. Execute and inspect the Bitpin public probe; verify live market-data response schemas against the adapter's raw payloads.
