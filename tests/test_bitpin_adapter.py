@@ -2,7 +2,9 @@ import json
 import unittest
 from unittest.mock import patch
 
-from bitpin_adapter import BitpinAdapter, BitpinAPIError
+from bitpin_adapter import (
+    BitpinAdapter, BitpinAPIError, _RequestPacer,
+)
 
 
 class FakeResponse:
@@ -19,6 +21,19 @@ class FakeResponse:
 
     def read(self):
         return json.dumps(self.payload).encode("utf-8")
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 0.0
+        self.sleeps = []
+
+    def clock(self):
+        return self.now
+
+    def sleep(self, delay):
+        self.sleeps.append(delay)
+        self.now += delay
 
 
 class BitpinAdapterTests(unittest.TestCase):
@@ -51,6 +66,27 @@ class BitpinAdapterTests(unittest.TestCase):
         adapter = BitpinAdapter(opener=lambda request, timeout: BadResponse({}))
         with self.assertRaises(BitpinAPIError):
             adapter.get_markets()
+
+    def test_non_success_http_status_is_reported(self):
+        class ErrorResponse(FakeResponse):
+            status = 503
+        adapter = BitpinAdapter(opener=lambda request, timeout: ErrorResponse({}))
+        with self.assertRaisesRegex(BitpinAPIError, "HTTP 503"):
+            adapter.get_markets()
+
+    def test_orderbook_requests_are_paced_at_documented_limit(self):
+        clock = FakeClock()
+        pacer = _RequestPacer(clock=clock.clock, sleep=clock.sleep)
+        pacer.wait("orderbook")
+        pacer.wait("orderbook")
+        self.assertEqual(clock.sleeps, [1.0])
+
+    def test_rate_buckets_are_independent(self):
+        clock = FakeClock()
+        pacer = _RequestPacer(clock=clock.clock, sleep=clock.sleep)
+        pacer.wait("orderbook")
+        pacer.wait("matches")
+        self.assertEqual(clock.sleeps, [])
 
 
 if __name__ == "__main__":
