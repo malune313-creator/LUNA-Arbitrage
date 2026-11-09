@@ -1,0 +1,26 @@
+name: Ramzinex Public API Connectivity Probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - test/nobitex-live-connectivity
+    paths:
+      - "tools/ramzinex_github_probe.py"
+      - ".github/workflows/ramzinex-live-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  public-api-probe:
+    name: Read-only public REST endpoint probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Probe public market-data endpoints
+        run: python tools/ramzinex_github_probe.py
