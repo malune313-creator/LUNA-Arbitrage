@@ -17,15 +17,28 @@ class SQLiteEventStore:
 
     def __init__(self, database_path):
         self.database_path = str(database_path)
-        if self.database_path != ":memory:":
+        self._memory_connection = None
+        if self.database_path == ":memory:":
+            # A single persistent connection is required: each new SQLite
+            # :memory: connection otherwise creates a different empty database.
+            self._memory_connection = sqlite3.connect(":memory:", timeout=10)
+        else:
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
     def _connect(self):
-        connection = sqlite3.connect(self.database_path, timeout=10)
+        connection = self._memory_connection
+        if connection is None:
+            connection = sqlite3.connect(self.database_path, timeout=10)
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 10000")
         return connection
+
+    def close(self):
+        """Close the persistent in-memory connection, if this store owns one."""
+        if self._memory_connection is not None:
+            self._memory_connection.close()
+            self._memory_connection = None
 
     def _initialize(self):
         with self._connect() as conn:
