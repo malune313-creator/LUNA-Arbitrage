@@ -14,7 +14,8 @@ from nobitex_orderbook_integrity import (
 REST_URL = "https://apiv2.nobitex.ir/v3/orderbook/BTCIRT"
 WS_URL = "wss://ws.nobitex.ir/connection/websocket"
 CHANNEL = "public:orderbook-BTCIRT"
-PUBLICATION_TIMEOUT = 120
+PUBLICATION_TIMEOUT = 15
+TARGET_PUBLICATIONS = 10
 
 
 def emit(stage, ok, **data):
@@ -69,7 +70,7 @@ class SubEvents(SubscriptionEventHandler):
         try:
             summary = validate_order_book(data)
             emit("LIVE_ORDERBOOK_VALIDATED", True, **summary)
-            await self.queue.put(data)
+            await self.queue.put((data, getattr(ctx.pub, "offset", None)))
         except Exception as exc:
             emit("LIVE_ORDERBOOK_INVALID", False, error=repr(exc))
 
@@ -83,41 +84,51 @@ async def test_websocket(rest_snapshot):
         emit("WEBSOCKET_CONNECTED", True, url=WS_URL)
         await sub.subscribe()
         emit("SUBSCRIBE_REQUEST_SENT", True, channel=CHANNEL)
+
         try:
-            publication = await asyncio.wait_for(queue.get(), timeout=PUBLICATION_TIMEOUT)
+            first_data, first_offset = await asyncio.wait_for(queue.get(), timeout=PUBLICATION_TIMEOUT)
         except asyncio.TimeoutError:
             emit("WEBSOCKET_NO_PUBLICATION", False,
-                 reason="No order-book change was published during the observation window")
+                 reason=f"No order-book change within {PUBLICATION_TIMEOUT}s")
             return False
 
-        continuity = validate_snapshot_stream_continuity(rest_snapshot, publication)
+        continuity = validate_snapshot_stream_continuity(rest_snapshot, first_data)
         emit("REST_WS_TIMESTAMP_CONTINUITY", True, **continuity)
+
+        previous_timestamp = continuity["stream_last_update"]
+        previous_offset = first_offset if isinstance(first_offset, int) else None
+        publication_count = 1
+
+        while publication_count < TARGET_PUBLICATIONS:
+            try:
+                data, offset = await asyncio.wait_for(queue.get(), timeout=PUBLICATION_TIMEOUT)
+            except asyncio.TimeoutError:
+                emit("STREAM_SOAK_INCOMPLETE", False,
+                     received=publication_count, required=TARGET_PUBLICATIONS,
+                     timeout_per_event_seconds=PUBLICATION_TIMEOUT)
+                return False
+
+            summary = validate_order_book(data)
+            current_timestamp = summary["last_update"]
+            if current_timestamp < previous_timestamp:
+                raise RuntimeError(
+                    f"lastUpdate regressed: {current_timestamp} < {previous_timestamp}"
+                )
+
+            if isinstance(offset, int) and previous_offset is not None and offset <= previous_offset:
+                raise RuntimeError(f"Centrifugo publication offset did not increase: {offset} <= {previous_offset}")
+
+            if isinstance(offset, int):
+                previous_offset = offset
+            previous_timestamp = current_timestamp
+            publication_count += 1
+
+        emit("STREAM_SEQUENCE_SOAK", True,
+             publications_checked=publication_count,
+             last_update=previous_timestamp,
+             last_offset=previous_offset,
+             timestamp_regressions=0,
+             offset_regressions=0)
         return True
     finally:
         await client.disconnect()
-
-
-async def main():
-    emit("INTEGRITY_PROBE_START", True, symbol="BTCIRT", channel=CHANNEL)
-    try:
-        snapshot = test_rest()
-    except Exception as exc:
-        emit("REST_VALIDATION_FAILED", False, error=repr(exc))
-        return 2
-
-    try:
-        ok = await test_websocket(snapshot)
-    except Exception as exc:
-        emit("WEBSOCKET_OR_CONTINUITY_FAILED", False, error=repr(exc))
-        return 3
-
-    emit("INTEGRITY_PROBE_RESULT", ok, result="REST_WS_TIMESTAMP_CONTINUITY_CONFIRMED" if ok else "NO_WS_PUBLICATION")
-    return 0 if ok else 4
-
-
-if __name__ == "__main__":
-    try:
-        raise SystemExit(asyncio.run(main()))
-    except KeyboardInterrupt:
-        emit("PROBE_INTERRUPTED", False)
-        raise SystemExit(130)
