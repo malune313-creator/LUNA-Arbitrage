@@ -110,15 +110,16 @@ def main():
     successes = sum(value is not None for value in (pairs, prices, all_books))
     if pair_book_ok:
         successes += 1
-    total = 4 if candidates else 3
+    total = 4
+    complete = successes == total and pair_book_ok
     print(json.dumps({
-        "summary": "PASS" if successes == total else "PARTIAL",
+        "summary": "PASS" if complete else "PARTIAL",
         "successful_endpoints": successes,
         "total_endpoints": total,
         "scope": "public read-only only",
         "pair_book_tested": pair_book_ok,
     }))
-    return 0 if successes >= 2 else 1
+    return 0 if complete else 1
 
 
 if __name__ == "__main__":
