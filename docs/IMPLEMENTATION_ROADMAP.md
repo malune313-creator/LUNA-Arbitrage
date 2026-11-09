@@ -56,9 +56,18 @@ A gate is not complete merely because code exists; it requires passing tests and
   include both core validation and storage test modules. CI execution remains
   unconfirmed until a workflow run reports its result.
 
+## Latest integration increment
+
+- Added a validated ingestion boundary that rejects invalid order books before
+  persistence and stores normalized snapshots with event-time and receive-time.
+- Added a Nobitex-to-canonical-model bridge. The bridge preserves the Centrifugo
+  publication offset as the canonical sequence field, enabling idempotency keys
+  in the event store. This is a code-level integration; a live end-to-end
+  adapter-to-SQLite run has not yet been demonstrated.
+
 ## Next sequence
 1. Execute and inspect Ramzinex probe; correct endpoint paths only from observed evidence.
-2. Validate SQLite durability/restart behavior and wire normalized adapter events into storage.
+2. Validate SQLite durability/restart behavior and run adapter-to-storage integration tests.
 3. Confirm official API contract and response schema; then implement Ramzinex adapter.
 4. Finish Nobitex adapter ticker/trades/markets and reconnection soak tests.
 5. Add adapters in the stated priority order.
