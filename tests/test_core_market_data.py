@@ -50,4 +50,13 @@ class CoreMarketDataTests(unittest.TestCase):
             estimate_arbitrage([("100","1")],[("110","1")],"0")
 
 
+    def test_reject_boolean_timestamp(self):
+        book=OrderBook("venue","BTC/USDT",True,(Level("99","2"),),(Level("101","3"),))
+        with self.assertRaises(ValueError): validate_order_book(book)
+
+    def test_reject_negative_sequence(self):
+        book=OrderBook("venue","BTC/USDT",1000,(Level("99","2"),),(Level("101","3"),),sequence=-1)
+        with self.assertRaises(ValueError): validate_order_book(book)
+
+
 if __name__ == "__main__": unittest.main()
