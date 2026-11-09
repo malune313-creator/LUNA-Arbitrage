@@ -25,4 +25,29 @@ class CoreMarketDataTests(unittest.TestCase):
         self.assertEqual(result["unfilled_quantity"],"0.8")
 
 
+    def test_reject_empty_side(self):
+        book=OrderBook("venue","BTC/USDT",1000,(Level("99","2"),),())
+        with self.assertRaises(ValueError): validate_order_book(book)
+
+    def test_reject_unsorted_bids(self):
+        book=OrderBook("venue","BTC/USDT",1000,(Level("98","1"),Level("99","1")),(Level("101","1"),))
+        with self.assertRaises(ValueError): validate_order_book(book)
+
+    def test_reject_non_finite_price(self):
+        book=OrderBook("venue","BTC/USDT",1000,(Level("NaN","1"),),(Level("101","1"),))
+        with self.assertRaises(ValueError): validate_order_book(book)
+
+    def test_reject_zero_quantity(self):
+        book=OrderBook("venue","BTC/USDT",1000,(Level("99","0"),),(Level("101","1"),))
+        with self.assertRaises(ValueError): validate_order_book(book)
+
+    def test_reject_fee_out_of_range(self):
+        with self.assertRaises(ValueError):
+            estimate_arbitrage([("100","1")],[("110","1")],"1","1","0")
+
+    def test_reject_non_positive_requested_quantity(self):
+        with self.assertRaises(ValueError):
+            estimate_arbitrage([("100","1")],[("110","1")],"0")
+
+
 if __name__ == "__main__": unittest.main()
