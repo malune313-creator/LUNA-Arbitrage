@@ -43,5 +43,19 @@ class SQLiteEventStoreTests(unittest.TestCase):
                 store.append_event("trade", "v", "X", 1000, 1000, {"bad": float("nan")})
 
 
+    def test_in_memory_store_keeps_data_between_operations(self):
+        store = SQLiteEventStore(":memory:")
+        try:
+            self.assertTrue(store.append_event(
+                "ticker", "nobitex", "BTCIRT", 1000, 1001,
+                {"last": "123"}, "ticker-1",
+            ))
+            rows = store.read_events("nobitex", "BTCIRT")
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["payload"]["last"], "123")
+        finally:
+            store.close()
+
+
 if __name__ == "__main__":
     unittest.main()
