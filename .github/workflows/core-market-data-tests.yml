@@ -6,6 +6,8 @@ on:
       - test/nobitex-live-connectivity
     paths:
       - "core_market_data/**"
+      - "tools/bitpin_adapter.py"
+      - "tests/test_bitpin_adapter.py"
       - "tests/test_core_market_data*.py"
       - ".github/workflows/core-market-data-tests.yml"
   workflow_dispatch:
@@ -24,4 +26,6 @@ jobs:
       - name: Run deterministic core tests
         env:
           PYTHONPATH: .
-        run: python -m unittest discover -s tests -p 'test_core_market_data*.py' -v
+        run: |
+          python -m unittest discover -s tests -p 'test_core_market_data*.py' -v
+          PYTHONPATH=tools:. python -m unittest discover -s tests -p 'test_bitpin_adapter.py' -v
