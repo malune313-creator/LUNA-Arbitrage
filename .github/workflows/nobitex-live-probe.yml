@@ -1,4 +1,4 @@
-name: Nobitex Live Connectivity Probe
+name: Nobitex Live Connectivity and Integrity Probe
 
 on:
   push:
@@ -6,24 +6,40 @@ on:
       - test/nobitex-live-connectivity
     paths:
       - "tools/nobitex_github_probe.py"
+      - "tools/nobitex_orderbook_integrity.py"
+      - "tests/test_nobitex_orderbook_integrity.py"
       - ".github/workflows/nobitex-live-probe.yml"
 
 permissions:
   contents: read
 
 jobs:
+  deterministic-tests:
+    name: Order book integrity unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run deterministic validation tests
+        env:
+          PYTHONPATH: tools
+        run: python -m unittest discover -s tests -v
+
   live-probe:
-    name: Public REST and WebSocket probe
+    name: Public REST and WebSocket integrity probe
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    needs: deterministic-tests
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install Centrifugo Python SDK
         run: python -m pip install --upgrade pip centrifuge-python
       - name: Probe Nobitex public REST and WebSocket
+        env:
+          PYTHONPATH: tools
         run: python tools/nobitex_github_probe.py
