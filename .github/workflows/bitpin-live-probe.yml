@@ -1,0 +1,25 @@
+name: Bitpin Public Connectivity Probe
+
+on:
+  push:
+    branches:
+      - test/nobitex-live-connectivity
+    paths:
+      - "tools/bitpin_github_probe.py"
+      - ".github/workflows/bitpin-live-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Probe Bitpin public market-data endpoints
+        run: python tools/bitpin_github_probe.py
