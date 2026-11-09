@@ -45,9 +45,21 @@ A gate is not complete merely because code exists; it requires passing tests and
 - Added canonical immutable models, order-book validation, and a deterministic two-venue depth/fee estimator.
 - These modules are scaffolding and unit-test targets; they are not yet integrated into exchange adapters, durable storage, or a runtime.
 
+## Latest engineering increment
+
+- Added an append-only SQLite event store with canonical JSON serialization,
+  event-time ordering, optional idempotency keys, schema-version metadata, and
+  range reads. This is an initial local persistence implementation; concurrent
+  multi-process load, crash-injection, retention, backup/restore, and replay
+  determinism still require dedicated validation.
+- Added dedicated storage tests and expanded the core CI discovery pattern to
+  include both core validation and storage test modules. CI execution remains
+  unconfirmed until a workflow run reports its result.
+
 ## Next sequence
 1. Execute and inspect Ramzinex probe; correct endpoint paths only from observed evidence.
-2. Confirm official API contract and response schema; then implement Ramzinex adapter.
-3. Finish Nobitex adapter ticker/trades/markets and reconnection soak tests.
-4. Add adapters in the stated priority order.
-5. Implement storage and replay before operational profitability alerts.
+2. Validate SQLite durability/restart behavior and wire normalized adapter events into storage.
+3. Confirm official API contract and response schema; then implement Ramzinex adapter.
+4. Finish Nobitex adapter ticker/trades/markets and reconnection soak tests.
+5. Add adapters in the stated priority order.
+6. Implement deterministic replay before operational profitability alerts.
