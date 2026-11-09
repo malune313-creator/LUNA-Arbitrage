@@ -40,7 +40,8 @@ A gate is not complete merely because code exists; it requires passing tests and
 ## Current evidence
 - Nobitex: public REST and Centrifugo WebSocket BTCIRT tested in one GitHub Actions run; ten consecutive publications and twelve unit tests passed in that run. This is a short sample, not production certification.
 - Ramzinex: public endpoint candidates and a probe are committed. Live execution result and current schema have not yet been confirmed; endpoint references are community-sourced pending official confirmation.
-- Other venues: documentation discovery only; no live connectivity claim.
+- Bitpin: official SDK/specification reviewed; live connectivity and response semantics have not yet been verified.
+- Out-of-scope venues: no further work is planned.
 
 ## Current implementation increment
 - Added canonical immutable models, order-book validation, and a deterministic two-venue depth/fee estimator.
@@ -57,6 +58,14 @@ A gate is not complete merely because code exists; it requires passing tests and
   include both core validation and storage test modules. CI execution remains
   unconfirmed until a workflow run reports its result.
 
+## Latest validation and scope increment
+
+- Exchange scope is restricted to Nobitex, Bitpin, and Ramzinex in that order.
+- Fixed SQLite `:memory:` handling: a persistent connection is retained so
+  initialization, writes, and reads use the same in-memory database. Added a
+  regression test for this behavior.
+- This is a code-level defect fix; the CI result still needs to be observed.
+
 ## Latest integration increment
 
 - Added a validated ingestion boundary that rejects invalid order books before
@@ -67,9 +76,10 @@ A gate is not complete merely because code exists; it requires passing tests and
   adapter-to-SQLite run has not yet been demonstrated.
 
 ## Next sequence
-1. Execute and inspect Ramzinex probe; correct endpoint paths only from observed evidence.
-2. Validate SQLite durability/restart behavior and run adapter-to-storage integration tests.
-3. Confirm official API contract and response schema; then implement Ramzinex adapter.
-4. Finish Nobitex adapter ticker/trades/markets and reconnection soak tests.
-5. Add adapters in the stated priority order.
-6. Implement deterministic replay before operational profitability alerts.
+1. Run and inspect the complete core test workflow; resolve any failures.
+2. Add Bitpin public REST/WebSocket probe and verify live market-data schemas.
+3. Complete Bitpin adapter only after endpoint and payload behavior are confirmed.
+4. Confirm Ramzinex API contract and probe results; implement its adapter from observed evidence.
+5. Complete Nobitex ticker/trades/markets and reconnect/snapshot-recovery tests.
+6. Integrate all three adapters into validated ingestion and SQLite storage.
+7. Implement deterministic replay, then monitoring and operational readiness checks.
