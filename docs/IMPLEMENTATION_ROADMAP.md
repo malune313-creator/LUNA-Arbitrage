@@ -14,14 +14,15 @@ cancellation, deposits, withdrawals, or live execution is part of this phase.
 7. Simulation: replay and paper-trading only after feed correctness and storage are established.
 8. Operations: health, metrics, structured logs, alerts, and recovery tests.
 
-## Exchange priority
+## Exchange scope and priority
+Only these three exchanges are in scope for connectivity and market-data ingestion:
 1. Nobitex
-2. Ramzinex
-3. Wallex
-4. Bitpin
-5. Tabdeal
-6. Exir
-7. Other approved venues
+2. Bitpin
+3. Ramzinex
+
+Wallex, Tabdeal, Exir, and all other venues are explicitly out of scope.
+Do not add adapters, probes, tests, or integration work for out-of-scope venues
+unless the user explicitly changes this scope.
 
 ## Acceptance gates
 - G1 Discovery: official documentation or explicitly labelled community evidence for every endpoint.
