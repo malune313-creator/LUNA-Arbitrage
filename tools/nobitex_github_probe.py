@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Read-only live connectivity probe for Nobitex, executed on GitHub Actions."""
+"""Read-only live REST + WebSocket integrity probe for Nobitex."""
 import asyncio
 import json
-import sys
 import urllib.request
 from datetime import datetime, timezone
 
 from centrifuge import Client, ClientEventHandler, SubscriptionEventHandler
+from nobitex_orderbook_integrity import (
+    validate_order_book,
+    validate_snapshot_stream_continuity,
+)
 
 REST_URL = "https://apiv2.nobitex.ir/v3/orderbook/BTCIRT"
 WS_URL = "wss://ws.nobitex.ir/connection/websocket"
 CHANNEL = "public:orderbook-BTCIRT"
 PUBLICATION_TIMEOUT = 120
+
 
 def emit(stage, ok, **data):
     print(json.dumps({
@@ -19,43 +23,42 @@ def emit(stage, ok, **data):
         "stage": stage, "ok": bool(ok), **data
     }, ensure_ascii=False, default=str), flush=True)
 
+
 def test_rest():
     request = urllib.request.Request(
         REST_URL,
-        headers={"Accept": "application/json", "User-Agent": "Nobitex-GitHub-Probe/1.0"},
+        headers={"Accept": "application/json", "User-Agent": "Nobitex-GitHub-Probe/1.1"},
     )
     with urllib.request.urlopen(request, timeout=20) as response:
         payload = json.loads(response.read().decode("utf-8"))
-        valid = (
-            response.status == 200
-            and isinstance(payload, dict)
-            and isinstance(payload.get("bids"), list)
-            and isinstance(payload.get("asks"), list)
-        )
-        emit("REST_ORDERBOOK", valid,
-             status=response.status,
-             bids_count=len(payload.get("bids", [])),
-             asks_count=len(payload.get("asks", [])),
-             last_update=payload.get("lastUpdate"))
-        if not valid:
-            raise RuntimeError("REST returned HTTP but no valid bids/asks arrays")
+        if response.status != 200:
+            raise RuntimeError(f"REST HTTP status {response.status}")
+        summary = validate_order_book(payload)
+        emit("REST_ORDERBOOK_VALIDATED", True, status=response.status, **summary)
         return payload
+
 
 class ClientEvents(ClientEventHandler):
     async def on_connected(self, ctx):
         emit("CENTRIFUGO_CONNECTED", True, context=str(ctx))
+
     async def on_disconnected(self, ctx):
-        emit("CENTRIFUGO_DISCONNECTED", False, context=str(ctx))
+        emit("CENTRIFUGO_DISCONNECTED", True, context=str(ctx))
+
     async def on_error(self, ctx):
         emit("CENTRIFUGO_CLIENT_ERROR", False, context=str(ctx))
+
 
 class SubEvents(SubscriptionEventHandler):
     def __init__(self, queue):
         self.queue = queue
+
     async def on_subscribed(self, ctx):
         emit("CHANNEL_SUBSCRIBED", True, context=str(ctx))
+
     async def on_error(self, ctx):
         emit("CHANNEL_SUBSCRIPTION_ERROR", False, context=str(ctx))
+
     async def on_publication(self, ctx):
         data = ctx.pub.data
         if isinstance(data, str):
@@ -63,57 +66,54 @@ class SubEvents(SubscriptionEventHandler):
                 data = json.loads(data)
             except json.JSONDecodeError:
                 pass
-        valid = (
-            isinstance(data, dict)
-            and isinstance(data.get("bids"), list)
-            and isinstance(data.get("asks"), list)
-        )
-        emit("LIVE_ORDERBOOK_PUBLICATION", valid,
-             bids_count=len(data.get("bids", [])) if isinstance(data, dict) else None,
-             asks_count=len(data.get("asks", [])) if isinstance(data, dict) else None,
-             last_update=data.get("lastUpdate") if isinstance(data, dict) else None,
-             sample_bid=data.get("bids", [None])[0] if isinstance(data, dict) and data.get("bids") else None,
-             sample_ask=data.get("asks", [None])[0] if isinstance(data, dict) and data.get("asks") else None)
-        if valid:
+        try:
+            summary = validate_order_book(data)
+            emit("LIVE_ORDERBOOK_VALIDATED", True, **summary)
             await self.queue.put(data)
+        except Exception as exc:
+            emit("LIVE_ORDERBOOK_INVALID", False, error=repr(exc))
 
-async def test_websocket():
+
+async def test_websocket(rest_snapshot):
     queue = asyncio.Queue()
     client = Client(WS_URL, events=ClientEvents(), use_protobuf=False)
     sub = client.new_subscription(CHANNEL, events=SubEvents(queue))
     try:
         await client.connect()
-        emit("WEBSOCKET_HANDSHAKE_AND_CONNECT", True, url=WS_URL)
+        emit("WEBSOCKET_CONNECTED", True, url=WS_URL)
         await sub.subscribe()
-        emit("SUBSCRIBE_COMMAND_ACCEPTED", True, channel=CHANNEL)
+        emit("SUBSCRIBE_REQUEST_SENT", True, channel=CHANNEL)
         try:
-            data = await asyncio.wait_for(queue.get(), timeout=PUBLICATION_TIMEOUT)
-            emit("WEBSOCKET_LIVE_DATA", True,
-                 bids_count=len(data["bids"]), asks_count=len(data["asks"]))
-            return "LIVE_DATA_CONFIRMED"
+            publication = await asyncio.wait_for(queue.get(), timeout=PUBLICATION_TIMEOUT)
         except asyncio.TimeoutError:
-            emit("WEBSOCKET_LIVE_DATA", False,
-                 reason=f"No order-book publication within {PUBLICATION_TIMEOUT}s; channel may only publish on book changes")
-            return "CONNECTED_AND_SUBSCRIBED_NO_UPDATE"
+            emit("WEBSOCKET_NO_PUBLICATION", False,
+                 reason="No order-book change was published during the observation window")
+            return False
+
+        continuity = validate_snapshot_stream_continuity(rest_snapshot, publication)
+        emit("REST_WS_TIMESTAMP_CONTINUITY", True, **continuity)
+        return True
     finally:
         await client.disconnect()
 
+
 async def main():
-    emit("PROBE_START", True, rest_url=REST_URL, websocket_url=WS_URL, channel=CHANNEL)
+    emit("INTEGRITY_PROBE_START", True, symbol="BTCIRT", channel=CHANNEL)
     try:
-        test_rest()
+        snapshot = test_rest()
     except Exception as exc:
-        emit("REST_FAILED", False, error=repr(exc))
+        emit("REST_VALIDATION_FAILED", False, error=repr(exc))
         return 2
 
     try:
-        ws_result = await test_websocket()
+        ok = await test_websocket(snapshot)
     except Exception as exc:
-        emit("WEBSOCKET_FAILED", False, error=repr(exc))
+        emit("WEBSOCKET_OR_CONTINUITY_FAILED", False, error=repr(exc))
         return 3
 
-    emit("PROBE_RESULT", ws_result == "LIVE_DATA_CONFIRMED", result=ws_result)
-    return 0 if ws_result == "LIVE_DATA_CONFIRMED" else 4
+    emit("INTEGRITY_PROBE_RESULT", ok, result="REST_WS_TIMESTAMP_CONTINUITY_CONFIRMED" if ok else "NO_WS_PUBLICATION")
+    return 0 if ok else 4
+
 
 if __name__ == "__main__":
     try:
