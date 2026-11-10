@@ -1,8 +1,8 @@
 # Connectivity implementation roadmap and acceptance gates
 
 ## Approved scope
-Exactly three venues are in scope for public read-only connectivity and market-data delivery: Nobitex, Bitpin, and Ramzinex.
-This workstream ends at trusted, observable delivery and durable archive/replay. Trading strategy, arbitrage evaluation, private-account access, and exchange write operations are out of scope.
+Exactly three venues are in scope: Nobitex, Bitpin, and Ramzinex. Each venue is evaluated for two independent read-only data paths: Public and Authenticated. Authenticated market-data endpoints and scopes must be proven per venue; do not assume that private account APIs expose market data.
+This workstream ends at trusted, observable delivery and durable archive/replay. Trading strategy, arbitrage evaluation, account control, and exchange write operations are out of scope.
 
 ## Architecture layers
 1. Venue adapters: one isolated adapter per exchange; REST and WebSocket transports are separate.
