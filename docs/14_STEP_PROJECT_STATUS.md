@@ -71,3 +71,13 @@ Only mark a component COMPLETE AND TESTED when its exact source, tests, and requ
 3. If (and only if) an authenticated market-data endpoint is confirmed, implement its isolated credential/session client using runtime secrets and a read-only key.
 4. Extend lifecycle/supervisor identity to (venue, access_path, symbol, transport); add independent outage and auth-expiry tests.
 5. Implement canonical normalization and route-to-route comparability checks; then run CI and live fault-injection tests.
+
+
+### Resilience increment 2 — Ramzinex (2026-11-10)
+
+- ConnectionSupervisor now keys independent state/retry/incident/health records by venue + symbol + access_path + transport. Legacy callers retain the default Public WebSocket route.
+- Added route-isolation unit tests for Public vs Authenticated and REST vs WebSocket. These tests are committed but CI execution remains unconfirmed.
+- Hardened public REST probe with bounded retry, capped Retry-After, timeouts, response-size/content-type checks and ambiguous-pair refusal.
+- Research indicates public market-data endpoints are unauthenticated; the documented private surface is mainly orders/funds/account controls. No authenticated market-data endpoint has been proven. CON-014 remains BLOCKED.
+- The issue register formatting defect has been corrected.
+- No live endpoint call or CI result is claimed in this increment.
