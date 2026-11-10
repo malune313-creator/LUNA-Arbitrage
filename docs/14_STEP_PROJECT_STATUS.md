@@ -52,3 +52,22 @@ Approved scope: independent Public and Authenticated read-only data paths for No
 
 ## Status policy
 Only mark a component COMPLETE AND TESTED when its exact source, tests, and required live evidence are present. Otherwise use IMPLEMENTED BUT NOT VALIDATED or NOT IMPLEMENTED. A handshake, probe, or mocked test alone is not production readiness.
+
+
+## Ramzinex phase-one increment — dual-path foundation (2026-11-10)
+
+- Repository and active branch were inspected before changes. The previous README and architecture explicitly prohibited authenticated access; that stale public-only boundary has now been corrected.
+- Added `core_market_data/source_paths.py` to represent immutable Public vs Authenticated provenance. Authenticated observations are not access-policy-eligible until read-only scope verification is explicitly recorded. The module handles metadata only; it does not authenticate or send requests.
+- Added six deterministic unit tests in `tests/test_core_market_data_source_paths.py`. They are committed but have not yet been executed by a confirmed CI run.
+- Updated README, connectivity architecture, implementation roadmap, Ramzinex status and issue register. Added CON-013 (path identity, IN PROGRESS), CON-014 (authenticated Ramzinex market-data contract, BLOCKED), and CON-015 (cross-path reconciliation, OPEN).
+- Public Ramzinex REST paths remain community-sourced candidates pending official/live verification. No authenticated endpoint, WebSocket feed, pair ID, field schema, unit, timestamp or sequence behavior is assumed.
+- The existing supervisor is still keyed by venue/symbol. It must be extended to route-level identity before both paths can run concurrently.
+- GitHub status checks returned an empty status list and workflow-run lookup returned no runs for the inspected commits. CI execution is therefore UNCONFIRMED, not passing.
+
+### Next engineering gates
+
+1. Obtain official Ramzinex API contract evidence for public market endpoints and for any authenticated read-only market-data endpoint.
+2. Run the public REST probe and retain sanitized fixtures; inspect pair and order-book schemas before normalization.
+3. If (and only if) an authenticated market-data endpoint is confirmed, implement its isolated credential/session client using runtime secrets and a read-only key.
+4. Extend lifecycle/supervisor identity to (venue, access_path, symbol, transport); add independent outage and auth-expiry tests.
+5. Implement canonical normalization and route-to-route comparability checks; then run CI and live fault-injection tests.
