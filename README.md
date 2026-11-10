@@ -1,46 +1,35 @@
-# LUNA — Nobitex Intra-Exchange Arbitrage
+# LUNA — Multi-Exchange Connectivity & Market-Data Transport
 
-Deterministic, event-driven **single-exchange Nobitex Spot** triangular and multi-asset arbitrage research system.
+Deterministic, read-only connectivity and market-data ingestion for **Nobitex, Bitpin, and Ramzinex**.
 
-## Safety boundary
-- Current operating mode: public market data, historical replay, and paper simulation only.
-- No live order placement, cancellation, withdrawal, or private-account trading is implemented.
-- All monetary calculations use `Decimal`; market decisions are deterministic and rule-based.
-- Never treat last-traded price as an executable price.
-- Cross-exchange arbitrage is outside the project scope.
+## Product boundary
+- Scope is limited to public market-data connectivity, ingestion, normalization, synchronization, delivery, storage, observability, diagnosis, and recovery.
+- No private-account access, credentials, order placement/cancellation, deposits, withdrawals, or trading execution.
+- No strategy, arbitrage decision engine, or profitability claims are part of this connectivity workstream.
+- Monetary values remain decimal strings at transport boundaries and use Decimal in normalized calculations.
+- Unknown endpoint semantics, units, symbols, timestamps, sequence behavior, or protocol features must remain explicitly unknown and block trusted publication; never guess.
 
-## Engineering baseline
-The reviewed local Increment 1.6 package contains:
-- Nobitex public REST and WebSocket market-data adapters.
-- Order-book normalization, market identity/catalog, fees, precision and constraints.
-- Directed market graph, cycle discovery, executable conversion, paper-cycle execution.
-- Profitability screening, opportunity scanning, portfolio risk admission.
-- Historical order-book replay and JSONL market-data archive.
-- Offline automated tests.
+## Architecture
+1. Venue-specific REST and WebSocket adapters.
+2. Canonical immutable event models with venue, native symbol, canonical market identity, exchange timestamp, receive timestamp, source, sequence/offset, and schema version.
+3. Schema and semantic validation.
+4. Snapshot/stream reconciliation and sequence-aware integrity monitoring.
+5. Bounded ingestion queues, explicit backpressure, deduplication, and ordered delivery guarantees.
+6. Append-only event archive and deterministic replay.
+7. Connection health, structured diagnostics, metrics, alerts, and recovery runbooks.
 
-**Validation snapshot:** 152 offline tests passed; compile check passed. These tests use fixtures/mocked transports and do not establish live Nobitex connectivity or strategy profitability.
+See [Connectivity Architecture](docs/CONNECTIVITY_ARCHITECTURE.md), [Implementation Roadmap](docs/IMPLEMENTATION_ROADMAP.md), and venue status documents.
 
-## Installation
+## Venue evidence baseline
+- **Nobitex:** public REST order-book endpoint and public Centrifugo channel are documented. A prior short GitHub Actions run validated one BTCIRT REST/WS sample; it is not a soak or recovery certification.
+- **Bitpin:** official SDK specification describes public markets, tickers, order-book, matches endpoints and public Centrifugo channels. Existing adapters retain raw payloads pending live schema verification and reconciliation tests.
+- **Ramzinex:** current repository evidence lists community-sourced public REST endpoint candidates. Official contract confirmation and live schema evidence are still required. Do not assume WebSocket support.
 
-```bash
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
-python -m pip install -e '.[test]'
-```
+## Validation
+Offline fixtures and mocked transport tests are useful but do not prove live compatibility. Each venue must pass documented discovery, live handshake, semantic validation, deliberate disconnect/recovery, snapshot reconciliation, bounded-load, and archive/replay gates before its feed is marked trusted.
 
-## Test
+## Development
+Work on the dedicated connectivity branch:
+`test/nobitex-live-connectivity`
 
-```bash
-pytest -q
-python -m compileall -q src tests
-```
-
-See `docs/ENGINEERING_LOG.md` and the increment specifications in `docs/` for scope, assumptions, and limitations.
-
-
-## 14-stage delivery governance
-
-The mandatory lifecycle and release gates are documented in [PROJECT_MASTER_PLAN.md](docs/PROJECT_MASTER_PLAN.md). Current local baseline: Increment 1.6, 152 offline tests passing. The next planned increments are runtime orchestration (1.7), end-to-end paper integration (1.8), observability (1.9), read-only dashboard/API (2.0), real-archive evidence (2.1), and release hardening (2.2). None of these future increments should be marked complete until implementation and acceptance tests exist.
-
-Live Nobitex connectivity, long-duration stability, and empirical profitability are not yet validated.
+Do not merge to the default branch without explicit approval.
