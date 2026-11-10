@@ -87,3 +87,22 @@ No credentials, tokens, or private payloads may be recorded.
 
 ## 10. Trust rule
 Only data passing the venue-specific schema, semantic, freshness and reconciliation checks may be published as LIVE_TRUSTED. Everything else is raw, provisional, degraded or blocked and must be labelled accordingly.
+
+## 11. Independent access paths (approved architecture, 2026-11-10)
+
+Every venue may expose two separately supervised routes:
+
+- **Public path:** unauthenticated public REST and, only where verified, public WebSocket feeds.
+- **Authenticated path:** a separate client/session using credentials supplied at runtime through a secret manager or environment. It may call only endpoints whose read-only purpose and granted scope have been verified.
+
+The paths must not share connection state, retry counters, sockets, credential lifecycle, rate-limit budgets, or failure state. Failure or authentication expiry on one path must not stop the other. Each event must retain access_path, transport, endpoint_id, connection_epoch, and a non-secret credential-profile identifier where applicable. Never persist credential values in events, logs, fixtures, Git history, or diagnostics.
+
+Both routes normalize into the same canonical event types, but route provenance is immutable. Reconciliation compares only semantically comparable observations (same market identity, units, depth, time basis and event meaning). A mismatch is recorded; values are never silently merged or overwritten. Authenticated observations remain provisional until the endpoint contract and read-only scope are verified. The existing feed lifecycle and supervisor must be keyed by (venue, access_path, symbol, transport) rather than only (venue, symbol) before both routes are run concurrently.
+
+### Ramzinex-specific evidence boundary
+
+Community-maintained references report public REST market endpoints under https://publicapi.ramzinex.com and private authentication using Authorization2: Bearer ... plus x-api-key. These are discovery leads, not official contract proof. The reported private surface includes account/order/funds operations; this does not establish an authenticated duplicate market-data feed. Do not call the token endpoint or any private endpoint until official documentation and exact read-only scope are verified. No trading, wallet, deposit, withdrawal, or API-key-management endpoint is permitted in this workstream.
+
+### Rollout order
+
+For Ramzinex: (1) verify public REST contract and capture sanitized live fixtures; (2) independently verify whether an authenticated read-only market-data endpoint actually exists; (3) implement each path separately; (4) compare canonical observations; (5) fault-inject each path independently; (6) only then mark the venue gate complete. WebSocket support remains unknown until independently evidenced.
