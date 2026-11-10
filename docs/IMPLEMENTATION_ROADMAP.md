@@ -98,6 +98,23 @@ A gate is not complete merely because code exists; it requires passing tests and
   remain unverified; deployments must not run multiple unconstrained adapter
   instances against the same public IP.
 
+### Latest Bitpin public WebSocket increment
+
+- Added a dedicated Centrifugo WebSocket adapter for the documented public
+  `market:{symbol}`, `orderbook:{symbol}`, and `matches:{symbol}` channels.
+- The transport uses the public Centrifugo endpoint, does not call the
+  credentialed ws-info endpoint, and rejects private or undocumented channel
+  prefixes at its public API boundary.
+- Publication payloads remain raw; offset metadata is preserved when supplied.
+  A bounded queue fails explicitly on overflow rather than silently dropping
+  market-data publications.
+- Added deterministic channel-contract and configuration tests, and installed
+  the Centrifugo Python client dependency in the core test workflow.
+- No live Bitpin WebSocket handshake, subscription, publication, reconnect,
+  or snapshot-recovery result is claimed. Those remain required live gates.
+- The current adapter delegates reconnect behavior to the Centrifugo client;
+  explicit resubscribe and REST snapshot reconciliation are not yet implemented.
+
 ## Next sequence
 1. Run and inspect the complete core test workflow; resolve any failures.
 2. Execute and inspect the Bitpin public probe; verify live market-data response schemas against the adapter's raw payloads.
