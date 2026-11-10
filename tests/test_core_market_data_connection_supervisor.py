@@ -92,6 +92,58 @@ class ConnectionSupervisorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             supervisor.report_failure("nobitex", "BTCIRT", " ")
 
+    def test_public_and_authenticated_routes_are_independent(self):
+        supervisor = ConnectionSupervisor(RecoveryPolicy(jitter_fraction=0))
+        public = supervisor.register("ramzinex", "BTCIRT", "public", "rest")
+        authenticated = supervisor.register("ramzinex", "BTCIRT", "authenticated", "rest")
+        self.assertIsNot(public, authenticated)
+
+        supervisor.start("ramzinex", "BTCIRT", "public", "rest")
+        public.on_connected()
+        supervisor.start("ramzinex", "BTCIRT", "authenticated", "rest")
+        authenticated.on_connected()
+
+        plan = supervisor.report_failure(
+            "ramzinex", "BTCIRT", "http_503", "public", "rest"
+        )
+        self.assertEqual(plan.access_path, "public")
+        self.assertEqual(public.state, FeedState.DEGRADED)
+        self.assertEqual(authenticated.state, FeedState.CONNECTED)
+        self.assertEqual(
+            supervisor.get_feed("ramzinex", "BTCIRT", "authenticated", "rest").state,
+            FeedState.CONNECTED,
+        )
+
+    def test_public_rest_and_public_websocket_are_independent_routes(self):
+        supervisor = ConnectionSupervisor()
+        rest = supervisor.register("ramzinex", "BTCIRT", "public", "rest")
+        websocket = supervisor.register("ramzinex", "BTCIRT", "public", "websocket")
+        self.assertIsNot(rest, websocket)
+        snapshot = supervisor.health_snapshot()
+        self.assertEqual({item["transport"] for item in snapshot}, {"rest", "websocket"})
+
+    def test_route_identity_validation_and_duplicate_detection(self):
+        supervisor = ConnectionSupervisor()
+        supervisor.register("ramzinex", "BTCIRT", "public", "rest")
+        with self.assertRaises(ValueError):
+            supervisor.register("ramzinex", "BTCIRT", "PUBLIC", "REST")
+        with self.assertRaises(ValueError):
+            supervisor.register("ramzinex", "BTCIRT", "unknown", "rest")
+        with self.assertRaises(ValueError):
+            supervisor.register("ramzinex", "BTCIRT", "public", "udp")
+
+    def test_incident_contains_route_provenance(self):
+        supervisor = ConnectionSupervisor(RecoveryPolicy(jitter_fraction=0))
+        supervisor.register("ramzinex", "BTCIRT", "authenticated", "rest")
+        supervisor.start("ramzinex", "BTCIRT", "authenticated", "rest")
+        supervisor.get_feed("ramzinex", "BTCIRT", "authenticated", "rest").on_connected()
+        plan = supervisor.report_failure(
+            "ramzinex", "BTCIRT", "auth_expired", "authenticated", "rest"
+        )
+        self.assertEqual(plan.access_path, "authenticated")
+        self.assertEqual(supervisor.incidents[0].access_path, "authenticated")
+        self.assertEqual(supervisor.incidents[0].transport, "rest")
+
     def test_incidents_and_health_are_read_only_snapshots(self):
         supervisor = ConnectionSupervisor(
             RecoveryPolicy(jitter_fraction=0),
