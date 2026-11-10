@@ -1,68 +1,95 @@
-# LUNA — Master Delivery Plan and 14-Stage Governance
+# LUNA — Connectivity Workstream Master Plan
 
-## Product boundary
+## Approved scope
+The approved workstream covers exactly three venues:
+1. Nobitex
+2. Bitpin
+3. Ramzinex
 
-LUNA is a deterministic, event-driven, single-exchange spot-arbitrage research and paper-trading system for Nobitex. The current release scope is read-only with respect to the exchange: it consumes public market data and simulates orders locally, but must not place, amend, cancel, or withdraw real funds. Cross-exchange arbitrage and live execution are out of scope until separately specified and approved.
+The product objective is a robust read-only market-data connectivity and delivery layer. It includes endpoint research, REST/WS transport, canonical normalization, data integrity, synchronization, bounded delivery, persistence, observability, failure diagnosis, and recovery.
 
-All financial calculations use Decimal. Unknown fees, market identity, precision, minimums, liquidity, or account configuration must remain unknown and block execution readiness; the system must never silently guess them. No generative AI or LLM may participate in trade decisions.
+Explicitly out of scope: private-account access, credentials, order placement/cancellation, deposits, withdrawals, trading strategy, arbitrage decisions, and live execution. Historical strategy-related modules are legacy context and are not acceptance criteria for this workstream.
 
-## Mandatory 14-stage lifecycle
+## Engineering invariants
+- Venue adapters are isolated; one venue failure must not crash or corrupt other venue feeds.
+- REST snapshots and WebSocket publications are not interchangeable until reconciled by venue-specific rules.
+- Preserve raw payload evidence and source metadata alongside normalized events.
+- Preserve exchange event time and local receive time separately; use a monotonic local clock for durations and timeout decisions.
+- Do not compare native sequence/offset values across venues. They are scoped to their own connection/channel/epoch.
+- No silent queue overflow, silent message loss, guessed schema, inferred unit, or fabricated sequence.
+- On integrity uncertainty, mark the affected market feed degraded/untrusted and stop publishing it as current until resynchronized.
+- Reconnect is not recovery: resubscribe, acquire a fresh snapshot, reconcile, then resume trusted publication.
+- Use bounded retries with exponential backoff and jitter; classify permanent protocol/schema errors separately from transient network/server errors.
+- No secrets or private endpoints in this public-data workstream.
 
-| # | Stage | Required evidence / exit gate | Current assessment |
-|---:|---|---|---|
-| 1 | System Mapping | Scope, actors, boundaries, data flows, failure paths | IMPLEMENTED BUT NOT VALIDATED — core scope documented; consolidated operational map remains |
-| 2 | Research | Official exchange endpoints, fee sources, limits, protocol evidence | IMPLEMENTED BUT NOT VALIDATED — research captured; live compatibility and periodic fee refresh remain |
-| 3 | Exploration | Alternatives and trade-offs for feeds, graph, execution, storage | IMPLEMENTED BUT NOT VALIDATED — core design selected; alternatives log incomplete |
-| 4 | Evaluation | Risk/feasibility and acceptance criteria | IMPLEMENTED BUT NOT VALIDATED — increment gates exist; whole-system evaluation pending |
-| 5 | Requirements & Specification | Versioned functional/non-functional requirements | IMPLEMENTED BUT NOT VALIDATED — increments 1.0–1.7 specified; end-to-end release spec pending |
-| 6 | Modeling | Asset graph, conversion math, portfolio and replay models | IMPLEMENTED BUT NOT VALIDATED — core models implemented; production data calibration pending |
-| 7 | Architecture Design | Module boundaries, lifecycle, fault isolation, security | IMPLEMENTED BUT NOT VALIDATED — modular architecture and initial runtime lifecycle present; deployment/fault-isolation validation pending |
-| 8 | Engineering | Implemented code, config, docs, reproducible build | IMPLEMENTED BUT NOT VALIDATED — increments 0.1–1.7 implemented locally; complete source package still needs GitHub synchronization |
-| 9 | Validation | Unit, integration, packaging, static and live-contract tests | IMPLEMENTED BUT NOT VALIDATED — 155 offline tests pass locally; live exchange and soak tests outstanding |
-| 10 | Problem Diagnosis & Resolution | Defect log, root cause, regression test | IMPLEMENTED BUT NOT VALIDATED — known defects fixed; consolidated issue register pending |
-| 11 | Integration & System Testing | End-to-end feed → scan → risk → paper → archive/replay | NOT IMPLEMENTED — no complete runtime integration acceptance test |
-| 12 | Optimization | Measured bottlenecks, reproducible benchmarks | IMPLEMENTED BUT NOT VALIDATED — microbenchmarks exist; realistic load/soak baseline pending |
-| 13 | Completion & Release | Versioned release, clean install, release notes, rollback | NOT IMPLEMENTED — no release candidate or tagged release |
-| 14 | Monitoring & Maintenance | Health, metrics, logs, alerts, retention, update process | NOT IMPLEMENTED — basic runtime health snapshot exists; operational metrics, alerts, retention and maintenance policy pending |
+## Canonical event contract
+Every normalized event must include:
+- schema_version
+- venue
+- native_symbol
+- canonical_market_id (only when mapping is verified)
+- event_type
+- exchange_timestamp (nullable only with explicit reason)
+- received_at_utc
+- received_monotonic_ns
+- source_transport (REST or WS)
+- connection_epoch
+- native_sequence_or_offset (nullable; never fabricated)
+- payload and normalization provenance
 
-Statuses are deliberately conservative. Completion of an individual increment does not make the whole product production-ready.
+Prices and quantities remain exact decimal strings at adapter boundaries. Validation must reject malformed, non-finite, negative, crossed, incorrectly sorted, stale, or semantically ambiguous order books.
 
-## Implemented increments
+## 14-stage lifecycle and exit gates
 
-- 0.1–0.4: REST order-book ingestion, Decimal snapshots, freshness validation, WebSocket protocol/lifecycle, reconnect/resynchronization, market registry and feed hub.
-- 0.5–0.8: directed asset graph, deterministic cycle finder, public market metadata, explicit symbol mapping, precision/minimum constraints, catalog and benchmark utilities.
-- 0.9: versioned public fee schedule and received-asset fee calculation; account tier must be explicit.
-- 1.0: depth-aware executable conversion with fees and market constraints.
-- 1.1: three-leg paper-cycle orchestration and residual inventory tracking.
-- 1.2–1.3: profitability validation, candidate ranking/allocation and opportunity scanner.
-- 1.4: per-asset portfolio risk admission and conflict prevention.
-- 1.5: deterministic historical replay framework using archived order-book snapshots.
-- 1.6: read-only historical market-data collector and schema-versioned JSONL archive.
-- 1.7: explicit runtime configuration, public catalogue refresh, configured-market fail-closed validation, collector lifecycle supervision, health snapshot, and graceful shutdown.
-
-## Next increments — ordered, not yet implemented
-
-1. **1.8 End-to-end paper pipeline:** synchronized snapshot set → graph/cycle scan → profitability → portfolio risk → paper execution → durable decision/event record. Fail closed on stale, skewed, incomplete or conflicting data.
-2. **1.9 Observability:** structured logs, counters, feed health, scan latency, decision reasons, archive health, graceful degradation and bounded resource use.
-3. **2.0 Dashboard/API:** read-only FastAPI endpoints and dashboard only after runtime/event contracts stabilize. No endpoint may trigger real exchange orders.
-4. **2.1 Historical evidence:** collect a sufficiently long real public order-book archive, quantify coverage/data gaps/skew, replay with conservative taker assumptions, and report net results including fees, depth, slippage and residual inventory.
-5. **2.2 Release hardening:** synchronize source to GitHub, clean-install packaging, CI, dependency/security review, configuration validation, backup/retention, runbooks, recovery drills and tagged paper-only release.
+| # | Stage | Required output / exit evidence |
+|---:|---|---|
+| 1 | System Mapping | Three-venue context map, trust boundaries, data-flow and failure-state diagrams |
+| 2 | Research | Official endpoint/protocol/rate-limit evidence; community evidence labelled; unresolved questions tracked |
+| 3 | Exploration | REST polling vs WS stream, client SDK vs raw protocol, queue/storage alternatives and trade-offs |
+| 4 | Evaluation | Per-venue risk matrix, feasibility, latency/freshness objectives, acceptance criteria |
+| 5 | Requirements & Specification | Versioned canonical schema, adapter contracts, SLOs, failure semantics and security boundary |
+| 6 | Modeling | State machines for connection, subscription, snapshot reconciliation, sequence gaps and feed trust |
+| 7 | Architecture Design | Adapter isolation, ingestion pipeline, event bus, storage, health and recovery design |
+| 8 | Engineering | Implemented adapters, normalizers, validators, queueing, persistence and recovery code |
+| 9 | Validation | Unit/contract tests, live read-only evidence, schema checks, soak and fault-injection results |
+| 10 | Problem Diagnosis & Resolution | Issue register with evidence, root cause, corrective action and regression test |
+| 11 | Integration & System Testing | Three feeds through normalized delivery and archive; isolation and end-to-end recovery verified |
+| 12 | Optimization | Measured throughput, latency, memory, queue depth and reconnect/recovery performance |
+| 13 | Completion & Release | Clean install, CI, versioned docs, runbooks, rollback and approved release candidate |
+| 14 | Monitoring & Maintenance | Health metrics, alerts, retention, protocol drift checks, dependency updates and recovery drills |
 
 ## Release gates
+A venue feed is not trusted merely because an HTTP request or WebSocket handshake succeeds. It must pass:
+1. Endpoint and protocol evidence review.
+2. Live read-only handshake and representative response capture.
+3. Schema and semantic verification (symbol, units, timestamp, side, sorting, precision).
+4. Snapshot-to-stream reconciliation.
+5. Duplicate, gap, out-of-order, stale, malformed, and queue-overflow tests.
+6. Deliberate disconnect, reconnect, resubscribe, fresh snapshot, and trusted-state recovery.
+7. Sustained multi-symbol test and resource-bound verification.
+8. Durable archive, restart recovery, and deterministic replay.
+9. Independent venue failure isolation.
+10. Clean CI and reproducible installation.
 
-- Exact reviewed source and tests are synchronized to GitHub.
-- Clean install on supported Python versions and green CI.
-- Reproducible end-to-end tests for success, stale data, skew, partial fills, rejected legs, insufficient depth, minimum-size failure, feed disconnect and restart.
-- No exchange write/private-account capability in the release path.
-- No secrets in source, logs, fixtures or archives.
-- Explicit fee tier/configuration and current fee-source review date.
-- Real archive coverage and backtest limitations disclosed; no profitability claim based only on synthetic data.
-- Operational health reporting, graceful shutdown, retention and recovery instructions.
-- Every module status classified only as COMPLETE AND TESTED, IMPLEMENTED BUT NOT VALIDATED, or NOT IMPLEMENTED.
+A gate is complete only with retained evidence. Never label mocked tests as live validation.
 
-## Current validation baseline
+## Initial evidence and known gaps
+- Nobitex: public REST orderbook and public Centrifugo channels are documented. A short BTCIRT live sample exists; reconnect recovery, multi-symbol soak and durable end-to-end delivery remain unverified.
+- Bitpin: official SDK spec documents REST public markets/tickers/orderbook/matches and public WS channels `market:{symbol}`, `orderbook:{symbol}`, `matches:{symbol}`. Existing adapter payloads remain raw; live schema normalization, WS recovery and snapshot reconciliation remain unverified.
+- Ramzinex: repository probe uses community-sourced REST candidates. Official documentation, current live schema, unit/timestamp semantics, and WebSocket availability remain unverified. Do not build a WS adapter without evidence.
+- The current branch contains useful scaffolding, but this plan does not claim all code is integrated or tests are passing.
 
-- Local Increment 1.7 package: **155 offline tests passed**.
-- `PYTHONPATH=src python -m compileall -q src tests`: passed.
-- Tests use fixtures, mocked HTTP/WebSocket transports and fake streams. Live endpoint compatibility, long-duration feed stability and empirical strategy profitability are not established.
-- The local Increment 1.7 package is not yet synchronized as source files in the GitHub repository; GitHub CI is therefore not yet validating the complete package.
+## Implementation order
+1. Reconcile documentation and freeze the three-venue connectivity-only scope.
+2. Inspect current branch code, workflows, and test results; identify stale assumptions and duplicate abstractions.
+3. Establish canonical event contract and venue capability/evidence matrix.
+4. Complete Nobitex lifecycle/recovery and normalize current adapter.
+5. Verify Bitpin current official spec and live response schemas; then normalize REST/WS.
+6. Verify Ramzinex public API contract from authoritative/live evidence; implement only verified transports.
+7. Integrate bounded ingestion, integrity monitor, event store, and replay.
+8. Add cross-venue isolation, fault injection, soak tests and operational diagnostics.
+9. Optimize from measurements, not assumptions.
+10. Release only after all applicable gates pass.
+
+## Branch policy
+All work is confined to `test/nobitex-live-connectivity`. Do not merge or push to the default branch without explicit user approval.
