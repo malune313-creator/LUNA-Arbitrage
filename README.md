@@ -3,8 +3,8 @@
 Deterministic, read-only connectivity and market-data ingestion for **Nobitex, Bitpin, and Ramzinex**.
 
 ## Product boundary
-- Scope is limited to public market-data connectivity, ingestion, normalization, synchronization, delivery, storage, observability, diagnosis, and recovery.
-- No private-account access, credentials, order placement/cancellation, deposits, withdrawals, or trading execution.
+- Scope includes two independent read-only data access paths: unauthenticated Public and authenticated API-Key paths, plus ingestion, normalization, synchronization, delivery, storage, observability, diagnosis, and recovery.
+- Authenticated access is limited to explicitly verified read-only data endpoints and granted scopes. No order placement/cancellation, deposits, withdrawals, or trading execution.
 - No strategy, arbitrage decision engine, or profitability claims are part of this connectivity workstream.
 - Monetary values remain decimal strings at transport boundaries and use Decimal in normalized calculations.
 - Unknown endpoint semantics, units, symbols, timestamps, sequence behavior, or protocol features must remain explicitly unknown and block trusted publication; never guess.
