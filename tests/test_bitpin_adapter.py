@@ -1,9 +1,9 @@
 import json
 import unittest
-from unittest.mock import patch
 
-from bitpin_adapter import (
-    BitpinAdapter, BitpinAPIError, _RequestPacer,
+from bitpin_adapter import BitpinAdapter, BitpinAPIError, _RequestPacer
+from bitpin_ws_adapter import (
+    BitpinWebSocketAdapter, public_channel, validate_public_channel,
 )
 
 
@@ -87,6 +87,29 @@ class BitpinAdapterTests(unittest.TestCase):
         pacer.wait("orderbook")
         pacer.wait("matches")
         self.assertEqual(clock.sleeps, [])
+
+
+class BitpinWebSocketChannelTests(unittest.TestCase):
+    def test_documented_public_channels(self):
+        self.assertEqual(public_channel("market", "BTC_IRT"), "market:BTC_IRT")
+        self.assertEqual(public_channel("orderbook", "BTC_IRT"), "orderbook:BTC_IRT")
+        self.assertEqual(public_channel("matches", "BTC_IRT"), "matches:BTC_IRT")
+
+    def test_private_or_unknown_channels_are_rejected(self):
+        for channel in ("user:orders", "private:orderbook:BTC", "ticker:BTC", ""):
+            with self.subTest(channel=channel):
+                with self.assertRaises(ValueError):
+                    validate_public_channel(channel)
+
+    def test_empty_symbol_and_unknown_kind_are_rejected(self):
+        with self.assertRaises(ValueError):
+            public_channel("orderbook", " ")
+        with self.assertRaises(ValueError):
+            public_channel("ticker", "BTC")
+
+    def test_queue_size_must_be_positive(self):
+        with self.assertRaises(ValueError):
+            BitpinWebSocketAdapter(queue_size=0)
 
 
 if __name__ == "__main__":
