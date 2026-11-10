@@ -1,7 +1,7 @@
 # Ramzinex public market-data integration — status
 
 ## Scope and safety
-This integration is strictly public and read-only. It must not use credentials, private account endpoints, order placement/cancellation, deposits, or withdrawals.
+This integration is read-only and is designed for two independent paths: (1) unauthenticated public market data and (2) a separately supervised authenticated path, but only if an official, read-only market-data endpoint and its required scope are verified. No credentials are currently required by the public probe. Do not call private endpoints, token issuance, account/order/funds APIs, order placement/cancellation, deposits, withdrawals, or API-key-management endpoints as part of the current implementation.
 
 ## Candidate endpoints
 The following paths are reported by community-maintained integrations and are not yet confirmed against an official public API specification:
