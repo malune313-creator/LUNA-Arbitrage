@@ -7,6 +7,7 @@ on:
     paths:
       - "core_market_data/**"
       - "tools/bitpin_adapter.py"
+      - "tools/bitpin_ws_adapter.py"
       - "tests/test_bitpin_adapter.py"
       - "tests/test_core_market_data*.py"
       - ".github/workflows/core-market-data-tests.yml"
@@ -23,6 +24,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install public WebSocket client dependency
+        run: python -m pip install centrifuge-python
       - name: Run deterministic core tests
         env:
           PYTHONPATH: .
