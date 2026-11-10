@@ -31,6 +31,8 @@ class SourceMetadata:
                 raise ValueError(f"{field_name} must be a non-empty string")
         if not isinstance(self.access_path, DataAccessPath):
             raise ValueError("access_path must be a DataAccessPath")
+        if not isinstance(self.auth_scope_verified, bool):
+            raise ValueError("auth_scope_verified must be a boolean")
         if self.access_path is DataAccessPath.PUBLIC:
             if self.credential_profile is not None:
                 raise ValueError("public path must not carry a credential profile")
