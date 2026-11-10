@@ -1,7 +1,7 @@
 # LUNA — Connectivity Workstream: 14-Stage Status
 
 Review date: 2026-11-10
-Approved scope: public read-only connectivity and data delivery for Nobitex, Bitpin, and Ramzinex only.
+Approved scope: independent Public and Authenticated read-only data paths for Nobitex, Bitpin, and Ramzinex only; authenticated market-data capability must be verified per venue.
 
 ## Current verified baseline
 - Dedicated branch: `test/nobitex-live-connectivity`.
