@@ -1,7 +1,7 @@
 # Connectivity Architecture and Data-Delivery Contract
 
 ## 1. Scope
-Three independent public-data venue adapters: Nobitex, Bitpin, Ramzinex. The system transports and validates market data only. It has no exchange write path or private-account capability.
+Three venue adapters: Nobitex, Bitpin, and Ramzinex. Each venue may expose independent Public and Authenticated read-only data routes, but authenticated market-data support must be verified per venue. The system has no exchange write path and does not manage private accounts.
 
 ## 2. Pipeline
 Venue REST/WS → connection supervisor → raw envelope capture → venue parser → canonical normalizer → semantic/integrity validator → snapshot/stream reconciler → bounded dispatcher → durable event archive and consumers → health/incident telemetry.
@@ -97,7 +97,7 @@ Every venue may expose two separately supervised routes:
 
 The paths must not share connection state, retry counters, sockets, credential lifecycle, rate-limit budgets, or failure state. Failure or authentication expiry on one path must not stop the other. Each event must retain access_path, transport, endpoint_id, connection_epoch, and a non-secret credential-profile identifier where applicable. Never persist credential values in events, logs, fixtures, Git history, or diagnostics.
 
-Both routes normalize into the same canonical event types, but route provenance is immutable. Reconciliation compares only semantically comparable observations (same market identity, units, depth, time basis and event meaning). A mismatch is recorded; values are never silently merged or overwritten. Authenticated observations remain provisional until the endpoint contract and read-only scope are verified. The existing feed lifecycle and supervisor must be keyed by (venue, access_path, symbol, transport) rather than only (venue, symbol) before both routes are run concurrently.
+Both routes normalize into the same canonical event types, but route provenance is immutable. Reconciliation compares only semantically comparable observations (same market identity, units, depth, time basis and event meaning). A mismatch is recorded; values are never silently merged or overwritten. Authenticated observations remain provisional until the endpoint contract and read-only scope are verified. The connection supervisor now tracks independent route state by (venue, symbol, access_path, transport). Adapter integration and live concurrent-failure evidence remain pending.
 
 ### Ramzinex-specific evidence boundary
 
