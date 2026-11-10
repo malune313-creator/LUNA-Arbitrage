@@ -4,7 +4,7 @@ Status values: OPEN, IN PROGRESS, BLOCKED, VERIFIED FIXED. No issue is closed wi
 
 | ID | Venue / layer | Severity | Finding | Required resolution | Status |
 |---|---|---|---|---|---|
-| CON-001 | Nobitex lifecycle | High | Existing stream adapter connects/subscribes but does not itself establish a complete reconnect and REST snapshot reconciliation contract. | Add supervisor, connection epochs, resubscribe, fresh snapshot, reconciliation, and fault-injection tests. | OPEN |
+| CON-001 | Shared supervisor / Nobitex lifecycle | High | Shared feed lifecycle and venue-isolated retry planning are implemented, but the supervisor does not execute sockets and Nobitex reconnect/resubscribe/REST snapshot reconciliation remain incomplete. | Integrate supervisor with the Nobitex adapter; implement reconnect, resubscribe, fresh snapshot, venue-specific reconciliation, and fault-injection/live recovery tests. | IN PROGRESS |
 | CON-002 | Bitpin WebSocket | High | Existing transport exposes raw publications and bounded queue, but reconnect/resubscribe and REST snapshot reconciliation are not proven. | Verify official channel contract against live behavior; implement explicit recovery and schema tests. | OPEN |
 | CON-003 | Bitpin normalization | High | REST and WS adapters intentionally return raw payloads; canonical market semantics are not yet verified. | Capture sanitized live fixtures; validate symbol, units, timestamp, side and depth semantics before normalization. | OPEN |
 | CON-004 | Ramzinex API contract | Critical | Probe endpoints are community-sourced; official contract and current live schema are not established. | Locate authoritative documentation or obtain repeatable live response evidence; do not guess WebSocket support. | BLOCKED |
@@ -14,7 +14,7 @@ Status values: OPEN, IN PROGRESS, BLOCKED, VERIFIED FIXED. No issue is closed wi
 | CON-008 | Rate limiting | Medium | Bitpin pacing is per adapter instance and not shared across processes/hosts; server Retry-After behavior is not verified. | Centralize per-IP budget or enforce single-instance ownership; test 429 and Retry-After. | OPEN |
 | CON-009 | Queue overflow | High | Bounded queues exist in some adapters, but no unified end-to-end degraded-state and resync behavior is established. | Overflow must create incident, stop trusted publication, and force resync; test slow consumers. | OPEN |
 | CON-010 | Integration / packaging | High | Current branch contains separate scripts and shared modules, but a clean, unified package and full CI result are not demonstrated. | Establish reproducible package layout, test discovery, clean install and green branch CI. | OPEN |
-| CON-011 | Venue isolation | High | No retained system-level evidence yet proves one exchange failure cannot stall or corrupt the other two feeds. | Add concurrent integration and fault-isolation tests. | OPEN |
+| CON-011 | Venue isolation | High | Unit-level supervisor tests now verify that a reported failure on one registered feed does not mutate another feed; concurrent adapter-level evidence is still absent. | Add concurrent integration tests with independent adapter tasks, slow consumers, and injected venue outages. | IN PROGRESS |
 | CON-012 | Operational diagnosis | Medium | No consolidated incident schema, metrics/alerts or recovery runbook is demonstrated. | Add structured incident records, counters, health states and operator runbooks. | OPEN |
 
 ## Immediate priority
