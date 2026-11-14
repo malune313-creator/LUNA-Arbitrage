@@ -24,7 +24,7 @@ class NobitexFeedBridge:
         self._snapshot = None
 
     def on_transport_connected(self):
-        if self.lifecycle.state == FeedState.STOPPED:
+        if self.lifecycle.state in (FeedState.STOPPED, FeedState.DEGRADED):
             self.lifecycle.start()
         self.lifecycle.on_connected()
         self.lifecycle.on_subscribing()
@@ -96,6 +96,9 @@ class NobitexFeedBridge:
         )
 
     def on_transport_lost(self, reason="websocket_disconnected"):
-        if self.lifecycle.state == FeedState.LIVE_TRUSTED:
+        if self.lifecycle.state not in (FeedState.STOPPED, FeedState.BLOCKED,
+                                         FeedState.DEGRADED):
             self.lifecycle.degrade(reason)
+        self.pipeline.integrity.reset()
+        self.pipeline._snapshot_timestamp_ms = None
         self._snapshot = None
