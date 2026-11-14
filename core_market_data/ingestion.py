@@ -2,21 +2,30 @@
 from core_market_data.validation import validate_order_book
 
 
-def persist_order_book(store, book, received_timestamp_ms):
+def persist_order_book(store, book, received_timestamp_ms, connection_epoch=None):
     """Validate and persist one canonical order-book snapshot.
 
-    Returns False for a duplicate idempotency key; raises ValueError for invalid
-    input. Source adapter payloads must be normalized before reaching this layer.
+    connection_epoch scopes venue sequence numbers to one transport session.
+    It is optional for backward compatibility, but adapters that provide native
+    sequence numbers should always pass the active epoch to prevent collisions
+    after reconnects. A missing epoch retains the legacy idempotency key.
     """
     validate_order_book(book)
     if isinstance(received_timestamp_ms, bool) or not isinstance(received_timestamp_ms, int) or received_timestamp_ms <= 0:
         raise ValueError("received_timestamp_ms must be a positive integer")
+    if connection_epoch is not None and (
+        isinstance(connection_epoch, bool)
+        or not isinstance(connection_epoch, int)
+        or connection_epoch < 1
+    ):
+        raise ValueError("connection_epoch must be a positive integer when provided")
 
     payload = {
         "venue": book.venue,
         "symbol": book.symbol,
         "timestamp_ms": book.timestamp_ms,
         "sequence": book.sequence,
+        "connection_epoch": connection_epoch,
         "source": book.source,
         "bids": [{"price": level.price, "quantity": level.quantity} for level in book.bids],
         "asks": [{"price": level.price, "quantity": level.quantity} for level in book.asks],
@@ -25,7 +34,13 @@ def persist_order_book(store, book, received_timestamp_ms):
     if book.sequence is not None:
         if isinstance(book.sequence, bool) or not isinstance(book.sequence, int) or book.sequence < 0:
             raise ValueError("sequence must be a non-negative integer")
-        event_key = f"{book.venue}:{book.symbol}:orderbook:{book.sequence}"
+        if connection_epoch is None:
+            event_key = f"{book.venue}:{book.symbol}:orderbook:{book.sequence}"
+        else:
+            event_key = (
+                f"{book.venue}:{book.symbol}:orderbook:"
+                f"epoch:{connection_epoch}:sequence:{book.sequence}"
+            )
 
     return store.append_event(
         event_type="orderbook",
