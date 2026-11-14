@@ -66,12 +66,15 @@ class FeedPipeline:
             if not result.accepted:
                 self.lifecycle.degrade(f"stream_integrity:{result.reason}")
                 return False
-            persist_order_book(
+            persisted = persist_order_book(
                 self.store,
                 book,
                 received_timestamp_ms,
                 connection_epoch=self.lifecycle.connection_epoch,
             )
+            if not persisted:
+                self.lifecycle.degrade("storage_idempotency_conflict")
+                return False
             return True
         except Exception as exc:
             if self.lifecycle.state == FeedState.LIVE_TRUSTED:
