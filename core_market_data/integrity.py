@@ -17,16 +17,22 @@ class IntegrityResult:
 class StreamIntegrityMonitor:
     """Track timestamp and optional sequence continuity for one venue/symbol.
 
-    Sequence gaps are reported, not silently repaired. A venue-specific adapter
-    must establish whether its sequence is contiguous before treating a gap as
-    packet loss and requesting a fresh snapshot.
+    Sequence gaps are rejected by default and do not advance monitor state.
+    A venue-specific adapter may select report-only mode only when authoritative
+    documentation or repeatable evidence establishes that its sequence is sparse
+    rather than contiguous. A rejected gap requires snapshot reconciliation.
     """
 
-    def __init__(self, max_age_ms=5000, require_sequence=False):
+    def __init__(self, max_age_ms=5000, require_sequence=False, reject_sequence_gaps=True):
         if isinstance(max_age_ms, bool) or not isinstance(max_age_ms, int) or max_age_ms <= 0:
             raise ValueError("max_age_ms must be a positive integer")
+        if not isinstance(require_sequence, bool):
+            raise ValueError("require_sequence must be a boolean")
+        if not isinstance(reject_sequence_gaps, bool):
+            raise ValueError("reject_sequence_gaps must be a boolean")
         self.max_age_ms = max_age_ms
         self.require_sequence = require_sequence
+        self.reject_sequence_gaps = reject_sequence_gaps
         self.last_timestamp_ms = None
         self.last_sequence = None
 
@@ -76,7 +82,15 @@ class StreamIntegrityMonitor:
         if sequence_gap is not None:
             reasons.append("sequence_gap")
 
-        accepted = not (stale or timestamp_regression or sequence_regression or duplicate)
+        # A gap is a trust failure by default. Callers may opt into report-only
+        # mode only when the venue's sequence semantics are known to be sparse.
+        accepted = not (
+            stale
+            or timestamp_regression
+            or sequence_regression
+            or duplicate
+            or (sequence_gap is not None and self.reject_sequence_gaps)
+        )
         if accepted:
             self.last_timestamp_ms = timestamp_ms
             if sequence is not None:
