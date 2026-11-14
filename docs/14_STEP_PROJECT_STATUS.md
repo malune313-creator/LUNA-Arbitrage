@@ -1,6 +1,6 @@
 # LUNA — Connectivity Workstream: 14-Stage Status
 
-Review date: 2026-11-10
+Review date: 2026-11-14
 Approved scope: independent Public and Authenticated read-only data paths for Nobitex, Bitpin, and Ramzinex only; authenticated market-data capability must be verified per venue.
 
 ## Current verified baseline
@@ -11,6 +11,7 @@ Approved scope: independent Public and Authenticated read-only data paths for No
 - Shared canonical models, validation, ingestion, SQLite event storage, and stream-integrity scaffolding exist in this branch.
 - The reviewed local 155-test Increment 1.7 result from the separate single-Nobitex package is not evidence that this three-venue branch passes 155 tests. Do not transfer that result across codebases or scopes.
 - Current GitHub branch files are not yet demonstrated to form one clean, reproducibly installable, end-to-end package.
+- 2026-11-14 increment: order-book ingestion now accepts an optional validated connection_epoch, records it in the canonical stored payload, and scopes sequence-based idempotency keys by epoch when supplied. Regression tests were added for same-sequence reuse across reconnect epochs and invalid epoch values. These tests have not yet been executed in a confirmed CI/local run; adapters have not yet been wired to pass their active epoch.
 
 ## 14-stage status
 
@@ -40,10 +41,11 @@ Approved scope: independent Public and Authenticated read-only data paths for No
 6. Per-instance rate pacing does not coordinate multiple processes or hosts.
 7. Queue overflow must mark feed integrity lost and trigger resynchronization; never silently discard data.
 8. A receive timestamp must not be mistaken for exchange event time.
+9. Sequence-based idempotency requires connection-epoch provenance; the ingestion boundary now supports it, but adapters must supply it.
 
 ## Immediate next engineering increments
-1. Complete the canonical event and feed-state contracts.
-2. Add a shared connection supervisor with bounded retry, jitter, heartbeat, connection epochs, and explicit state transitions.
+1. Pass the active connection epoch from each WS adapter into ingestion and add adapter-level regression coverage.
+2. Complete the canonical event and feed-state contracts.
 3. Add venue-specific snapshot/stream reconciliation; do not assume all venues expose sequence IDs.
 4. Add a bounded dispatcher with explicit overflow/degraded behavior and per-venue isolation.
 5. Add structured incident records and fault-injection tests.
@@ -53,31 +55,3 @@ Approved scope: independent Public and Authenticated read-only data paths for No
 ## Status policy
 Only mark a component COMPLETE AND TESTED when its exact source, tests, and required live evidence are present. Otherwise use IMPLEMENTED BUT NOT VALIDATED or NOT IMPLEMENTED. A handshake, probe, or mocked test alone is not production readiness.
 
-
-## Ramzinex phase-one increment — dual-path foundation (2026-11-10)
-
-- Repository and active branch were inspected before changes. The previous README and architecture explicitly prohibited authenticated access; that stale public-only boundary has now been corrected.
-- Added `core_market_data/source_paths.py` to represent immutable Public vs Authenticated provenance. Authenticated observations are not access-policy-eligible until read-only scope verification is explicitly recorded. The module handles metadata only; it does not authenticate or send requests.
-- Added six deterministic unit tests in `tests/test_core_market_data_source_paths.py`. They are committed but have not yet been executed by a confirmed CI run.
-- Updated README, connectivity architecture, implementation roadmap, Ramzinex status and issue register. Added CON-013 (path identity, IN PROGRESS), CON-014 (authenticated Ramzinex market-data contract, BLOCKED), and CON-015 (cross-path reconciliation, OPEN).
-- Public Ramzinex REST paths remain community-sourced candidates pending official/live verification. No authenticated endpoint, WebSocket feed, pair ID, field schema, unit, timestamp or sequence behavior is assumed.
-- The existing supervisor is still keyed by venue/symbol. It must be extended to route-level identity before both paths can run concurrently.
-- GitHub status checks returned an empty status list and workflow-run lookup returned no runs for the inspected commits. CI execution is therefore UNCONFIRMED, not passing.
-
-### Next engineering gates
-
-1. Obtain official Ramzinex API contract evidence for public market endpoints and for any authenticated read-only market-data endpoint.
-2. Run the public REST probe and retain sanitized fixtures; inspect pair and order-book schemas before normalization.
-3. If (and only if) an authenticated market-data endpoint is confirmed, implement its isolated credential/session client using runtime secrets and a read-only key.
-4. Extend lifecycle/supervisor identity to (venue, access_path, symbol, transport); add independent outage and auth-expiry tests.
-5. Implement canonical normalization and route-to-route comparability checks; then run CI and live fault-injection tests.
-
-
-### Resilience increment 2 — Ramzinex (2026-11-10)
-
-- ConnectionSupervisor now keys independent state/retry/incident/health records by venue + symbol + access_path + transport. Legacy callers retain the default Public WebSocket route.
-- Added route-isolation unit tests for Public vs Authenticated and REST vs WebSocket. These tests are committed but CI execution remains unconfirmed.
-- Hardened public REST probe with bounded retry, capped Retry-After, timeouts, response-size/content-type checks and ambiguous-pair refusal.
-- Research indicates public market-data endpoints are unauthenticated; the documented private surface is mainly orders/funds/account controls. No authenticated market-data endpoint has been proven. CON-014 remains BLOCKED.
-- The issue register formatting defect has been corrected.
-- No live endpoint call or CI result is claimed in this increment.
