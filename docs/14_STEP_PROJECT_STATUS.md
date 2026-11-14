@@ -64,3 +64,21 @@ Only mark a component COMPLETE AND TESTED when its exact source, tests, and requ
 - Added regression tests for default rejection, unchanged monitor state, explicit sparse-sequence mode, and policy type validation.
 - Updated CON-005 to IN PROGRESS. Adapter trust-gate wiring and snapshot-reconciliation trigger remain outstanding.
 - Test execution is not claimed in this increment; code and test changes require CI evidence before acceptance.
+
+
+## Phase 1 engineering increment — canonical trust-gated feed pipeline (2026-11-14)
+
+### Implemented in this increment
+- Added `core_market_data/feed_pipeline.py` to enforce the lifecycle → snapshot validation → stream integrity → epoch-scoped ingestion boundary.
+- The pipeline refuses WebSocket persistence until a validated REST snapshot is installed while the lifecycle is SYNCING.
+- It validates venue/symbol identity, order-book structure, snapshot timestamp ordering, freshness/sequence integrity, and passes the active `connection_epoch` into ingestion.
+- An unexplained sequence gap, duplicate, invalid update, or storage idempotency conflict prevents acceptance and degrades the feed.
+- Resynchronization clears continuity state and requires a new snapshot before LIVE_TRUSTED can be re-entered.
+- Tightened duplicate detection: a repeated sequence is a duplicate even if its timestamp advances.
+- Added deterministic pipeline tests for trust gating, epoch persistence, gaps, duplicate sequence, old updates, wrong venue, and resync.
+
+### Remaining limits
+- The pipeline is a shared core boundary; existing live Nobitex/Bitpin adapter loops are not yet wired through it.
+- Runtime reconnect/resubscribe and automatic REST snapshot retrieval remain adapter/runtime responsibilities.
+- Ramzinex still lacks a verified schema contract.
+- Tests have been added but have not yet been executed in this environment. CI evidence is required before acceptance.
