@@ -1,0 +1,91 @@
+import unittest
+
+from core_market_data.feed_lifecycle import FeedState
+from core_market_data.integrity import StreamIntegrityMonitor
+from tools.nobitex_adapter import OrderBookUpdate
+from tools.nobitex_feed_bridge import NobitexFeedBridge
+
+
+class MemoryStore:
+    def __init__(self):
+        self.events = []
+
+    def append_event(self, **event):
+        self.events.append(event)
+        return True
+
+
+def update(timestamp, bids=None, asks=None, source="rest", offset=None):
+    return OrderBookUpdate(
+        venue="nobitex",
+        symbol="BTCIRT",
+        timestamp_ms=timestamp,
+        bids=tuple(bids or (("100", "2"), ("99", "1"))),
+        asks=tuple(asks or (("101", "3"), ("102", "1"))),
+        last_trade_price=None,
+        source=source,
+        stream_offset=offset,
+    )
+
+
+class NobitexFeedBridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.store = MemoryStore()
+        self.bridge = NobitexFeedBridge(
+            self.store, integrity=StreamIntegrityMonitor(max_age_ms=10000)
+        )
+        self.bridge.on_transport_connected()
+
+    def test_reconciles_snapshot_and_first_ws_publication(self):
+        result = self.bridge.bootstrap(
+            update(1000),
+            update(1010, source="websocket", offset=3),
+            1011,
+        )
+        self.assertTrue(result["trusted"])
+        self.assertTrue(result["first_publication_persisted"])
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.LIVE_TRUSTED)
+        self.assertEqual(len(self.store.events), 1)
+        self.assertEqual(self.store.events[0]["venue"], "nobitex")
+
+    def test_equal_timestamp_identical_book_is_reconciled_without_duplicate_write(self):
+        result = self.bridge.bootstrap(
+            update(1000),
+            update(1000, source="websocket", offset=1),
+            1001,
+        )
+        self.assertTrue(result["trusted"])
+        self.assertFalse(result["first_publication_persisted"])
+        self.assertEqual(self.store.events, [])
+
+    def test_older_first_publication_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "older than REST"):
+            self.bridge.bootstrap(
+                update(1001),
+                update(1000, source="websocket"),
+                1002,
+            )
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.SYNCING)
+
+    def test_same_timestamp_different_book_forces_resync(self):
+        with self.assertRaisesRegex(ValueError, "same-timestamp"):
+            self.bridge.bootstrap(
+                update(1000),
+                update(1000, bids=(("100", "9"),), source="websocket"),
+                1001,
+            )
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.RESYNCING)
+
+    def test_later_publication_is_persisted_and_transport_loss_degrades(self):
+        self.bridge.bootstrap(update(1000), update(1010, source="websocket"), 1011)
+        self.assertTrue(self.bridge.on_publication(
+            update(1020, source="websocket"), 1021
+        ))
+        self.bridge.on_transport_lost()
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.DEGRADED)
+        with self.assertRaises(RuntimeError):
+            self.bridge.on_publication(update(1030, source="websocket"), 1031)
+
+
+if __name__ == "__main__":
+    unittest.main()
