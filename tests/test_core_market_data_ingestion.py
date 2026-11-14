@@ -31,6 +31,36 @@ class OrderBookIngestionTests(unittest.TestCase):
             self.assertFalse(persist_order_book(store, book, 1002))
             self.assertEqual(len(store.read_events("venue", "X")), 1)
 
+    def test_same_sequence_in_new_connection_epoch_is_not_deduplicated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = SQLiteEventStore(Path(directory) / "events.sqlite3")
+            first = OrderBook("venue", "X", 1000, (Level("10", "1"),),
+                              (Level("11", "1"),), sequence=7, source="websocket")
+            second = OrderBook("venue", "X", 2000, (Level("10", "2"),),
+                               (Level("11", "1"),), sequence=7, source="websocket")
+            self.assertTrue(persist_order_book(store, first, 1001, connection_epoch=3))
+            self.assertTrue(persist_order_book(store, second, 2001, connection_epoch=4))
+            rows = store.read_events("venue", "X")
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(
+                [row["event_key"] for row in rows],
+                [
+                    "venue:X:orderbook:epoch:3:sequence:7",
+                    "venue:X:orderbook:epoch:4:sequence:7",
+                ],
+            )
+            self.assertEqual(rows[1]["payload"]["connection_epoch"], 4)
+
+    def test_invalid_connection_epoch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = SQLiteEventStore(Path(directory) / "events.sqlite3")
+            book = OrderBook("venue", "X", 1000, (Level("10", "1"),),
+                             (Level("11", "1"),), sequence=7)
+            for invalid in (0, -1, True, 1.5, "2"):
+                with self.subTest(connection_epoch=invalid):
+                    with self.assertRaises(ValueError):
+                        persist_order_book(store, book, 1001, connection_epoch=invalid)
+
     def test_invalid_book_is_not_persisted(self):
         with tempfile.TemporaryDirectory() as directory:
             store = SQLiteEventStore(Path(directory) / "events.sqlite3")
