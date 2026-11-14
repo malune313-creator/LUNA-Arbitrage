@@ -45,3 +45,12 @@ Run: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/4261856377
 
 ## Next engineering gate
 Run a longer observation (for example, 10–15 minutes), record publication offsets and timestamps, then test a deliberate disconnect/reconnect and verify the subscription recovery behavior before declaring the feed production-ready.
+
+
+## Trust bridge integration increment (2026-11-14)
+
+- Added `tools/nobitex_feed_bridge.py` to bridge REST snapshot + first full WebSocket publication into the canonical trust pipeline.
+- The bridge compares timestamp monotonicity and, for equal timestamps, requires identical full-book content. A newer first publication is accepted only through the core integrity and persistence boundary.
+- On transport loss the bridge degrades the feed and clears continuity state; a new attempt increments the connection epoch and requires a fresh bootstrap.
+- Six deterministic bridge tests pass in CI. This is bridge-level evidence, not yet evidence of automatic live socket-loop orchestration.
+- CI: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43605005708
