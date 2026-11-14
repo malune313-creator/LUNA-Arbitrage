@@ -102,6 +102,24 @@ class FeedPipelineTests(unittest.TestCase):
         self.assertTrue(self.pipeline.accept_update(book(2010, 2), 2011))
         self.assertEqual(self.store.events[-1]["payload"]["connection_epoch"], 1)
 
+    def test_gap_degraded_feed_can_enter_resync(self):
+        self.assertFalse(self.pipeline.accept_update(book(1010, 13), 1011))
+        self.pipeline.begin_resync()
+        self.assertEqual(self.lifecycle.state, FeedState.RESYNCING)
+
+    def test_invalid_snapshot_degrades_and_never_opens_trust_gate(self):
+        lifecycle = syncing_feed()
+        pipeline = FeedPipeline(lifecycle, self.store)
+        invalid = OrderBook(
+            "nobitex", "BTCIRT", 1000,
+            (Level("101", "1"),), (Level("100", "1"),),
+            sequence=10, source="rest",
+        )
+        with self.assertRaises(ValueError):
+            pipeline.install_snapshot(invalid, 1001)
+        self.assertEqual(lifecycle.state, FeedState.DEGRADED)
+        self.assertFalse(lifecycle.may_publish_trusted)
+
     def test_reconnect_epoch_scopes_reused_sequence(self):
         self.pipeline.accept_update(book(1010, 11), 1011)
         self.lifecycle.degrade("transport_lost")
