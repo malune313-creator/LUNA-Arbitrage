@@ -94,3 +94,15 @@ Only mark a component COMPLETE AND TESTED when its exact source, tests, and requ
 - Total executed in this workflow: **82 tests passed, 0 failures**.
 - The workflow installed `centrifuge-python`, ran the deterministic test commands, and completed successfully.
 - This verifies unit-level behavior only. It does not yet prove live adapter-to-pipeline wiring, automatic reconnect/resubscribe, venue-level snapshot reconciliation, long-duration stability, or Ramzinex schema correctness.
+
+
+## Nobitex trust bridge — CI verified (2026-11-14)
+
+- Added `tools/nobitex_feed_bridge.py` to translate validated full-book REST/WebSocket updates into the canonical `OrderBook` model and `FeedPipeline`.
+- Bootstrap requires a REST snapshot and the first WebSocket full-book publication. It rejects a WebSocket timestamp older than the REST snapshot; same-timestamp books must be identical; a newer full-book publication is passed through the trust pipeline.
+- Centrifugo offset is preserved by the transport model but is not misrepresented as a contiguous exchange sequence. No gap inference is made from it.
+- Transport loss degrades the feed, clears continuity state, and a subsequent connection attempt advances the connection epoch and requires a new REST/WS bootstrap.
+- Added six bridge tests, including reconnect/epoch advancement and rejection until a fresh snapshot is reconciled.
+- CI run: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43605005708 — SUCCESS. Test output: 70 core tests + 12 Bitpin tests + 6 Nobitex bridge tests = 88 passing tests, zero failures.
+- Scope limit: this validates the bridge logic with deterministic fixtures. It does not yet prove that the production Nobitex socket loop automatically invokes this bridge, nor does it prove unattended reconnect/resubscribe or a long-duration live soak.
+
