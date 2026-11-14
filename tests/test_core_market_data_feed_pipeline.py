@@ -66,6 +66,12 @@ class FeedPipelineTests(unittest.TestCase):
         self.assertEqual(self.lifecycle.state, FeedState.DEGRADED)
         self.assertEqual(len(self.store.events), 1)
 
+    def test_reused_sequence_with_newer_timestamp_is_rejected(self):
+        self.assertTrue(self.pipeline.accept_update(book(1010, 11), 1011))
+        self.assertFalse(self.pipeline.accept_update(book(1020, 11), 1021))
+        self.assertEqual(self.lifecycle.state, FeedState.DEGRADED)
+        self.assertEqual(len(self.store.events), 1)
+
     def test_old_snapshot_relative_update_degrades(self):
         with self.assertRaisesRegex(ValueError, "older than installed snapshot"):
             self.pipeline.accept_update(book(999, 11), 1011)
