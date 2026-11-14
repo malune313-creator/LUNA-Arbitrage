@@ -55,3 +55,12 @@ Approved scope: independent Public and Authenticated read-only data paths for No
 ## Status policy
 Only mark a component COMPLETE AND TESTED when its exact source, tests, and required live evidence are present. Otherwise use IMPLEMENTED BUT NOT VALIDATED or NOT IMPLEMENTED. A handshake, probe, or mocked test alone is not production readiness.
 
+
+
+## Phase 1 engineering increment — strict sequence-gap policy (2026-11-14)
+
+- Updated `StreamIntegrityMonitor` to reject sequence gaps by default and preserve the last accepted timestamp/sequence when a gap is observed.
+- Added an explicit report-only opt-in for venues whose authoritative sequence contract is known to be sparse; this must not be enabled by guesswork.
+- Added regression tests for default rejection, unchanged monitor state, explicit sparse-sequence mode, and policy type validation.
+- Updated CON-005 to IN PROGRESS. Adapter trust-gate wiring and snapshot-reconciliation trigger remain outstanding.
+- Test execution is not claimed in this increment; code and test changes require CI evidence before acceptance.
