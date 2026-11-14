@@ -37,17 +37,21 @@ class FeedPipeline:
         """
         if self.lifecycle.state != FeedState.SYNCING:
             raise InvalidFeedTransition("snapshot can only be installed while SYNCING")
-        self._validate_identity(snapshot)
-        validate_order_book(snapshot)
-        result = self.integrity.observe(
-            snapshot.timestamp_ms, received_timestamp_ms, snapshot.sequence
-        )
-        if not result.accepted:
-            self.lifecycle.degrade(f"snapshot_integrity:{result.reason}")
-            raise ValueError(f"snapshot failed integrity checks: {result.reason}")
-        self._snapshot_timestamp_ms = snapshot.timestamp_ms
-        self.lifecycle.mark_live_trusted(reconciliation_passed=True)
-        return True
+        try:
+            self._validate_identity(snapshot)
+            validate_order_book(snapshot)
+            result = self.integrity.observe(
+                snapshot.timestamp_ms, received_timestamp_ms, snapshot.sequence
+            )
+            if not result.accepted:
+                raise ValueError(f"snapshot failed integrity checks: {result.reason}")
+            self._snapshot_timestamp_ms = snapshot.timestamp_ms
+            self.lifecycle.mark_live_trusted(reconciliation_passed=True)
+            return True
+        except Exception as exc:
+            if self.lifecycle.state == FeedState.SYNCING:
+                self.lifecycle.degrade(f"snapshot_rejected:{type(exc).__name__}")
+            raise
 
     def accept_update(self, book, received_timestamp_ms):
         """Persist an integrity-accepted WebSocket book; degrade on any trust break."""
@@ -83,7 +87,10 @@ class FeedPipeline:
 
     def begin_resync(self):
         """Invalidate trust and clear stream continuity before a fresh snapshot."""
-        self.lifecycle.degrade("resynchronization_required")
+        if self.lifecycle.state == FeedState.LIVE_TRUSTED:
+            self.lifecycle.degrade("resynchronization_required")
+        if self.lifecycle.state != FeedState.DEGRADED:
+            raise InvalidFeedTransition("resync can only begin from LIVE_TRUSTED or DEGRADED")
         self.lifecycle.begin_resync()
         self.integrity.reset()
         self._snapshot_timestamp_ms = None
