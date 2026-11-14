@@ -56,9 +56,16 @@ class StreamIntegrityMonitor:
             and timestamp_ms < self.last_timestamp_ms
         )
         duplicate = (
-            self.last_timestamp_ms is not None
-            and timestamp_ms == self.last_timestamp_ms
-            and (sequence is None or sequence == self.last_sequence)
+            (
+                sequence is not None
+                and self.last_sequence is not None
+                and sequence == self.last_sequence
+            )
+            or (
+                sequence is None
+                and self.last_timestamp_ms is not None
+                and timestamp_ms == self.last_timestamp_ms
+            )
         )
         sequence_regression = (
             sequence is not None
