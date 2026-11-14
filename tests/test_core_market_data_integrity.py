@@ -55,6 +55,14 @@ class StreamIntegrityMonitorTests(unittest.TestCase):
         self.assertTrue(regression.sequence_regression)
         self.assertFalse(regression.accepted)
 
+    def test_same_sequence_with_newer_timestamp_is_still_duplicate(self):
+        monitor = StreamIntegrityMonitor()
+        monitor.observe(1000, 1001, 10)
+        result = monitor.observe(1010, 1011, 10)
+        self.assertTrue(result.duplicate)
+        self.assertFalse(result.accepted)
+        self.assertEqual(monitor.last_timestamp_ms, 1000)
+
     def test_requires_sequence_when_configured(self):
         monitor = StreamIntegrityMonitor(require_sequence=True)
         with self.assertRaises(ValueError):
