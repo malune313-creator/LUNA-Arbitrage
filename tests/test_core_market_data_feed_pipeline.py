@@ -41,7 +41,7 @@ class FeedPipelineTests(unittest.TestCase):
             integrity=StreamIntegrityMonitor(max_age_ms=1000),
         )
         self.assertTrue(self.pipeline.install_snapshot(
-            book(1000, 10, source="rest"), 1001
+            book(1000, 10, source="rest"), 1001, reconciliation_passed=True
         ))
 
     def test_persists_only_trusted_update_with_active_epoch(self):
@@ -96,7 +96,7 @@ class FeedPipelineTests(unittest.TestCase):
         self.pipeline.snapshot_ready()
         self.assertEqual(self.lifecycle.state, FeedState.SYNCING)
         self.assertTrue(self.pipeline.install_snapshot(
-            book(2000, 1, source="rest"), 2001
+            book(2000, 1, source="rest"), 2001, reconciliation_passed=True
         ))
         self.assertEqual(self.lifecycle.connection_epoch, 1)
         self.assertTrue(self.pipeline.accept_update(book(2010, 2), 2011))
@@ -107,6 +107,17 @@ class FeedPipelineTests(unittest.TestCase):
         self.pipeline.begin_resync()
         self.assertEqual(self.lifecycle.state, FeedState.RESYNCING)
 
+    def test_snapshot_requires_explicit_reconciliation_success(self):
+        lifecycle = syncing_feed()
+        pipeline = FeedPipeline(lifecycle, self.store)
+        with self.assertRaises(InvalidFeedTransition):
+            pipeline.install_snapshot(
+                book(1000, 10, source="rest"), 1001,
+                reconciliation_passed=False,
+            )
+        self.assertEqual(lifecycle.state, FeedState.DEGRADED)
+        self.assertFalse(lifecycle.may_publish_trusted)
+
     def test_invalid_snapshot_degrades_and_never_opens_trust_gate(self):
         lifecycle = syncing_feed()
         pipeline = FeedPipeline(lifecycle, self.store)
@@ -116,7 +127,7 @@ class FeedPipelineTests(unittest.TestCase):
             sequence=10, source="rest",
         )
         with self.assertRaises(ValueError):
-            pipeline.install_snapshot(invalid, 1001)
+            pipeline.install_snapshot(invalid, 1001, reconciliation_passed=True)
         self.assertEqual(lifecycle.state, FeedState.DEGRADED)
         self.assertFalse(lifecycle.may_publish_trusted)
 
@@ -130,7 +141,7 @@ class FeedPipelineTests(unittest.TestCase):
         self.pipeline.integrity.reset()
         self.pipeline._snapshot_timestamp_ms = None
         self.assertTrue(self.pipeline.install_snapshot(
-            book(2000, 11, source="rest"), 2001
+            book(2000, 11, source="rest"), 2001, reconciliation_passed=True
         ))
         self.assertTrue(self.pipeline.accept_update(book(2010, 12), 2011))
         self.assertEqual(
