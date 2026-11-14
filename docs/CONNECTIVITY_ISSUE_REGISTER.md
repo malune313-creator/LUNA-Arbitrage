@@ -4,11 +4,11 @@ Status values: OPEN, IN PROGRESS, BLOCKED, VERIFIED FIXED. No issue is closed wi
 
 | ID | Venue / layer | Severity | Finding | Required resolution | Status |
 |---|---|---|---|---|---|
-| CON-001 | Shared supervisor / Nobitex lifecycle | High | Shared feed lifecycle and venue-isolated retry planning are implemented, but the supervisor does not execute sockets and Nobitex reconnect/resubscribe/REST snapshot reconciliation remain incomplete. | Integrate supervisor with the Nobitex adapter; implement reconnect, resubscribe, fresh snapshot, venue-specific reconciliation, and fault-injection/live recovery tests. | IN PROGRESS |
+| CON-001 | Shared supervisor / Nobitex lifecycle | High | A deterministic Nobitex REST-to-WebSocket trust bridge now reconciles full-book timestamps/content, degrades on transport loss, and requires a fresh snapshot after epoch advancement. The live socket loop is not yet wired to drive this bridge or prove automatic reconnect/resubscribe. | Wire bridge callbacks into the live Nobitex transport/runtime; implement bounded reconnect/resubscribe, fresh snapshot retrieval, and fault-injection/live recovery tests. | IN PROGRESS |
 | CON-002 | Bitpin WebSocket | High | Existing transport exposes raw publications and bounded queue, but reconnect/resubscribe and REST snapshot reconciliation are not proven. | Verify official channel contract against live behavior; implement explicit recovery and schema tests. | OPEN |
 | CON-003 | Bitpin normalization | High | REST and WS adapters intentionally return raw payloads; canonical market semantics are not yet verified. | Capture sanitized live fixtures; validate symbol, units, timestamp, side and depth semantics before normalization. | OPEN |
 | CON-004 | Ramzinex API contract | Critical | Probe endpoints are community-sourced; official contract and current live schema are not established. | Locate authoritative documentation or obtain repeatable live response evidence; do not guess WebSocket support. | BLOCKED |
-| CON-005 | Stream integrity | High | Shared monitor rejects sequence gaps and repeated sequence values by default; the new canonical FeedPipeline gates persistence and degrades the feed on integrity failure. Venue-adapter wiring and automatic snapshot-triggered recovery remain unverified. | Wire each live adapter through FeedPipeline; prove a gap blocks trusted publication and the runtime performs snapshot reconciliation. Add adapter-level regression tests. | IN PROGRESS |
+| CON-005 | Stream integrity | High | Shared monitor rejects sequence gaps and repeated sequence values by default; FeedPipeline gates persistence; the Nobitex bridge applies timestamp/full-book bootstrap reconciliation. Live socket-to-bridge wiring and automatic recovery remain unverified. | Wire each live adapter through FeedPipeline; prove integrity failures block trusted publication and runtime performs snapshot reconciliation. Add live adapter-level regression tests. | IN PROGRESS |
 | CON-006 | Event idempotency | High | Ingestion supports epoch-scoped idempotency and the new FeedPipeline always supplies the lifecycle's active epoch when persisting sequenced updates. Venue adapters still need to be routed through this pipeline. | Route all live adapter events through FeedPipeline; retain legacy behavior only for external callers without epoch metadata; execute reconnect collision tests. | IN PROGRESS |
 | CON-007 | Timestamp semantics | High | Current age checks may compare exchange event time with local receive time without explicit clock-skew policy. | Separate exchange time, UTC receive time and monotonic receive time; define skew/freshness policy per venue. | OPEN |
 | CON-008 | Rate limiting | Medium | Bitpin pacing is per adapter instance and not shared across processes/hosts; server Retry-After behavior is not verified. | Centralize per-IP budget or enforce single-instance ownership; test 429 and Retry-After. | OPEN |
@@ -21,8 +21,9 @@ Status values: OPEN, IN PROGRESS, BLOCKED, VERIFIED FIXED. No issue is closed wi
 | CON-015 | Cross-path reconciliation | High | No route-to-route comparison contract exists; naïve comparison could conflate different timestamps, units or market semantics. | Define comparability keys, skew windows, mismatch classifications and no-silent-merge policy; add deterministic tests. | OPEN |
 
 ## Immediate priority
-1. Route each live adapter through FeedPipeline and prove connection_epoch-scoped ingestion end to end.
-2. Wire strict sequence-gap rejection into live adapter trust gates and trigger snapshot reconciliation.
+1. Wire Nobitex live socket callbacks into NobitexFeedBridge and prove unattended reconnect/resubscribe end to end.
+2. Capture and verify Bitpin public order-book fixtures before canonical normalization; then route through FeedPipeline.
+3. Wire strict sequence-gap rejection into all supported live adapter trust gates and trigger snapshot reconciliation.
 3. Resolve CON-004 evidence before implementing Ramzinex normalization.
 4. Resolve CON-007 through CON-009 because they affect data trust across venues.
 5. Complete concurrent adapter-level venue isolation and integrated CI.
