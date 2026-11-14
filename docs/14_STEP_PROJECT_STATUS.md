@@ -82,3 +82,15 @@ Only mark a component COMPLETE AND TESTED when its exact source, tests, and requ
 - Runtime reconnect/resubscribe and automatic REST snapshot retrieval remain adapter/runtime responsibilities.
 - Ramzinex still lacks a verified schema contract.
 - Tests have been added but have not yet been executed in this environment. CI evidence is required before acceptance.
+
+
+## CI verification evidence — 2026-11-14
+
+- GitHub Actions workflow: **Core Market Data Unit Tests**
+- Run: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43604783607
+- Result: **SUCCESS**
+- Core market-data unittest discovery: **70 tests passed**
+- Bitpin adapter unittest discovery: **12 tests passed**
+- Total executed in this workflow: **82 tests passed, 0 failures**.
+- The workflow installed `centrifuge-python`, ran the deterministic test commands, and completed successfully.
+- This verifies unit-level behavior only. It does not yet prove live adapter-to-pipeline wiring, automatic reconnect/resubscribe, venue-level snapshot reconciliation, long-duration stability, or Ramzinex schema correctness.
