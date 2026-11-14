@@ -2,7 +2,18 @@ import unittest
 
 from core_market_data.feed_lifecycle import FeedState
 from core_market_data.integrity import StreamIntegrityMonitor
-from tools.nobitex_adapter import OrderBookUpdate
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class OrderBookUpdate:
+    venue: str
+    symbol: str
+    timestamp_ms: int
+    bids: tuple
+    asks: tuple
+    last_trade_price: object
+    source: str
+    stream_offset: object = None
 from tools.nobitex_feed_bridge import NobitexFeedBridge
 
 
