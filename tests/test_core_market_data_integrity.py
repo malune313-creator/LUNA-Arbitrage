@@ -23,13 +23,27 @@ class StreamIntegrityMonitorTests(unittest.TestCase):
         self.assertFalse(result.accepted)
         self.assertTrue(result.timestamp_regression)
 
-    def test_detects_sequence_gap_without_silent_acceptance_claim(self):
+    def test_rejects_sequence_gap_by_default_without_advancing_state(self):
         monitor = StreamIntegrityMonitor()
+        monitor.observe(1000, 1001, 10)
+        result = monitor.observe(1001, 1002, 13)
+        self.assertFalse(result.accepted)
+        self.assertEqual(result.sequence_gap, 2)
+        self.assertEqual(result.reason, "sequence_gap")
+        self.assertEqual(monitor.last_sequence, 10)
+
+    def test_sparse_sequence_can_be_reported_explicitly(self):
+        monitor = StreamIntegrityMonitor(reject_sequence_gaps=False)
         monitor.observe(1000, 1001, 10)
         result = monitor.observe(1001, 1002, 13)
         self.assertTrue(result.accepted)
         self.assertEqual(result.sequence_gap, 2)
         self.assertEqual(result.reason, "sequence_gap")
+        self.assertEqual(monitor.last_sequence, 13)
+
+    def test_gap_policy_must_be_boolean(self):
+        with self.assertRaises(ValueError):
+            StreamIntegrityMonitor(reject_sequence_gaps="yes")
 
     def test_rejects_duplicate_and_sequence_regression(self):
         monitor = StreamIntegrityMonitor()
