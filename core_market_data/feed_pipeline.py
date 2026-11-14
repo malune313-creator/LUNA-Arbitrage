@@ -27,16 +27,21 @@ class FeedPipeline:
             raise TypeError("integrity must be a StreamIntegrityMonitor")
         self._snapshot_timestamp_ms = None
 
-    def install_snapshot(self, snapshot, received_timestamp_ms):
+    def install_snapshot(self, snapshot, received_timestamp_ms, reconciliation_passed):
         """Validate the REST baseline and open the trust gate after reconciliation.
 
         The caller must already have completed connect/subscribe transitions and
-        must only call this after its venue-specific snapshot/stream reconciliation
-        has succeeded. This method independently validates snapshot freshness and
-        identity before allowing LIVE_TRUSTED.
+        must supply an explicit successful venue-specific snapshot/stream
+        reconciliation result. This method independently validates snapshot
+        freshness and identity before allowing LIVE_TRUSTED.
         """
         if self.lifecycle.state != FeedState.SYNCING:
             raise InvalidFeedTransition("snapshot can only be installed while SYNCING")
+        if reconciliation_passed is not True:
+            self.lifecycle.degrade("snapshot_reconciliation_not_confirmed")
+            raise InvalidFeedTransition(
+                "snapshot installation requires explicit successful reconciliation"
+            )
         try:
             self._validate_identity(snapshot)
             validate_order_book(snapshot)
