@@ -97,6 +97,20 @@ class NobitexFeedBridgeTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.bridge.on_publication(update(1030, source="websocket"), 1031)
 
+    def test_reconnect_increments_epoch_and_requires_fresh_snapshot(self):
+        self.bridge.bootstrap(update(1000), update(1010, source="websocket"), 1011)
+        self.bridge.on_transport_lost()
+        self.bridge.on_transport_connected()
+        self.assertEqual(self.bridge.lifecycle.connection_epoch, 2)
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.SYNCING)
+        with self.assertRaises(RuntimeError):
+            self.bridge.on_publication(update(1020, source="websocket"), 1021)
+        result = self.bridge.bootstrap(
+            update(2000), update(2010, source="websocket"), 2011
+        )
+        self.assertTrue(result["trusted"])
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.LIVE_TRUSTED)
+
 
 if __name__ == "__main__":
     unittest.main()
