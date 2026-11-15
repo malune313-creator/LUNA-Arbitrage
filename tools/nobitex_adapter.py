@@ -191,6 +191,8 @@ class NobitexAdapter:
                 )
                 for task in pending:
                     task.cancel()
+                if pending:
+                    await asyncio.gather(*pending, return_exceptions=True)
                 if get_error in done:
                     raise get_error.result()
                 yield get_update.result()
