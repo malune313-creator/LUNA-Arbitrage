@@ -296,3 +296,21 @@ The 91-test result above is the historical result for the earlier runtime increm
 ### Scope limitation
 - This is a controlled server-to-client forwarding stall in a local CONNECT proxy. It is not proof of all real-world half-open TCP, NAT, firewall, kernel or ISP behavior.
 - DNS failure, connection-establishment timeout, proxy process loss, queue pressure and E6 soak/SLO remain unverified. CON-001 and CON-005 remain IN PROGRESS.
+
+
+## Live Nobitex connection-establishment timeout recovery (2026-11-15)
+
+### Fault model
+- Added a bounded public read-only probe with an allow-listed local HTTP CONNECT proxy. The first CONNECT request is delayed beyond the runtime publication timeout; TLS remains end-to-end and is not intercepted.
+- The runtime must cancel the stalled first attempt, perform a fresh REST snapshot request, create a second WebSocket connection/subscription, reconcile and return to LIVE_TRUSTED.
+
+### Verification
+- Workflow: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43762462212 — SUCCESS.
+- Commit: `534b5f68892109ab0bda2e0c4b8a17de3c79c876`.
+- Inspected logs confirm one delayed first CONNECT request, a second stream attempt, two established CONNECT tunnels, one reconnect, connection_epoch=2, LIVE_TRUSTED and one persisted canonical event; probe success=true, exit code 0.
+- Evidence: **E5 — controlled live connection-establishment delay and timeout-driven recovery through the runtime/bridge/pipeline path**.
+
+### Scope limitation
+- The test proves a delayed CONNECT establishment path, not authoritative DNS failure, all socket connect timeout variants, or every proxy/ISP/NAT failure mode.
+- A first execution failed only because the probe incorrectly expected two persisted events; runtime had successfully recovered and persisted one canonical event. The assertion was corrected to match the actual bootstrap contract, and the subsequent workflow passed.
+- Proxy process loss, queue-pressure recovery, sustained E6 soak and quantified SLOs remain open. CON-001 and CON-005 remain IN PROGRESS; Phase 1 is not complete.
