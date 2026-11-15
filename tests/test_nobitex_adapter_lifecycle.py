@@ -44,6 +44,7 @@ class CentrifugeLifecycleHandlerTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(errors.empty())
         self.assertTrue(handler.subscribed_once)
+        self.assertTrue(handler.subscribed.is_set())
 
     async def test_internal_subscription_resubscribe_is_reported(self):
         errors = asyncio.Queue()
@@ -53,6 +54,7 @@ class CentrifugeLifecycleHandlerTests(unittest.IsolatedAsyncioTestCase):
         await handler.on_subscribed(None)
         await handler.on_subscribing(None)
 
+        self.assertTrue(handler.subscribed.is_set())
         error = await errors.get()
         self.assertIsInstance(error, ConnectionError)
         self.assertIn("automatic resubscribe", str(error))
