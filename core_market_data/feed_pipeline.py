@@ -100,6 +100,18 @@ class FeedPipeline:
         self.integrity.reset()
         self._snapshot_timestamp_ms = None
 
+    def invalidate_snapshot(self, reason="transport_lost"):
+        """Revoke the installed baseline and reset continuity after feed loss.
+
+        The caller must establish a new connection/subscription and install a
+        newly reconciled snapshot before trusted publication can resume.
+        """
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("reason must be a non-empty string")
+        self.integrity.reset()
+        self._snapshot_timestamp_ms = None
+        return self._snapshot_timestamp_ms
+
     def snapshot_ready(self):
         """Move from RESYNCING to SYNCING; caller must install/reconcile a new snapshot."""
         return self.lifecycle.snapshot_ready()
