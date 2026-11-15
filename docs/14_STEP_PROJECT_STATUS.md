@@ -106,3 +106,14 @@ Only mark a component COMPLETE AND TESTED when its exact source, tests, and requ
 - CI run: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43605005708 — SUCCESS. Test output: 70 core tests + 12 Bitpin tests + 6 Nobitex bridge tests = 88 passing tests, zero failures.
 - Scope limit: this validates the bridge logic with deterministic fixtures. It does not yet prove that the production Nobitex socket loop automatically invokes this bridge, nor does it prove unattended reconnect/resubscribe or a long-duration live soak.
 
+
+
+## Nobitex bounded runtime — CI verified (2026-11-15)
+
+- Added `tools/nobitex_feed_runtime.py`: read-only runtime that obtains a fresh REST snapshot, consumes the first WebSocket full-book publication, and drives `NobitexFeedBridge` / `FeedPipeline`.
+- Added bounded exponential reconnect backoff and publication timeout. The reconnect budget is configurable; when exhausted the runtime stops and raises an explicit error rather than retrying forever invisibly.
+- Each reconnect attempt obtains a new REST snapshot and must pass first-publication reconciliation before any subsequent publication is accepted.
+- Cancellation invalidates trust and propagates; no credentials, private channels, account access, or order execution are used.
+- Added three deterministic async runtime tests for reconnect + fresh snapshot, exhausted budget, and invalid configuration.
+- CI run: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43675043226 — SUCCESS. Test output: 70 core + 12 Bitpin + 6 Nobitex bridge + 3 Nobitex runtime = 91 tests passed, 0 failures.
+- Remaining evidence: live adapter-to-runtime run, actual socket interruption/recovery, repeated reconnect behavior under sustained operation, and long-duration soak. The runtime's reconnect logic is fixture-tested; it is not yet declared production-ready.
