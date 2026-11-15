@@ -254,3 +254,26 @@ The 91-test result above is the historical result for the earlier runtime increm
 ### Remaining gate
 - One controlled fault/recovery cycle is proven. Multi-cycle randomized/repeated faults, different failure modes (half-open, DNS/connect timeout, proxy loss), queue pressure, and E6 sustained soak with explicit SLOs remain open.
 - No production readiness claim. CON-001 and CON-005 remain IN PROGRESS; Phase 1 remains open.
+
+
+## Repeated live Nobitex TCP recovery — three consecutive fault cycles (2026-11-15)
+
+### Engineering change
+- Extended the bounded public read-only TCP fault probe from a one-shot tunnel cut to three consecutive, individually identified tunnel cuts.
+- The proxy tracks each CONNECT tunnel independently and closes only the intended active tunnel after the runtime has consumed a real first publication for that attempt.
+- Each cycle requires the runtime to abandon the failed stream, fetch a fresh REST snapshot, establish a new WebSocket tunnel/subscription, reconcile a real publication, and advance the connection epoch before trust is restored.
+
+### Verification
+- Commit: `55dc7f9956e782453fa2cf83f8cdba2ff0710862`.
+- Workflow: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43722623621 — SUCCESS.
+- Inspected logs show:
+  - TCP tunnel 1 cut, then stream attempt 2 and tunnel 2;
+  - TCP tunnel 2 cut, then stream attempt 3 and tunnel 3;
+  - TCP tunnel 3 cut, then stream attempt 4 and tunnel 4;
+  - final `LIVE_TRUSTED`, `connection_epoch=4`, `stream_attempts=4`, `reconnects_used=3`, `tcp_cuts=3`, and `persisted_events=4`;
+  - probe result `success=true`, exit code 0.
+- Evidence: **E5 — three consecutive controlled TCP-level fault/recovery cycles through the live runtime/bridge/pipeline integration**.
+
+### Scope limitation
+- This validates three sequential local CONNECT tunnel closures against the Nobitex public WebSocket endpoint. It does not yet cover half-open connections, DNS failures, connection-establishment timeouts, proxy process loss, ISP/NAT/routing failures, queue pressure, long-duration soak or production SLOs.
+- CON-001 and CON-005 remain IN PROGRESS. Phase 1 and the Nobitex work package remain open.
