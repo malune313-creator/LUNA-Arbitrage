@@ -80,6 +80,7 @@ class _SubscriptionEvents(SubscriptionEventHandler):
         self.queue = queue
         self.errors = errors
         self.subscribed_once = False
+        self.subscribed = asyncio.Event()
 
     async def on_subscribing(self, ctx):
         # Initial subscription is expected. A later subscribing transition is
@@ -91,6 +92,7 @@ class _SubscriptionEvents(SubscriptionEventHandler):
 
     async def on_subscribed(self, ctx):
         self.subscribed_once = True
+        self.subscribed.set()
 
     async def on_unsubscribed(self, ctx):
         if self.subscribed_once:
@@ -160,9 +162,10 @@ class NobitexAdapter:
             events=_ClientEvents(errors),
             use_protobuf=False,
         )
+        subscription_events = _SubscriptionEvents(symbol, queue, errors)
         subscription = client.new_subscription(
             channel,
-            events=_SubscriptionEvents(symbol, queue, errors),
+            events=subscription_events,
         )
         try:
             await client.connect()
@@ -171,6 +174,12 @@ class NobitexAdapter:
             if on_state is not None:
                 on_state("subscribing")
             await subscription.subscribe()
+            # The SDK's subscribe() only initiates the request; server
+            # acknowledgement is delivered asynchronously via on_subscribed.
+            await asyncio.wait_for(
+                subscription_events.subscribed.wait(),
+                timeout=self.timeout_seconds,
+            )
             if on_state is not None:
                 on_state("subscribed")
             while True:
