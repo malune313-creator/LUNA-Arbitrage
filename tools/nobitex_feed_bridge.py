@@ -23,12 +23,34 @@ class NobitexFeedBridge:
         self.pipeline = FeedPipeline(self.lifecycle, store, integrity=integrity)
         self._snapshot = None
 
-    def on_transport_connected(self):
+    def on_transport_starting(self):
+        """Begin a new connection epoch before opening the network stream."""
         if self.lifecycle.state in (FeedState.STOPPED, FeedState.DEGRADED):
             self.lifecycle.start()
-        self.lifecycle.on_connected()
-        self.lifecycle.on_subscribing()
-        self.lifecycle.on_subscribed()
+        elif self.lifecycle.state != FeedState.CONNECTING:
+            raise RuntimeError(
+                f"cannot start transport while feed is {self.lifecycle.state.value}"
+            )
+
+    def on_transport_event(self, event):
+        """Apply adapter-confirmed transport/subscription state transitions."""
+        transitions = {
+            "connected": self.lifecycle.on_connected,
+            "subscribing": self.lifecycle.on_subscribing,
+            "subscribed": self.lifecycle.on_subscribed,
+        }
+        try:
+            transition = transitions[event]
+        except KeyError:
+            raise ValueError(f"unsupported Nobitex transport event: {event}") from None
+        return transition()
+
+    def on_transport_connected(self):
+        """Compatibility helper for deterministic bridge tests and manual drivers."""
+        self.on_transport_starting()
+        self.on_transport_event("connected")
+        self.on_transport_event("subscribing")
+        self.on_transport_event("subscribed")
 
     @staticmethod
     def _canonical(update):
@@ -99,6 +121,5 @@ class NobitexFeedBridge:
         if self.lifecycle.state not in (FeedState.STOPPED, FeedState.BLOCKED,
                                          FeedState.DEGRADED):
             self.lifecycle.degrade(reason)
-        self.pipeline.integrity.reset()
-        self.pipeline._snapshot_timestamp_ms = None
+        self.pipeline.invalidate_snapshot(reason)
         self._snapshot = None
