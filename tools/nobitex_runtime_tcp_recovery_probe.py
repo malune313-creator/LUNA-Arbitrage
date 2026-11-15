@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only live Nobitex recovery probe with a one-shot TCP tunnel cut.
+"""Read-only live Nobitex recovery probe with a repeated TCP tunnel cuts.
 
 A local allow-listed HTTP CONNECT proxy tunnels TLS end-to-end to Nobitex. After
 the first real WebSocket book is delivered to the runtime, the probe closes the
@@ -34,13 +34,13 @@ def emit(stage, **fields):
     }, ensure_ascii=False, default=str), flush=True)
 
 
-class OneShotTcpCutProxy:
+class RepeatedTcpCutProxy:
     """Minimal CONNECT tunnel proxy restricted to the Nobitex WS host."""
 
     def __init__(self):
         self.server = None
-        self.active = set()
-        self.cut_done = False
+        self.active = {}
+        self.cut_tunnels = set()
         self.accepted_tunnels = 0
 
     async def start(self):
@@ -68,11 +68,12 @@ class OneShotTcpCutProxy:
                 asyncio.open_connection(UPSTREAM_HOST, UPSTREAM_PORT), 15
             )
             self.accepted_tunnels += 1
+            tunnel_id = self.accepted_tunnels
             pair = (client_writer, upstream_writer)
-            self.active.add(pair)
+            self.active[tunnel_id] = pair
             client_writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
             await client_writer.drain()
-            emit("TCP_CONNECT_TUNNEL_ESTABLISHED", tunnel=self.accepted_tunnels, target=target)
+            emit("TCP_CONNECT_TUNNEL_ESTABLISHED", tunnel=tunnel_id, target=target)
 
             async def pump(reader, writer):
                 while True:
@@ -95,7 +96,7 @@ class OneShotTcpCutProxy:
             emit("TCP_PROXY_TUNNEL_ENDED", error=type(exc).__name__)
         finally:
             if upstream_writer is not None:
-                self.active.discard((client_writer, upstream_writer))
+                self.active.pop(tunnel_id, None)
                 upstream_writer.close()
                 try:
                     await upstream_writer.wait_closed()
@@ -107,32 +108,42 @@ class OneShotTcpCutProxy:
             except Exception:
                 pass
 
-    def cut_once(self):
-        if self.cut_done:
-            return False
-        if not self.active:
-            raise RuntimeError("no active TCP tunnel available for controlled cut")
-        self.cut_done = True
-        emit("REAL_TCP_TUNNEL_CUT", active_tunnels=len(self.active))
-        for client_writer, upstream_writer in tuple(self.active):
-            client_writer.close()
-            upstream_writer.close()
+    async def wait_for_active_tunnel(self, tunnel_id, timeout=15):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if tunnel_id in self.active:
+                return
+            await asyncio.sleep(0.05)
+        raise TimeoutError(f"TCP tunnel {tunnel_id} did not become active")
+
+    def cut_tunnel(self, tunnel_id):
+        if tunnel_id in self.cut_tunnels:
+            raise RuntimeError(f"TCP tunnel {tunnel_id} was already cut")
+        pair = self.active.get(tunnel_id)
+        if pair is None:
+            raise RuntimeError(f"TCP tunnel {tunnel_id} is not active")
+        self.cut_tunnels.add(tunnel_id)
+        emit("REAL_TCP_TUNNEL_CUT", tunnel=tunnel_id, cut_count=len(self.cut_tunnels))
+        client_writer, upstream_writer = pair
+        client_writer.close()
+        upstream_writer.close()
         return True
 
     async def close(self):
         if self.server is not None:
             self.server.close()
             await self.server.wait_closed()
-        for client_writer, upstream_writer in tuple(self.active):
+        for client_writer, upstream_writer in tuple(self.active.values()):
             client_writer.close()
             upstream_writer.close()
         self.active.clear()
 
 
 class CutAfterFirstPublicationAdapter:
-    def __init__(self, delegate, proxy):
+    def __init__(self, delegate, proxy, cut_cycles):
         self.delegate = delegate
         self.proxy = proxy
+        self.cut_cycles = cut_cycles
         self.stream_attempts = 0
 
     def get_orderbook(self, symbol):
@@ -144,15 +155,16 @@ class CutAfterFirstPublicationAdapter:
         emit("LIVE_STREAM_ATTEMPT", attempt=attempt, symbol=symbol)
         async for update in self.delegate.stream_orderbook(symbol, on_state=on_state):
             yield update
-            if attempt == 1 and not self.proxy.cut_done:
+            if attempt <= self.cut_cycles:
                 # The runtime has consumed and bootstrapped this real publication.
+                await self.proxy.wait_for_active_tunnel(attempt)
                 await asyncio.sleep(0.05)
-                if not self.proxy.cut_once():
-                    raise RuntimeError("one-shot TCP cut was not performed")
+                self.proxy.cut_tunnel(attempt)
 
 
 async def run_probe():
-    proxy = OneShotTcpCutProxy()
+    cut_cycles = 3
+    proxy = RepeatedTcpCutProxy()
     proxy_url = await proxy.start()
     # centrifuge-python/websockets honors WSS_PROXY. NO_PROXY is cleared so
     # the WSS connection cannot silently bypass the controlled tunnel.
@@ -163,13 +175,13 @@ async def run_probe():
     with tempfile.TemporaryDirectory(prefix="luna-nobitex-tcp-recovery-") as tmp:
         store = SQLiteEventStore(f"{tmp}/events.sqlite3")
         adapter = CutAfterFirstPublicationAdapter(
-            NobitexAdapter(timeout_seconds=25), proxy
+            NobitexAdapter(timeout_seconds=25), proxy, cut_cycles
         )
         runtime = NobitexFeedRuntime(
             adapter=adapter,
             store=store,
             symbol=SYMBOL,
-            max_reconnects=1,
+            max_reconnects=cut_cycles,
             base_backoff_seconds=0.5,
             max_backoff_seconds=0.5,
             publication_timeout_seconds=PUBLICATION_TIMEOUT_SECONDS,
@@ -181,11 +193,11 @@ async def run_probe():
             while time.monotonic() < deadline:
                 lifecycle = runtime.bridge.lifecycle
                 if (
-                    proxy.cut_done
-                    and proxy.accepted_tunnels >= 2
-                    and adapter.stream_attempts >= 2
+                    len(proxy.cut_tunnels) == cut_cycles
+                    and proxy.accepted_tunnels >= cut_cycles + 1
+                    and adapter.stream_attempts >= cut_cycles + 1
                     and lifecycle.state == FeedState.LIVE_TRUSTED
-                    and lifecycle.connection_epoch == 2
+                    and lifecycle.connection_epoch == cut_cycles + 1
                 ):
                     rows = store.read_events("nobitex", SYMBOL)
                     emit(
@@ -194,6 +206,7 @@ async def run_probe():
                         stream_attempts=adapter.stream_attempts,
                         reconnects_used=runtime.reconnects_used,
                         tcp_tunnels=proxy.accepted_tunnels,
+                        tcp_cuts=len(proxy.cut_tunnels),
                         persisted_events=len(rows),
                         state=lifecycle.state.value,
                     )
@@ -209,7 +222,7 @@ async def run_probe():
                 await asyncio.sleep(0.2)
             emit(
                 "LIVE_RUNTIME_TCP_RECOVERY_TIMEOUT",
-                cut_done=proxy.cut_done,
+                tcp_cuts=len(proxy.cut_tunnels),
                 tcp_tunnels=proxy.accepted_tunnels,
                 stream_attempts=adapter.stream_attempts,
                 state=runtime.bridge.lifecycle.state.value,
@@ -233,9 +246,9 @@ def main():
         venue="nobitex",
         symbol=SYMBOL,
         mode="public_read_only",
-        fault="one local CONNECT tunnel TCP close after first real publication",
+        fault="three consecutive local CONNECT tunnel TCP closes after real publications",
         tls_interception=False,
-        max_reconnects=1,
+        max_reconnects=3,
     )
     try:
         code = asyncio.run(run_probe())
