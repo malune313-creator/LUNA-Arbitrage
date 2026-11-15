@@ -54,3 +54,12 @@ Run a longer observation (for example, 10–15 minutes), record publication offs
 - On transport loss the bridge degrades the feed and clears continuity state; a new attempt increments the connection epoch and requires a fresh bootstrap.
 - Six deterministic bridge tests pass in CI. This is bridge-level evidence, not yet evidence of automatic live socket-loop orchestration.
 - CI: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43605005708
+
+
+## Bounded runtime integration increment (2026-11-15)
+
+- Added `tools/nobitex_feed_runtime.py`, which orchestrates REST snapshot acquisition, first full WebSocket publication, bridge reconciliation, trusted updates, publication timeout and bounded exponential reconnect attempts.
+- Each retry gets a fresh REST snapshot; the trust gate cannot reopen from stale in-memory state.
+- Three async tests pass for retry + fresh snapshot, exhausted retry budget, and configuration validation.
+- Combined connectivity CI run: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43675043226 — 91 tests passed across core, Bitpin, bridge and runtime suites.
+- Limitation: no live socket interruption was injected in this test run. Live recovery and long-duration stability remain open acceptance criteria.
