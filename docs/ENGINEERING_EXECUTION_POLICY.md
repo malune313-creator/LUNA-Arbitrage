@@ -1,0 +1,154 @@
+# LUNA Engineering Execution Policy
+
+Version: 1.0
+Adopted: 2026-11-15
+Applies to: all four project phases and every subsystem, adapter, engine, and operational component.
+
+## 1. Engineering mandate
+
+LUNA is developed as a deterministic, testable, observable software system. Work is not considered complete because code was written, a mock passed, a probe connected once, or a document was produced. Every subsystem must pass the lifecycle and evidence gates in this policy.
+
+The 14-stage method is mandatory:
+
+System Mapping -> Research -> Exploration -> Evaluation -> Requirements & Specification -> Modeling -> Architecture Design -> Engineering -> Validation -> Problem Diagnosis & Resolution -> Integration & System Testing -> Optimization -> Completion & Release -> Monitoring & Maintenance.
+
+Stages are iterative, not ceremonial. A failed gate returns the work to the earliest affected stage. No stage may be silently skipped.
+
+## 2. Four macro phases and dependency rule
+
+1. Phase 1 — Exchange Connectivity & Trusted Market Data.
+2. Phase 2 — Deterministic Arbitrage Detection.
+3. Phase 3 — Profit, Risk, Backtesting & Simulation.
+4. Phase 4 — Execution, Operations & Controlled Release.
+
+A phase is not opened for implementation until its predecessor's exit gate is signed off with retained evidence. Design exploration for later phases may be documented, but it must not create hidden implementation dependencies or bypass the phase gate.
+
+## 3. Focus rule: one bounded work package at a time
+
+At any time, maintain:
+- one active subsystem/work package;
+- one explicit engineering objective;
+- a bounded list of acceptance criteria;
+- a known set of dependencies and blockers.
+
+Do not spread implementation across several unfinished subsystems. Finish the active package through tests, documentation, and issue-register updates before selecting the next package. Parallel work is permitted only for independent research or test execution that cannot mutate shared implementation state.
+
+For each package, follow all 14 stages:
+1. Map files, runtime boundaries, data flow, dependencies, ownership and failure modes.
+2. Research authoritative vendor/API documents, protocol specifications and reproducible observations. Record source URLs, retrieval date and confidence.
+3. Explore viable implementation alternatives, including failure and recovery behavior.
+4. Evaluate trade-offs using explicit criteria: correctness, availability, security, maintainability, performance and operational cost.
+5. Specify functional/non-functional requirements and measurable acceptance criteria.
+6. Model schemas, state machines, timing, idempotency, concurrency and failure transitions.
+7. Design interfaces, contracts, isolation boundaries and deployment assumptions.
+8. Implement the smallest coherent change with focused commits.
+9. Validate input/output semantics, invariants, bounds and error behavior.
+10. Diagnose failures to root cause; fix and add regression tests.
+11. Run component, integration, fault-injection and where applicable live read-only tests.
+12. Measure and optimize only after correctness; retain before/after evidence.
+13. Review acceptance criteria, security, packaging, documentation and rollback; release only after approval gates.
+14. Define metrics, alerts, runbooks, retention, drift detection and maintenance ownership.
+
+## 4. Definition of Done
+
+A work package may be marked COMPLETE only when all applicable items are true:
+- Requirements and acceptance criteria are documented.
+- Implementation matches the approved design and interface contracts.
+- Positive, negative, boundary and failure-path tests pass.
+- Integration tests cover the real boundaries between modules.
+- Live tests are performed when protocol behavior cannot be established by fixtures; live tests are read-only unless Phase 4 is explicitly approved.
+- Test run ID, commit SHA, command, environment and result are recorded.
+- No unresolved Critical/High issue remains within the package's scope.
+- Security review confirms no secrets, private endpoints or unauthorized operations were introduced.
+- Operational logs, health state, metrics and recovery behavior are documented where relevant.
+- Documentation and issue register match the actual code.
+- Rollback/recovery procedure exists for release-affecting changes.
+
+Otherwise use one of: NOT STARTED, IN PROGRESS, IMPLEMENTED BUT NOT VALIDATED, BLOCKED, or VERIFIED IN TEST SCOPE. Never use "complete" as a synonym for "code exists".
+
+## 5. Evidence levels and claims
+
+Use these evidence labels consistently:
+- E0 — design or assertion only.
+- E1 — static review/type/lint evidence.
+- E2 — deterministic unit tests with fixtures/mocks.
+- E3 — component integration tests using actual module boundaries.
+- E4 — live protocol test with timestamped, sanitized evidence.
+- E5 — fault-injection/recovery test against the running integration.
+- E6 — sustained soak/load test with defined SLOs.
+
+Evidence at one level does not imply a higher level. A successful unit-test workflow does not prove live connectivity, reconnect, lossless delivery, production readiness, or exchange-wide availability. All status reports must state the highest evidence level achieved and what remains unverified.
+
+## 6. Data correctness and exchange connectivity rules
+
+- Public market data only in Phase 1; no order placement, cancellation, private account actions or trading credentials.
+- Treat each venue, symbol, access path and transport as an isolated feed identity.
+- Do not assume two venues use the same units, timestamps, sequence semantics, depth, symbol format or channel behavior.
+- Do not treat a transport offset as an exchange sequence unless authoritative contract evidence establishes its meaning and continuity semantics.
+- On any detected loss, gap, queue overflow, stale feed, schema violation or ambiguous reconciliation, invalidate trust and stop downstream publication until a fresh baseline is reconciled.
+- Preserve raw/sanitized source evidence alongside canonical normalized events where legally and operationally appropriate.
+- Separate exchange event time, wall-clock receive time and monotonic elapsed time. Define venue-specific skew and freshness policy before production acceptance.
+- Never silently merge inconsistent sources. Cross-path comparison requires an explicit comparability contract.
+- Keep secrets out of logs, fixtures, commits and issue reports.
+
+## 7. Deterministic trading-engine rule
+
+All trading calculations and decisions must be deterministic, transparent and reproducible. No LLM, generative model or opaque AI decision path may decide opportunities, sizing, entry, exit, leverage or risk. Every decision must be traceable to versioned inputs, configuration, formulas and rules.
+
+## 8. Research and source hierarchy
+
+Prefer:
+1. Current official exchange documentation and official SDK/source repositories.
+2. Protocol specifications and maintained first-party libraries.
+3. Reproducible live read-only observations.
+4. Maintained community implementations as leads, not authoritative contracts.
+5. Unverified forum/blog material only as hypotheses.
+
+Record conflicts and uncertainty. If the official contract is unavailable, mark the relevant capability BLOCKED or UNSUPPORTED; do not invent endpoints or payload schemas.
+
+## 9. Change management and repository controls
+
+- Continue on `test/nobitex-live-connectivity` until the user explicitly approves another branch or merge.
+- Fetch the latest file SHA before every GitHub file update.
+- Keep commits small, coherent and attributable to one work package.
+- Every behavior change must add or update regression tests.
+- CI must run the exact tests affected by a change.
+- Do not claim a test passed until the workflow is completed successfully and its logs are inspected.
+- Never merge to the default branch or enable live trading without explicit user approval.
+- Do not overwrite unrelated work; reconcile concurrent changes before retrying a failed update.
+
+## 10. Four-phase exit gates
+
+### Phase 1 — trusted connectivity
+All in-scope exchanges have verified public contracts, canonical normalization, lifecycle state transitions, snapshot reconciliation, bounded recovery, queue-overflow handling, freshness/clock policy, persistence/idempotency, isolation tests, live fault recovery, soak evidence, CI, runbooks and issue closure. Unverified venue capabilities remain explicitly unsupported and cannot be represented as completed.
+
+### Phase 2 — deterministic arbitrage detection
+Canonical market graph, directed conversion paths, cycle enumeration, fee/precision/minimum-size constraints, stale-data rejection, deterministic opportunity ranking, property tests and replayable examples are complete. No order execution.
+
+### Phase 3 — profit/risk/backtest/simulation
+Net-profit model includes fees, spread, slippage, depth, precision, latency and failure probability assumptions; risk limits, historical data integrity, out-of-sample testing, simulation and reproducibility are verified. No live execution.
+
+### Phase 4 — controlled execution and operations
+Only after explicit authorization: idempotent order lifecycle, pre-trade risk checks, kill switch, exposure limits, reconciliation, partial-fill handling, safe retries, secrets management, monitoring, incident response, staged rollout and rollback are tested. Start in simulation/paper mode before any limited live deployment.
+
+## 11. Mandatory reporting format
+
+At the end of each work package report:
+1. Active phase and subsystem.
+2. 14-stage status, including any stage returned for rework.
+3. Files and commits changed.
+4. Requirements and acceptance criteria passed/failed.
+5. Evidence level and exact CI/live run references.
+6. Open issues, severity, root cause and next action.
+7. What is explicitly not proven.
+8. Decision: continue, rework, blocked, or eligible for phase gate review.
+
+Do not report speculative percentage completion as a measured fact. If a percentage is requested, define the denominator and calculate only from weighted, verifiable acceptance criteria.
+
+## 12. Current work package
+
+Current active phase: Phase 1 — Exchange Connectivity & Trusted Market Data.
+Current active subsystem: Nobitex public market-data runtime integration and live recovery validation.
+Known evidence: canonical trust bridge and bounded runtime have deterministic fixture-based tests; the latest recorded CI run passed 91 tests across core, Bitpin adapter, Nobitex bridge and Nobitex runtime.
+Not yet proven: live socket-to-runtime recovery under injected interruption, sustained reconnect stability, long-duration soak and full end-to-end deployment behavior.
+Next work must close this active package before starting Bitpin normalization or moving to Phase 2.
