@@ -55,6 +55,7 @@ class NobitexFeedRuntime:
         last_error = None
         attempt = 0
         while attempt <= self.max_reconnects:
+            iterator = None
             try:
                 # Snapshot is obtained before opening the stream. The first full
                 # WS publication is then reconciled against this REST baseline.
