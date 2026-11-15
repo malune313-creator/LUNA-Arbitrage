@@ -47,9 +47,13 @@ class FakeAdapter:
         index = min(self.calls, len(self.snapshots) - 1)
         return self.snapshots[index]
 
-    async def stream_orderbook(self, symbol):
+    async def stream_orderbook(self, symbol, on_state=None):
         index = self.calls
         self.calls += 1
+        if on_state is not None:
+            on_state("connected")
+            on_state("subscribing")
+            on_state("subscribed")
         for item in self.streams[index]:
             if isinstance(item, Exception):
                 raise item
@@ -60,7 +64,7 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
     async def test_reconnects_after_stream_failure_and_reconciles_new_snapshot(self):
         adapter = FakeAdapter(
             streams=[
-                [book(1010, "websocket"), RuntimeError("socket dropped")],
+                [book(1010, "websocket"), ConnectionError("socket dropped")],
                 [book(2010, "websocket"), book(2020, "websocket")],
             ],
             snapshots=[book(1000, "rest"), book(2000, "rest")],
@@ -85,7 +89,7 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_exhausted_reconnect_budget_stops_cleanly(self):
         adapter = FakeAdapter(
-            streams=[[RuntimeError("connect failed")]],
+            streams=[[ConnectionError("connect failed")]],
             snapshots=[book(1000, "rest")],
         )
         runtime = NobitexFeedRuntime(
@@ -94,6 +98,21 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
         )
         with self.assertRaisesRegex(NobitexRuntimeError, "0 reconnect attempts"):
             await runtime.run()
+
+    async def test_permanent_schema_error_is_not_retried(self):
+        adapter = FakeAdapter(
+            streams=[[ValueError("malformed order book")], [book(2010, "websocket")]],
+            snapshots=[book(1000, "rest"), book(2000, "rest")],
+        )
+        runtime = NobitexFeedRuntime(
+            adapter, MemoryStore(), max_reconnects=3,
+            publication_timeout_seconds=1,
+        )
+        with self.assertRaisesRegex(NobitexRuntimeError, "non-retryable"):
+            await runtime.run()
+        self.assertEqual(adapter.calls, 1)
+        self.assertEqual(runtime.reconnects_used, 0)
+        self.assertEqual(runtime.bridge.lifecycle.state, FeedState.DEGRADED)
 
     async def test_invalid_reconnect_configuration_rejected(self):
         with self.assertRaises(ValueError):
