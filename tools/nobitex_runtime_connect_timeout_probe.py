@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Read-only live Nobitex recovery probe with a connection-establishment delay.
 
-A local allow-listed HTTP CONNECT proxy tunnels TLS end-to-end to Nobitex. After
-the first real WebSocket book is delivered to the runtime, the probe closes the
-TCP tunnel once. The SDK/runtime must detect loss and bootstrap a fresh session.
+A local allow-listed HTTP CONNECT proxy tunnels TLS end-to-end to Nobitex.
+The first CONNECT request is deliberately delayed beyond the runtime's bounded
+publication timeout; the runtime must cancel it and recover through a fresh
+connection attempt.
 No TLS interception, credentials, private APIs, or trading operations are used.
 """
 import asyncio
@@ -22,7 +23,6 @@ from tools.nobitex_feed_runtime import NobitexFeedRuntime
 UPSTREAM_HOST = "ws.nobitex.ir"
 UPSTREAM_PORT = 443
 SYMBOL = "BTCIRT"
-PUBLICATION_TIMEOUT_SECONDS = 90
 RECOVERY_DEADLINE_SECONDS = 180
 
 
@@ -40,7 +40,6 @@ class ConnectDelayProxy:
     def __init__(self):
         self.server = None
         self.active = {}
-        self.delayed_connects = set()
         self.unused_gates = {}
         self.accepted_tunnels = 0
         self.received_connects = 0
@@ -123,17 +122,6 @@ class ConnectDelayProxy:
                 await client_writer.wait_closed()
             except Exception:
                 pass
-
-    async def wait_for_active_tunnel(self, tunnel_id, timeout=15):
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            if tunnel_id in self.active:
-                return
-            await asyncio.sleep(0.05)
-        raise TimeoutError(f"TCP tunnel {tunnel_id} did not become active")
-
-    def create_connect_delay(self, tunnel_id):
-        raise RuntimeError("not used in connection-establishment probe")
 
     async def close(self):
         if self.server is not None:
