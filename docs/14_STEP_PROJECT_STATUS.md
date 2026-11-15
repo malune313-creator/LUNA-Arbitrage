@@ -160,3 +160,28 @@ Key enforcement points:
 ## Status correction — latest CI evidence (2026-11-15)
 
 The 91-test result above is the historical result for the earlier runtime increment. The subsequent lifecycle/retry-policy increment is verified by CI run https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43717795016 with 70 core + 12 Bitpin + 6 Nobitex bridge + 4 Nobitex runtime tests = 92 passed, 0 failures. Evidence remains E2 only; no live protocol, fault-injection or soak claim is made.
+
+
+## Centrifuge reconnect visibility and subscription acknowledgement (2026-11-15)
+
+### System mapping and research
+- Inspected the adapter-to-runtime path and the Centrifuge Python SDK event contract.
+- The SDK's `Subscription.subscribe()` initiates subscription; successful server acknowledgement is delivered asynchronously through `SubscriptionEventHandler.on_subscribed`. Therefore returning from `subscribe()` alone is not proof that the server accepted the channel.
+- The SDK automatically transitions the client to reconnecting and subscriptions to resubscribing after transport loss. Without observing those callbacks, the outer runtime could retain a trusted feed state while the SDK reconnects internally.
+
+### Engineering changes
+- `tools/nobitex_adapter.py` now observes client `on_connecting`, `on_connected`, and `on_disconnected` callbacks. Initial connection is distinguished from a later internal reconnect; later reconnect/disconnect events are surfaced to the outer runtime as retryable connection failures.
+- Subscription handlers now observe `on_subscribing`, `on_subscribed`, and `on_unsubscribed`. An automatic resubscribe or terminal unsubscribe after an established subscription is surfaced to the outer runtime, forcing transport teardown and a fresh REST snapshot on the next outer attempt.
+- The adapter now waits on an explicit event set by `on_subscribed` before reporting the feed as subscribed. It no longer treats completion of `subscription.subscribe()` as server acknowledgement.
+- Added six deterministic lifecycle-handler regression tests and wired them into CI.
+
+### Verification
+- CI: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43718533621 — SUCCESS on commit `de09a6c704472ea3f382df3df72e514248c9ad7c`.
+- Logs inspected: 70 core + 12 Bitpin + 6 Nobitex bridge + 4 Nobitex runtime + 6 Centrifuge lifecycle = **98 tests passed, zero failures**. Evidence E2 for this change.
+- Separate live public probe: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43718465367 — SUCCESS on commit `87176f77ac4680e82960df94fa92d5ebbd971a47`. Sanitized logs confirm public REST order book validation, WebSocket connection, server-confirmed subscription, REST/WS timestamp non-regression and 10 consecutive validated publications without timestamp or offset regression. This is limited E4 evidence for the direct adapter/probe path, not the full `NobitexFeedRuntime` trust-bridge recovery path.
+
+### Remaining limitations and gate
+- No live disconnect has yet been injected into `NobitexFeedRuntime`; no live automatic reconnect/resubscribe followed by outer-runtime fresh-snapshot recovery has been demonstrated.
+- The 10-publication probe is a short protocol smoke/continuity check, not a sustained E6 soak.
+- No E5 recovery/fault-injection evidence or production deployment proof exists.
+- CON-001 and CON-005 remain IN PROGRESS. The active Nobitex package and Phase 1 are not complete.
