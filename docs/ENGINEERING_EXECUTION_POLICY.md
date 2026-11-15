@@ -149,8 +149,8 @@ Do not report speculative percentage completion as a measured fact. If a percent
 
 Current active phase: Phase 1 — Exchange Connectivity & Trusted Market Data.
 Current active subsystem: Nobitex public market-data runtime integration and live recovery validation.
-Known evidence: canonical trust bridge and bounded runtime have deterministic fixture-based tests; the latest recorded CI run passed 92 tests across core, Bitpin adapter, Nobitex bridge and Nobitex runtime (70 + 12 + 6 + 4).
-Not yet proven: live socket-to-runtime recovery under injected interruption, sustained reconnect stability, long-duration soak and full end-to-end deployment behavior.
+Known evidence: canonical trust bridge/runtime fixture tests plus Centrifuge reconnect lifecycle tests; latest CI passed 98 tests (70 core + 12 Bitpin + 6 Nobitex bridge + 4 Nobitex runtime + 6 adapter lifecycle). A separate live public probe verified REST, WebSocket, server subscription acknowledgement and 10 consecutive order-book publications (limited E4 for the direct probe path only).
+Not yet proven: live NobitexFeedRuntime trust-bridge recovery under injected interruption, callback-triggered outer retry with fresh REST snapshot, repeated reconnect stability, sustained E6 soak and full end-to-end deployment behavior.
 Next work must close this active package before starting Bitpin normalization or moving to Phase 2.
 
 ## 13. Mandatory stage records and re-entry rule
