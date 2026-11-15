@@ -131,3 +131,27 @@ Key enforcement points:
 - Phase 1 remains active; the current work package is Nobitex runtime live-recovery validation. Fixture-based CI success (91 tests) is not live recovery or soak evidence.
 - No trading/order operations in Phase 1; no merge to the default branch without explicit approval; trading decisions remain deterministic and reproducible.
 
+
+
+## Nobitex lifecycle and retry-policy increment — CI verified (2026-11-15)
+
+### Engineering changes
+- The Nobitex runtime now starts a connection epoch before the WebSocket async generator begins network activity. Failures during connection setup therefore move the feed out of CONNECTING into DEGRADED rather than leaving it incorrectly at STOPPED.
+- The adapter reports connected, subscribing, and subscribed lifecycle callbacks only after the corresponding connect() / subscribe() operations return successfully. The runtime refuses to bootstrap a snapshot until the feed has reached SYNCING.
+- The bridge no longer writes directly to the pipeline's private _snapshot_timestamp_ms; snapshot invalidation and integrity reset now go through the public FeedPipeline.invalidate_snapshot() method.
+- Retry classification now retries transport/timeout failures and HTTP 408, 429, and 5xx responses. Permanent validation/configuration failures stop immediately instead of consuming the reconnect budget.
+- Added regression coverage for lifecycle callback integration and permanent schema-error handling.
+- CI trigger paths now include tools/nobitex_adapter.py.
+
+### Verification
+- Workflow: Core Market Data Unit Tests
+- Run: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43717795016
+- Result: SUCCESS
+- Executed: 70 core + 12 Bitpin + 6 Nobitex bridge + 4 Nobitex runtime = 92 tests passed, zero failures.
+- Highest verified level for this increment: E2 (deterministic unit tests with fake adapter/fixtures).
+
+### Remaining limitations
+- The callback sequence is verified through the runtime contract and fixtures; no live Nobitex socket handshake or live resubscription has been demonstrated in this increment.
+- No injected live disconnect, multi-cycle recovery test, E5 fault-injection evidence, E6 soak evidence, or end-to-end production deployment proof exists.
+- The runtime currently treats a connection that has internally auto-reconnected as an outer-runtime recovery concern only when the stream surfaces a failure; live SDK reconnect behavior and its effect on the bridge lifecycle still require protocol-level verification.
+- CON-001 and CON-005 remain IN PROGRESS. This increment does not complete the Nobitex work package or Phase 1.
