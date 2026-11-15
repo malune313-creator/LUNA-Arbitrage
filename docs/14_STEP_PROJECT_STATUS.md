@@ -228,3 +228,29 @@ The 91-test result above is the historical result for the earlier runtime increm
 - The injected fault is at the adapter async-stream boundary; it does **not** forcibly reset the underlying TCP/WebSocket socket or prove Centrifuge SDK callback behavior during a real network interruption.
 - This is not yet E5 network-level fault injection, multi-cycle recovery, E6 soak, production readiness or full Phase 1 completion.
 - CON-001 remains IN PROGRESS. Next: controlled socket/proxy-level fault injection or repeatable live disconnect, then multi-cycle recovery and sustained soak with defined SLOs.
+
+
+## Live Nobitex TCP tunnel fault injection and recovery (2026-11-15)
+
+### System mapping, research and design
+- Reviewed the current adapter/runtime/bridge/pipeline chain and the Centrifuge Python 0.7.0 transport configuration.
+- The SDK supports an explicit/environment-configured WebSocket proxy; the probe uses `WSS_PROXY` and a local HTTP CONNECT tunnel. TLS remains end-to-end between the SDK and `ws.nobitex.ir`; no TLS interception or certificate bypass is used.
+- The proxy allow-lists only `ws.nobitex.ir:443` and closes the established TCP tunnel exactly once after the runtime has consumed a real first WebSocket publication.
+
+### Engineering and live validation
+- Added `tools/nobitex_runtime_tcp_recovery_probe.py` and `.github/workflows/nobitex-tcp-recovery.yml`.
+- The live probe verified:
+  1. first real TCP CONNECT tunnel to the Nobitex WebSocket endpoint;
+  2. controlled closure of that active TCP tunnel;
+  3. outer runtime recovery and a second WebSocket tunnel;
+  4. fresh REST snapshot and fresh subscription/bootstrap;
+  5. trust re-entry at `LIVE_TRUSTED` with `connection_epoch=2`;
+  6. one reconnect consumed and two canonical persisted events.
+- Workflow: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43720177586 — **SUCCESS**.
+- Commit: `7b65e162b0f2698996df85b7fc02de49cf81c060`.
+- Inspected logs show `REAL_TCP_TUNNEL_CUT`, second tunnel establishment, `LIVE_RUNTIME_TCP_RECOVERED_TRUSTED`, and exit code 0.
+- Evidence: **E5 — controlled TCP-level fault injection and recovery in the running live integration**. Fault scope is a local CONNECT tunnel close; it does not represent every ISP, NAT, DNS, routing or remote exchange failure mode.
+
+### Remaining gate
+- One controlled fault/recovery cycle is proven. Multi-cycle randomized/repeated faults, different failure modes (half-open, DNS/connect timeout, proxy loss), queue pressure, and E6 sustained soak with explicit SLOs remain open.
+- No production readiness claim. CON-001 and CON-005 remain IN PROGRESS; Phase 1 remains open.
