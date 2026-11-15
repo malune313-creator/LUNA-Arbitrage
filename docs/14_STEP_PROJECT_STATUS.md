@@ -202,3 +202,29 @@ The 91-test result above is the historical result for the earlier runtime increm
 ### Remaining gate
 - Live REST + WebSocket adapter probe has passed separately, but no live socket interruption has yet been injected through the complete `NobitexFeedRuntime` + `NobitexFeedBridge` + `FeedPipeline` path.
 - CON-001 remains IN PROGRESS. Next task is a bounded, read-only live runtime probe with controlled interruption/reconnect evidence, then repeated recovery and sustained soak. Phase 1 remains open.
+
+
+## Live Nobitex runtime recovery probe — integrated path (2026-11-15)
+
+### Engineering artifact
+- Added `tools/nobitex_runtime_live_recovery_probe.py` and `.github/workflows/nobitex-runtime-recovery.yml`.
+- The probe uses the real public Nobitex REST adapter, Centrifuge WebSocket adapter, `NobitexFeedRuntime`, `NobitexFeedBridge`, `FeedPipeline` and SQLite event store.
+- It injects one bounded `ConnectionError` at the adapter-stream boundary immediately after a real first-attempt WebSocket publication. The runtime must tear down the first attempt, fetch a fresh REST snapshot, open a second WebSocket subscription, reconcile a new first publication and re-enter `LIVE_TRUSTED` at connection epoch 2.
+- The workflow uses only public read-only endpoints, no credentials and no order/account operations.
+
+### Verification
+- Workflow: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43719463499 — **SUCCESS**.
+- Commit: `1e51953f34738814ef1f755379f1b250096515a2`.
+- Inspected job logs show:
+  - first live stream attempt established;
+  - controlled stream-boundary `ConnectionError` injected after a real publication;
+  - second live stream attempt established;
+  - runtime returned to `LIVE_TRUSTED` with `connection_epoch=2`;
+  - `reconnects_used=1` and 2 canonical market-data events persisted;
+  - probe exit code 0.
+- Evidence: integrated live E4 with a controlled adapter-boundary interruption and observed re-bootstrap through the actual runtime/bridge/pipeline path.
+
+### Scope limitation — do not overclaim
+- The injected fault is at the adapter async-stream boundary; it does **not** forcibly reset the underlying TCP/WebSocket socket or prove Centrifuge SDK callback behavior during a real network interruption.
+- This is not yet E5 network-level fault injection, multi-cycle recovery, E6 soak, production readiness or full Phase 1 completion.
+- CON-001 remains IN PROGRESS. Next: controlled socket/proxy-level fault injection or repeatable live disconnect, then multi-cycle recovery and sustained soak with defined SLOs.
