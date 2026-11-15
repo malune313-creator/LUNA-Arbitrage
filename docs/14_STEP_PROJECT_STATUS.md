@@ -155,3 +155,8 @@ Key enforcement points:
 - No injected live disconnect, multi-cycle recovery test, E5 fault-injection evidence, E6 soak evidence, or end-to-end production deployment proof exists.
 - The runtime currently treats a connection that has internally auto-reconnected as an outer-runtime recovery concern only when the stream surfaces a failure; live SDK reconnect behavior and its effect on the bridge lifecycle still require protocol-level verification.
 - CON-001 and CON-005 remain IN PROGRESS. This increment does not complete the Nobitex work package or Phase 1.
+
+
+## Status correction — latest CI evidence (2026-11-15)
+
+The 91-test result above is the historical result for the earlier runtime increment. The subsequent lifecycle/retry-policy increment is verified by CI run https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43717795016 with 70 core + 12 Bitpin + 6 Nobitex bridge + 4 Nobitex runtime tests = 92 passed, 0 failures. Evidence remains E2 only; no live protocol, fault-injection or soak claim is made.
