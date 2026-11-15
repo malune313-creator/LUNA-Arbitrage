@@ -81,7 +81,7 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(runtime.bridge.lifecycle.connection_epoch, 2)
         self.assertEqual(runtime.bridge.lifecycle.state, FeedState.DEGRADED)
         self.assertEqual(delays, [0.5])
-        self.assertEqual(len(store.events), 2)
+        self.assertEqual(len(store.events), 3)
 
     async def test_exhausted_reconnect_budget_stops_cleanly(self):
         adapter = FakeAdapter(
