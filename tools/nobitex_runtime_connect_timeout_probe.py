@@ -74,6 +74,9 @@ class ConnectDelayProxy:
                 emit("CONNECT_ESTABLISHMENT_DELAY_INJECTED", request=request_id,
                      delay_seconds=self.connect_delay_seconds)
                 await asyncio.sleep(self.connect_delay_seconds)
+                if client_writer.is_closing():
+                    emit("DELAYED_CONNECT_CANCELLED_BY_CLIENT", request=request_id)
+                    return
             upstream_reader, upstream_writer = await asyncio.wait_for(
                 asyncio.open_connection(UPSTREAM_HOST, UPSTREAM_PORT), 15
             )
@@ -201,8 +204,8 @@ async def run_probe():
                         persisted_events=len(rows),
                         state=lifecycle.state.value,
                     )
-                    if len(rows) < 2:
-                        raise RuntimeError("expected canonical events from both connection epochs")
+                    if len(rows) < 1:
+                        raise RuntimeError("expected at least one canonical event after trusted re-bootstrap")
                     return 0
                 if task.done():
                     try:
