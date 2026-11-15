@@ -8,6 +8,7 @@ on:
       - "core_market_data/**"
       - "tools/bitpin_adapter.py"
       - "tools/bitpin_ws_adapter.py"
+      - "tools/nobitex_adapter.py"
       - "tools/nobitex_feed_bridge.py"
       - "tools/nobitex_feed_runtime.py"
       - "tests/test_bitpin_adapter.py"
