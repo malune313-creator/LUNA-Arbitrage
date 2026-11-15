@@ -185,3 +185,20 @@ The 91-test result above is the historical result for the earlier runtime increm
 - The 10-publication probe is a short protocol smoke/continuity check, not a sustained E6 soak.
 - No E5 recovery/fault-injection evidence or production deployment proof exists.
 - CON-001 and CON-005 remain IN PROGRESS. The active Nobitex package and Phase 1 are not complete.
+
+
+## Runtime recovery regression for SDK-managed reconnect events (2026-11-15)
+
+### Scope and engineering
+- Added a focused runtime regression where the stream surfaces the Centrifuge SDK's internal reconnect event after a trusted first publication.
+- The test verifies the outer runtime tears down the current attempt, performs a second REST snapshot request, creates a new connection epoch, and only then re-enters the snapshot/bootstrap path.
+- Hardened adapter queue shutdown by awaiting cancellation of the losing queue waiter task, avoiding abandoned pending tasks during stream teardown.
+
+### Validation
+- CI: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43719011016 — SUCCESS on commit `0cbf234f502a59cba385c234f436095828bdf772`.
+- Logs inspected: 70 core + 12 Bitpin + 6 Nobitex bridge + 5 Nobitex runtime + 6 Centrifuge lifecycle = **99 tests passed, zero failures**.
+- Evidence: E2 for runtime recovery orchestration using deterministic fakes. It does not upgrade the live runtime path to E4/E5.
+
+### Remaining gate
+- Live REST + WebSocket adapter probe has passed separately, but no live socket interruption has yet been injected through the complete `NobitexFeedRuntime` + `NobitexFeedBridge` + `FeedPipeline` path.
+- CON-001 remains IN PROGRESS. Next task is a bounded, read-only live runtime probe with controlled interruption/reconnect evidence, then repeated recovery and sustained soak. Phase 1 remains open.
