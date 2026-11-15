@@ -277,3 +277,22 @@ The 91-test result above is the historical result for the earlier runtime increm
 ### Scope limitation
 - This validates three sequential local CONNECT tunnel closures against the Nobitex public WebSocket endpoint. It does not yet cover half-open connections, DNS failures, connection-establishment timeouts, proxy process loss, ISP/NAT/routing failures, queue pressure, long-duration soak or production SLOs.
 - CON-001 and CON-005 remain IN PROGRESS. Phase 1 and the Nobitex work package remain open.
+
+
+## Live Nobitex half-open data-path recovery (2026-11-15)
+
+### Fault model
+- Added a separate public read-only probe that leaves the TCP CONNECT tunnel open but pauses server-to-client byte forwarding after the runtime has consumed a real first WebSocket publication.
+- The runtime's bounded publication timeout must expire, tear down the stalled stream, fetch a fresh REST snapshot, open a new WebSocket tunnel/subscription and reconcile before returning to LIVE_TRUSTED.
+- The proxy does not intercept TLS or alter exchange payloads; it only withholds forwarding after the first publication.
+
+### Verification
+- Workflow: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43723052698 — SUCCESS.
+- Commit: 36028d3f2ad9659992aa969626d906b4d49af2c4.
+- Inspected logs confirm `HALF_OPEN_DATA_PATH_CREATED` with `tcp_socket_left_open=true`, then a second stream attempt and second TCP tunnel.
+- Runtime returned to `LIVE_TRUSTED` at `connection_epoch=2`, with one reconnect, one half-open tunnel and two persisted canonical events; probe exit code 0.
+- Evidence: **E5 — controlled half-open data-path stall and timeout-driven recovery through the live runtime/bridge/pipeline integration**.
+
+### Scope limitation
+- This is a controlled server-to-client forwarding stall in a local CONNECT proxy. It is not proof of all real-world half-open TCP, NAT, firewall, kernel or ISP behavior.
+- DNS failure, connection-establishment timeout, proxy process loss, queue pressure and E6 soak/SLO remain unverified. CON-001 and CON-005 remain IN PROGRESS.
