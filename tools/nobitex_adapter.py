@@ -52,7 +52,7 @@ class _ClientEvents(ClientEventHandler):
         self.errors = errors
 
     async def on_error(self, ctx):
-        await self.errors.put(RuntimeError(f"Centrifugo client error: {ctx}"))
+        await self.errors.put(ConnectionError(f"Centrifugo client error: {ctx}"))
 
 
 class _SubscriptionEvents(SubscriptionEventHandler):
@@ -62,7 +62,7 @@ class _SubscriptionEvents(SubscriptionEventHandler):
         self.errors = errors
 
     async def on_error(self, ctx):
-        await self.errors.put(RuntimeError(f"Subscription error: {ctx}"))
+        await self.errors.put(ConnectionError(f"Subscription error: {ctx}"))
 
     async def on_publication(self, ctx):
         payload = ctx.pub.data
@@ -106,8 +106,14 @@ class NobitexAdapter:
             payload = json.loads(response.read().decode("utf-8"))
         return normalize_order_book(payload, symbol, source="rest")
 
-    async def stream_orderbook(self, symbol="BTCIRT") -> AsyncIterator[OrderBookUpdate]:
-        """Yield validated full-book updates until the caller cancels iteration."""
+    async def stream_orderbook(
+        self, symbol="BTCIRT", on_state=None
+    ) -> AsyncIterator[OrderBookUpdate]:
+        """Yield validated full-book updates and report confirmed setup stages.
+
+        on_state receives connected, subscribing, and subscribed only after the
+        corresponding SDK operation has completed successfully.
+        """
         symbol = symbol.upper()
         channel = f"public:orderbook-{symbol}"
         queue = asyncio.Queue()
@@ -123,7 +129,13 @@ class NobitexAdapter:
         )
         try:
             await client.connect()
+            if on_state is not None:
+                on_state("connected")
+            if on_state is not None:
+                on_state("subscribing")
             await subscription.subscribe()
+            if on_state is not None:
+                on_state("subscribed")
             while True:
                 get_update = asyncio.create_task(queue.get())
                 get_error = asyncio.create_task(errors.get())
