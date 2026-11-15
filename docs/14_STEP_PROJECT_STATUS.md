@@ -117,3 +117,17 @@ Only mark a component COMPLETE AND TESTED when its exact source, tests, and requ
 - Added three deterministic async runtime tests for reconnect + fresh snapshot, exhausted budget, and invalid configuration.
 - CI run: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43675043226 — SUCCESS. Test output: 70 core + 12 Bitpin + 6 Nobitex bridge + 3 Nobitex runtime = 91 tests passed, 0 failures.
 - Remaining evidence: live adapter-to-runtime run, actual socket interruption/recovery, repeated reconnect behavior under sustained operation, and long-duration soak. The runtime's reconnect logic is fixture-tested; it is not yet declared production-ready.
+
+
+## Engineering execution policy adopted (2026-11-15)
+
+The mandatory project-wide execution standard is now documented in `docs/ENGINEERING_EXECUTION_POLICY.md`. It governs all four macro phases and every subsystem.
+
+Key enforcement points:
+- One active subsystem/work package at a time; complete its 14-stage lifecycle before switching focus.
+- Definition of Done requires requirements, implementation, negative/failure tests, integration evidence, issue closure, documentation and operational readiness as applicable.
+- Evidence levels E0-E6 distinguish design, unit, integration, live, fault-injection and soak evidence. Lower-level tests must not be represented as production proof.
+- Phase gates prohibit implementation progression when predecessor acceptance criteria remain unmet.
+- Phase 1 remains active; the current work package is Nobitex runtime live-recovery validation. Fixture-based CI success (91 tests) is not live recovery or soak evidence.
+- No trading/order operations in Phase 1; no merge to the default branch without explicit approval; trading decisions remain deterministic and reproducible.
+
