@@ -48,8 +48,27 @@ def normalize_order_book(payload, symbol, source, stream_offset=None):
 
 
 class _ClientEvents(ClientEventHandler):
+    """Surface SDK-managed reconnects so the outer runtime can re-bootstrap."""
+
     def __init__(self, errors):
         self.errors = errors
+        self.connected_once = False
+
+    async def on_connecting(self, ctx):
+        # The first connecting event is normal setup. Any later one means the
+        # SDK lost a previously established transport and is auto-reconnecting.
+        if self.connected_once:
+            await self.errors.put(ConnectionError(
+                "Centrifugo transport entered automatic reconnect"
+            ))
+
+    async def on_connected(self, ctx):
+        self.connected_once = True
+
+    async def on_disconnected(self, ctx):
+        await self.errors.put(ConnectionError(
+            "Centrifugo transport disconnected"
+        ))
 
     async def on_error(self, ctx):
         await self.errors.put(ConnectionError(f"Centrifugo client error: {ctx}"))
@@ -60,6 +79,24 @@ class _SubscriptionEvents(SubscriptionEventHandler):
         self.symbol = symbol
         self.queue = queue
         self.errors = errors
+        self.subscribed_once = False
+
+    async def on_subscribing(self, ctx):
+        # Initial subscription is expected. A later subscribing transition is
+        # an SDK-managed resubscribe and must force a fresh REST/WS bootstrap.
+        if self.subscribed_once:
+            await self.errors.put(ConnectionError(
+                "Centrifugo subscription entered automatic resubscribe"
+            ))
+
+    async def on_subscribed(self, ctx):
+        self.subscribed_once = True
+
+    async def on_unsubscribed(self, ctx):
+        if self.subscribed_once:
+            await self.errors.put(ConnectionError(
+                "Centrifugo subscription was terminated"
+            ))
 
     async def on_error(self, ctx):
         await self.errors.put(ConnectionError(f"Subscription error: {ctx}"))
