@@ -20,6 +20,9 @@ Status values: OPEN, IN PROGRESS, BLOCKED, VERIFIED FIXED. No issue is closed wi
 | CON-014 | Ramzinex authenticated market data | Critical | Community API mapping describes authenticated orders/funds/account surfaces but does not identify an authenticated market-data feed; official contract remains unverified. | Obtain official confirmation of a read-only market-data endpoint and scope; otherwise mark this route UNSUPPORTED and keep Public path independent. | BLOCKED |
 | CON-015 | Cross-path reconciliation | High | No route-to-route comparison contract exists; naïve comparison could conflate different timestamps, units or market semantics. | Define comparability keys, skew windows, mismatch classifications and no-silent-merge policy; add deterministic tests. | OPEN |
 
+## Execution policy
+All subsequent work packages must follow `docs/ENGINEERING_EXECUTION_POLICY.md`: one active subsystem at a time, the complete 14-stage lifecycle, evidence-level reporting, and explicit acceptance gates. No issue may be closed based on code presence or fixture-only evidence where live protocol evidence is required.
+
 ## Immediate priority
 1. Run NobitexFeedRuntime against the live public endpoint and prove socket interruption, reconnect, resubscribe and fresh-snapshot recovery.
 2. Capture and verify Bitpin public order-book fixtures before canonical normalization; then route through FeedPipeline.
