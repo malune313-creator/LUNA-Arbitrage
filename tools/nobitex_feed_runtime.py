@@ -6,12 +6,20 @@ orders, uses credentials, or treats Centrifugo offsets as exchange sequences.
 """
 import asyncio
 import time
+from urllib.error import HTTPError
 
 from tools.nobitex_feed_bridge import NobitexFeedBridge
 
 
 class NobitexRuntimeError(RuntimeError):
     pass
+
+
+def _is_retryable_error(error):
+    """Retry only transport/timeout failures; reject permanent contract failures."""
+    if isinstance(error, HTTPError):
+        return error.code in (408, 429) or 500 <= error.code <= 599
+    return isinstance(error, (asyncio.TimeoutError, TimeoutError, ConnectionError, OSError))
 
 
 class NobitexFeedRuntime:
@@ -56,17 +64,25 @@ class NobitexFeedRuntime:
         attempt = 0
         while attempt <= self.max_reconnects:
             iterator = None
+            last_error = None
+            fatal_error = None
             try:
-                # Snapshot is obtained before opening the stream. The first full
-                # WS publication is then reconciled against this REST baseline.
+                # Snapshot is obtained before opening the stream. The feed enters
+                # CONNECTING before the async generator starts network operations.
                 snapshot = await asyncio.to_thread(
                     self.adapter.get_orderbook, self.symbol
                 )
-                iterator = self.adapter.stream_orderbook(self.symbol).__aiter__()
+                self.bridge.on_transport_starting()
+                iterator = self.adapter.stream_orderbook(
+                    self.symbol, on_state=self.bridge.on_transport_event
+                ).__aiter__()
                 first = await asyncio.wait_for(
                     anext(iterator), timeout=self.publication_timeout_seconds
                 )
-                self.bridge.on_transport_connected()
+                if self.bridge.lifecycle.state.value != "SYNCING":
+                    raise NobitexRuntimeError(
+                        "first publication arrived before subscription was confirmed"
+                    )
                 result = self.bridge.bootstrap(snapshot, first, self.clock_ms())
                 if not result["trusted"]:
                     raise NobitexRuntimeError("first WebSocket book failed trust pipeline")
@@ -81,13 +97,14 @@ class NobitexFeedRuntime:
                 self.bridge.on_transport_lost("runtime_cancelled")
                 raise
             except StopAsyncIteration:
-                last_error = NobitexRuntimeError("WebSocket stream ended unexpectedly")
+                last_error = ConnectionError("WebSocket stream ended unexpectedly")
             except Exception as exc:
                 last_error = exc
+                if not _is_retryable_error(exc):
+                    fatal_error = exc
             finally:
-                close = locals().get("iterator")
-                if close is not None:
-                    aclose = getattr(close, "aclose", None)
+                if iterator is not None:
+                    aclose = getattr(iterator, "aclose", None)
                     if callable(aclose):
                         try:
                             await aclose()
@@ -96,6 +113,10 @@ class NobitexFeedRuntime:
                 self.bridge.on_transport_lost(
                     f"transport_or_pipeline_failure:{type(last_error).__name__ if last_error else 'unknown'}"
                 )
+            if fatal_error is not None:
+                raise NobitexRuntimeError(
+                    f"non-retryable Nobitex feed failure: {type(fatal_error).__name__}"
+                ) from fatal_error
             if attempt >= self.max_reconnects:
                 break
             delay = min(
