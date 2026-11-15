@@ -149,8 +149,8 @@ Do not report speculative percentage completion as a measured fact. If a percent
 
 Current active phase: Phase 1 — Exchange Connectivity & Trusted Market Data.
 Current active subsystem: Nobitex public market-data runtime integration and live recovery validation.
-Known evidence: CI run 43719011016 passed 99 tests (70 core + 12 Bitpin + 6 Nobitex bridge + 5 Nobitex runtime + 6 adapter lifecycle). Direct live probe 43719010997 verified REST/WS protocol behavior. Integrated live runtime probe 43719463499 passed on commit 1e51953f34738814ef1f755379f1b250096515a2: one controlled adapter-stream-boundary ConnectionError after a real publication, second live REST snapshot and WS subscription, trust re-entry at connection_epoch=2, and two persisted canonical events. This is E4 integrated live evidence with adapter-boundary fault injection.
-Not yet proven: TCP/WebSocket socket-level fault injection or actual SDK reconnect callbacks under live network loss, multi-cycle recovery, sustained E6 soak, operational SLOs and full end-to-end deployment behavior.
+Known evidence: CI run 43719011016 passed 99 tests (70 core + 12 Bitpin + 6 Nobitex bridge + 5 Nobitex runtime + 6 adapter lifecycle). Direct live probe 43719010997 verified REST/WS protocol behavior. Integrated adapter-boundary recovery probe 43719463499 passed. Live TCP tunnel fault-injection workflow 43720177586 passed on commit 7b65e162b0f2698996df85b7fc02de49cf81c060: a local allow-listed CONNECT proxy closed the real TCP tunnel after a real WebSocket publication; the runtime reconnected, fetched a fresh REST snapshot, established a second WS tunnel/subscription and re-entered LIVE_TRUSTED at connection_epoch=2 with two persisted canonical events. This is E5 controlled live TCP-level fault/recovery evidence.
+Not yet proven: repeated/multi-cycle fault recovery, half-open/DNS/connect-timeout/proxy-loss cases, sustained E6 soak, operational SLOs and full end-to-end deployment behavior.
 Next work must close this active package before starting Bitpin normalization or moving to Phase 2.
 
 ## 13. Mandatory stage records and re-entry rule
