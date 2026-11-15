@@ -87,6 +87,31 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(delays, [0.5])
         self.assertEqual(len(store.events), 3)
 
+    async def test_sdk_internal_reconnect_forces_fresh_snapshot_and_new_epoch(self):
+        adapter = FakeAdapter(
+            streams=[
+                [book(1010, "websocket"),
+                 ConnectionError("Centrifuge transport entered automatic reconnect")],
+                [book(2010, "websocket"), book(2020, "websocket")],
+            ],
+            snapshots=[book(1000, "rest"), book(2000, "rest")],
+        )
+        store = MemoryStore()
+        runtime = NobitexFeedRuntime(
+            adapter, store, max_reconnects=1,
+            publication_timeout_seconds=1,
+            clock_ms=lambda: 3000,
+            sleep=lambda delay: asyncio.sleep(0),
+        )
+        runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_age_ms=10000)
+        with self.assertRaises(NobitexRuntimeError):
+            await runtime.run()
+        self.assertEqual(adapter.calls, 2)
+        self.assertEqual(runtime.bridge.lifecycle.connection_epoch, 2)
+        self.assertEqual(runtime.reconnects_used, 1)
+        self.assertEqual(len(store.events), 3)
+        self.assertEqual(runtime.bridge.lifecycle.state, FeedState.DEGRADED)
+
     async def test_exhausted_reconnect_budget_stops_cleanly(self):
         adapter = FakeAdapter(
             streams=[[ConnectionError("connect failed")]],
