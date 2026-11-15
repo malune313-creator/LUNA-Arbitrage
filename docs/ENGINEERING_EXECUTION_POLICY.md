@@ -1,6 +1,6 @@
 # LUNA Engineering Execution Policy
 
-Version: 1.0
+Version: 1.1
 Adopted: 2026-11-15
 Applies to: all four project phases and every subsystem, adapter, engine, and operational component.
 
@@ -149,6 +149,49 @@ Do not report speculative percentage completion as a measured fact. If a percent
 
 Current active phase: Phase 1 — Exchange Connectivity & Trusted Market Data.
 Current active subsystem: Nobitex public market-data runtime integration and live recovery validation.
-Known evidence: canonical trust bridge and bounded runtime have deterministic fixture-based tests; the latest recorded CI run passed 91 tests across core, Bitpin adapter, Nobitex bridge and Nobitex runtime.
+Known evidence: canonical trust bridge and bounded runtime have deterministic fixture-based tests; the latest recorded CI run passed 92 tests across core, Bitpin adapter, Nobitex bridge and Nobitex runtime (70 + 12 + 6 + 4).
 Not yet proven: live socket-to-runtime recovery under injected interruption, sustained reconnect stability, long-duration soak and full end-to-end deployment behavior.
 Next work must close this active package before starting Bitpin normalization or moving to Phase 2.
+
+## 13. Mandatory stage records and re-entry rule
+
+For every active work package, maintain a stage record with:
+- stage name and status: NOT STARTED / IN PROGRESS / PASSED / FAILED / BLOCKED;
+- evidence or artifact produced at that stage;
+- unresolved assumptions and dependencies;
+- explicit exit criteria;
+- the next authorized stage.
+
+A stage is PASSED only when its exit artifact is reviewable. Examples:
+- System Mapping: current file/module map, data-flow map and failure-boundary inventory.
+- Research: source register with authoritative URL, retrieval date, contract facts and confidence.
+- Exploration: alternatives and failure-mode comparison.
+- Evaluation: scored trade-off decision and rejected alternatives.
+- Requirements & Specification: numbered requirements with measurable acceptance tests.
+- Modeling: schemas, state machines, time semantics, idempotency and failure models.
+- Architecture Design: reviewed interfaces, ownership, isolation and deployment boundaries.
+- Engineering: bounded implementation linked to requirements and tests.
+- Validation: positive, negative, boundary and fault-path test evidence.
+- Problem Diagnosis & Resolution: root-cause record and regression proof for each defect.
+- Integration & System Testing: evidence across actual module/network boundaries.
+- Optimization: baseline, measured bottleneck, change and comparable before/after result.
+- Completion & Release: Definition of Done checklist, security review, docs, rollback and approval.
+- Monitoring & Maintenance: metrics, alerts, runbooks, retention, ownership and maintenance triggers.
+
+If a later stage exposes a defect, return to the earliest stage whose assumptions or artifacts are invalid. Do not patch downstream symptoms while leaving an invalid requirement, protocol assumption or model in place. Record the re-entry reason and rerun all affected downstream stages.
+
+## 14. Work-package control loop
+
+The mandatory execution loop is:
+1. Select one work package and freeze its scope.
+2. Inspect current branch state and latest source files before changing anything.
+3. Complete or refresh the 14 stage records using current evidence.
+4. Implement one coherent change set.
+5. Run focused local/CI tests and inspect complete logs.
+6. Reconcile every failure to a root cause; do not hide flaky or failed runs.
+7. Update issue register, status report and technical documentation.
+8. Re-check branch HEAD, commit SHA, tests and acceptance criteria.
+9. Issue a gate decision: CONTINUE / REWORK / BLOCKED / VERIFIED IN TEST SCOPE / ELIGIBLE FOR PHASE GATE REVIEW.
+10. Start the next package only after the current package's exit criteria are satisfied or the user explicitly reprioritizes it.
+
+Never treat a green unit-test workflow as proof of live protocol behavior. Never use unverified assumptions as implementation requirements. Keep Phase 1 strictly public/read-only and preserve the no-trading rule.
