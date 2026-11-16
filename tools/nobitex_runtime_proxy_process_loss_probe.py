@@ -57,11 +57,16 @@ class RestartableConnectProxy:
         await asyncio.sleep(RESTART_DELAY_SECONDS)
         if self._closed:
             return
-        self.server = await asyncio.start_server(
-            self._handle, "127.0.0.1", self.port, reuse_address=True
-        )
-        self.restarts += 1
-        emit("PROXY_PROCESS_RESTARTED", port=self.port, restart_count=self.restarts)
+        try:
+            self.server = await asyncio.start_server(
+                self._handle, "127.0.0.1", self.port, reuse_address=True
+            )
+            self.restarts += 1
+            emit("PROXY_PROCESS_RESTARTED", port=self.port, restart_count=self.restarts)
+        except Exception as exc:
+            emit("PROXY_PROCESS_RESTART_FAILED", port=self.port,
+                 error=repr(exc), error_type=type(exc).__name__)
+            raise
 
     async def simulate_process_loss(self):
         if self.process_losses:
@@ -235,6 +240,12 @@ async def run_probe():
                     if len(rows) < 1:
                         raise RuntimeError("expected at least one canonical event after recovery")
                     return 0
+                if proxy.restart_task is not None and proxy.restart_task.done():
+                    try:
+                        proxy.restart_task.result()
+                    except Exception as exc:
+                        emit("PROXY_RESTART_TASK_FAILED", error=repr(exc))
+                        return 5
                 if task.done():
                     try:
                         await task
