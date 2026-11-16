@@ -56,20 +56,20 @@ class TransientDNSFailureProxy:
         tunnel_id = None
         try:
             header = await asyncio.wait_for(
-                client_reader.readuntil(b"\\r\\n\\r\\n"), 10
+                client_reader.readuntil(b"\r\n\r\n"), 10
             )
-            request_line = header.split(b"\\r\\n", 1)[0].decode("ascii", "replace")
+            request_line = header.split(b"\r\n", 1)[0].decode("ascii", "replace")
             parts = request_line.split()
             if len(parts) != 3 or parts[0].upper() != "CONNECT":
                 client_writer.write(
-                    b"HTTP/1.1 405 Method Not Allowed\\r\\nConnection: close\\r\\n\\r\\n"
+                    b"HTTP/1.1 405 Method Not Allowed\r\nConnection: close\r\n\r\n"
                 )
                 await client_writer.drain()
                 return
             target = parts[1]
             if target.lower() != f"{UPSTREAM_HOST}:{UPSTREAM_PORT}".lower():
                 client_writer.write(
-                    b"HTTP/1.1 403 Forbidden\\r\\nConnection: close\\r\\n\\r\\n"
+                    b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n"
                 )
                 await client_writer.drain()
                 emit("PROXY_REJECTED_TARGET", target=target)
@@ -93,8 +93,8 @@ class TransientDNSFailureProxy:
                 # Return a CONNECT failure equivalent to a transient resolver
                 # failure; the client must abandon this stream attempt and retry.
                 client_writer.write(
-                    b"HTTP/1.1 502 Bad Gateway\\r\\n"
-                    b"Connection: close\\r\\n\\r\\n"
+                    b"HTTP/1.1 502 Bad Gateway\r\n"
+                    b"Connection: close\r\n\r\n"
                 )
                 await client_writer.drain()
                 client_writer.close()
@@ -106,7 +106,7 @@ class TransientDNSFailureProxy:
             self.successful_tunnels += 1
             tunnel_id = self.successful_tunnels
             self.active[tunnel_id] = (client_writer, upstream_writer)
-            client_writer.write(b"HTTP/1.1 200 Connection Established\\r\\n\\r\\n")
+            client_writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
             await client_writer.drain()
             emit("TCP_CONNECT_TUNNEL_ESTABLISHED", tunnel=tunnel_id, target=target)
 
