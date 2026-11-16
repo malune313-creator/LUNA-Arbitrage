@@ -314,3 +314,25 @@ The 91-test result above is the historical result for the earlier runtime increm
 - The test proves a delayed CONNECT establishment path, not authoritative DNS failure, all socket connect timeout variants, or every proxy/ISP/NAT failure mode.
 - A first execution failed only because the probe incorrectly expected two persisted events; runtime had successfully recovered and persisted one canonical event. The assertion was corrected to match the actual bootstrap contract, and the subsequent workflow passed.
 - Proxy process loss, queue-pressure recovery, sustained E6 soak and quantified SLOs remain open. CON-001 and CON-005 remain IN PROGRESS; Phase 1 is not complete.
+
+
+## Live Nobitex proxy process-loss recovery — 2026-11-16
+
+### Work package and fault model
+- Active package remains Phase 1 / Nobitex public market-data runtime recovery.
+- Added `tools/nobitex_runtime_proxy_process_loss_probe.py` and `.github/workflows/nobitex-proxy-process-loss-recovery.yml`.
+- The probe uses an allow-listed local HTTP CONNECT proxy for `ws.nobitex.ir:443`; it terminates the local listener and aborts active client/upstream TCP sockets after the runtime consumes a real WebSocket publication, then restarts the listener on the same port.
+- TLS remains end-to-end. The test uses public read-only REST/WS market data only; no credentials, private account routes, order operations or trading are involved.
+
+### Diagnosis and validation history
+- First run failed because shutdown awaited server closure before aborting active sockets; the active handler prevented the close wait from completing. Corrected the shutdown order and retained the failed run as diagnostic evidence.
+- Second run recovered the feed but the probe's assertion incorrectly required exactly epoch 2. Runtime performed an additional reconnect and reached a trusted epoch 3. Acceptance was corrected to require a reconciled trusted epoch of at least 2, rather than rejecting a valid extra recovery cycle.
+- Final workflow: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43866468866 — **SUCCESS**.
+- Final commit: `a2ffae72a8017437c6d33c70ff5816e034c20f2e`.
+- Inspected job logs confirm: process loss injected; listener stopped; listener restarted on the same port; subsequent TCP tunnels established; runtime ended `LIVE_TRUSTED` at `connection_epoch=3`, with 3 stream attempts, 2 reconnects, 3 tunnels and 2 persisted canonical events; probe exit code 0.
+- Evidence: **E5 — controlled local proxy process-loss fault injection and live runtime/bridge/pipeline recovery**.
+
+### Scope limitation and remaining gate
+- This is a controlled local proxy process-loss/restart simulation, not proof of every production proxy supervisor, container/host crash, DNS resolver failure, ISP/NAT or remote exchange outage.
+- Authoritative DNS failure, queue-pressure recovery, sustained E6 soak, quantified recovery SLOs and full deployment behavior remain unverified.
+- CON-001 and CON-005 remain IN PROGRESS. The Nobitex work package and Phase 1 remain open.
