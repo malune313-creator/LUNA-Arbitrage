@@ -90,8 +90,13 @@ class TransientDNSFailureProxy:
                         host=UPSTREAM_HOST,
                         resolver_boundary="local CONNECT proxy upstream resolution",
                     )
-                # Close the CONNECT attempt as a resolver failure would; the
-                # runtime must abandon this stream attempt and retry.
+                # Return a CONNECT failure equivalent to a transient resolver
+                # failure; the client must abandon this stream attempt and retry.
+                client_writer.write(
+                    b"HTTP/1.1 502 Bad Gateway\\r\\n"
+                    b"Connection: close\\r\\n\\r\\n"
+                )
+                await client_writer.drain()
                 client_writer.close()
                 return
 
