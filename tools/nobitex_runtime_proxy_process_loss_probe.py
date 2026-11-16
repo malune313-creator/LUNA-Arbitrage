@@ -74,15 +74,19 @@ class RestartableConnectProxy:
         self.process_losses += 1
         emit("PROXY_PROCESS_LOSS_INJECTED",
              port=self.port, active_tunnels=len(self.active))
-        if self.server is not None:
-            self.server.close()
-            await self.server.wait_closed()
-            self.server = None
-        # A process crash drops every established client and upstream socket.
+        server = self.server
+        self.server = None
+        if server is not None:
+            server.close()
+        # Abort active sockets before waiting for the server to finish closing;
+        # active handlers must be released for wait_closed() to complete.
         for client_writer, upstream_writer in tuple(self.active.values()):
             client_writer.transport.abort()
             upstream_writer.transport.abort()
         self.active.clear()
+        if server is not None:
+            await server.wait_closed()
+        emit("PROXY_LISTENER_STOPPED", port=self.port)
         self.restart_task = asyncio.create_task(self._listen_again())
 
     async def _handle(self, client_reader, client_writer):
