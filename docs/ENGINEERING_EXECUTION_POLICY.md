@@ -150,8 +150,14 @@ Do not report speculative percentage completion as a measured fact. If a percent
 Current active phase: Phase 1 — Exchange Connectivity & Trusted Market Data.
 Current active subsystem: Nobitex public market-data runtime integration and live recovery validation.
 Known evidence: CI run 43719011016 passed 99 tests (70 core + 12 Bitpin + 6 Nobitex bridge + 5 Nobitex runtime + 6 adapter lifecycle). Direct live probe 43719010997 verified REST/WS protocol behavior. Integrated adapter-boundary recovery probe 43719463499 passed. Live TCP tunnel fault-injection workflow 43720177586 passed, followed by three-cycle recovery workflow 43722623621 on commit 55dc7f9956e782453fa2cf83f8cdba2ff0710862. The latter closed three successive allow-listed CONNECT tunnels after real WebSocket publications; each recovery fetched a fresh REST snapshot and opened a new WS tunnel/subscription. The runtime finished LIVE_TRUSTED at connection_epoch=4 after 3 reconnects, 4 tunnels and 4 persisted canonical events. This is E5 controlled live TCP-level fault/recovery evidence.
-Not yet proven: DNS/connect-timeout/proxy-loss cases, queue-pressure recovery, sustained E6 soak, operational SLOs and full end-to-end deployment behavior. A separate half-open forwarding-stall workflow 43723052698 passed: the TCP tunnel remained open while server-to-client forwarding was paused; the runtime timed out, fetched a fresh REST snapshot, opened a second tunnel and returned LIVE_TRUSTED at epoch 2.
-Next work must close this active package before starting Bitpin normalization or moving to Phase 2.
+Additional verified evidence since the original baseline:
+- Half-open forwarding-stall workflow 43723052698 passed: the TCP tunnel remained open while server-to-client forwarding was paused; the runtime timed out, fetched a fresh REST snapshot, opened a second tunnel and returned LIVE_TRUSTED at epoch 2.
+- Delayed CONNECT-establishment workflow 43762462212 passed: a first CONNECT response was delayed beyond the publication timeout; a later connection recovered through fresh REST/WS bootstrap.
+- Local proxy process-loss/restart workflow 43866468866 passed on commit a2ffae72a8017437c6d33c70ff5816e034c20f2e. The local listener and active tunnels were terminated after a real publication, then the listener restarted on the same port. Inspected logs show LIVE_TRUSTED at epoch 3, 3 stream attempts, 2 reconnects, 3 tunnels and 2 persisted canonical events. This is E5 controlled local proxy process-loss evidence.
+- The process-loss probe's first run exposed a shutdown-order deadlock (active sockets were awaited before abort); the second run exposed an overly strict epoch==2 assertion after an additional successful reconnect. Both were diagnosed; the shutdown order and acceptance predicate were corrected, and the final run passed.
+
+Not yet proven: authoritative DNS resolver failure, queue-pressure recovery, sustained E6 soak, quantified operational SLOs, production proxy/container supervisor behavior and full end-to-end deployment behavior.
+Next work must close this active Nobitex package before starting Bitpin normalization or moving to Phase 2.
 
 ## 13. Mandatory stage records and re-entry rule
 
