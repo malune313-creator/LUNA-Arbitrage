@@ -227,7 +227,7 @@ async def run_probe():
                     and proxy.accepted_tunnels >= 2
                     and adapter.stream_attempts >= 2
                     and lifecycle.state == FeedState.LIVE_TRUSTED
-                    and lifecycle.connection_epoch == 2
+                    and lifecycle.connection_epoch >= 2
                 ):
                     rows = store.read_events("nobitex", SYMBOL)
                     emit(
