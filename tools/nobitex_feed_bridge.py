@@ -138,12 +138,7 @@ class NobitexFeedBridge:
         self, update, received_timestamp_ms, allow_older=False,
         received_monotonic_ns=None,
     ):
-        """Apply a full-book WS publication without trusting offset as sequence.
-
-        Older publications are discardable only when explicitly identified as
-        pre-baseline events buffered during bootstrap. An older publication
-        received after LIVE_TRUSTED is a continuity break and revokes trust.
-        """
+        """Apply a full-book WS publication without trusting offset as sequence."""
         if update.source != "websocket":
             raise ValueError("publication must originate from WebSocket")
         if update.symbol != self.symbol:
@@ -152,10 +147,17 @@ class NobitexFeedBridge:
             raise RuntimeError("a reconciled REST snapshot is required")
         candidate = self._canonical(update)
         if candidate.timestamp_ms < self._snapshot.timestamp_ms:
-            if allow_older:
-                # Only pre-baseline buffered full-book observations may be discarded.
+            if (
+                allow_older
+                and self._bootstrap_baseline_timestamp_ms is not None
+                and candidate.timestamp_ms < self._bootstrap_baseline_timestamp_ms
+            ):
+                # A publication known to predate Snapshot B cannot roll the baseline back.
                 return False
-            self.pipeline.begin_resync()
+            if self.lifecycle.state == FeedState.SYNCING:
+                self.lifecycle.degrade("bootstrap_publication_timestamp_regression")
+            elif self.lifecycle.state == FeedState.LIVE_TRUSTED:
+                self.pipeline.begin_resync()
             self._snapshot = None
             raise OrderBookValidationError(
                 "older WebSocket publication arrived after trusted baseline"
@@ -163,14 +165,27 @@ class NobitexFeedBridge:
         if candidate.timestamp_ms == self._snapshot.timestamp_ms:
             if self._same_book(candidate, self._snapshot):
                 return False
-            if self.lifecycle.state == FeedState.LIVE_TRUSTED:
+            if self.lifecycle.state == FeedState.SYNCING:
+                self.lifecycle.degrade("bootstrap_equal_timestamp_conflict")
+            elif self.lifecycle.state == FeedState.LIVE_TRUSTED:
                 self.pipeline.begin_resync()
+            self._snapshot = None
             raise OrderBookValidationError(
                 "same-timestamp WebSocket publication differs from current full book"
             )
-        accepted = self.pipeline.accept_update(
-            candidate, received_timestamp_ms, received_monotonic_ns
-        )
+
+        if self.lifecycle.state == FeedState.SYNCING:
+            accepted = self.pipeline.accept_bootstrap_update(
+                candidate, received_timestamp_ms, received_monotonic_ns
+            )
+        elif self.lifecycle.state == FeedState.LIVE_TRUSTED:
+            accepted = self.pipeline.accept_update(
+                candidate, received_timestamp_ms, received_monotonic_ns
+            )
+        else:
+            raise RuntimeError(
+                f"cannot reconcile publication while feed is {self.lifecycle.state.value}"
+            )
         if accepted:
             self._snapshot = candidate
         return accepted
