@@ -113,6 +113,18 @@ class NobitexFeedBridgeTests(unittest.TestCase):
         self.assertTrue(result["trusted"])
         self.assertEqual(self.bridge.lifecycle.state, FeedState.LIVE_TRUSTED)
 
+    def test_buffered_publication_keeps_its_original_receive_clocks(self):
+        self.bridge.bootstrap_snapshots(
+            update(1000), update(1010), 1011,
+            received_monotonic_ns=111,
+            buffered_publications=(
+                (update(1020, source="websocket"), 1022, 222),
+            ),
+        )
+        event = self.store.events[-1]
+        self.assertEqual(event["payload"]["received_at_utc_ms"], 1022)
+        self.assertEqual(event["payload"]["received_monotonic_ns"], 222)
+
     def test_failed_pre_finalize_check_never_opens_trust_gate(self):
         with self.assertRaisesRegex(ConnectionError, "stream ended"):
             self.bridge.bootstrap_snapshots(
