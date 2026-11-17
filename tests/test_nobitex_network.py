@@ -11,8 +11,9 @@ class NobitexNetworkRouteTests(unittest.TestCase):
         self.assertIsNone(route.centrifuge_proxy)
         opener = route.build_rest_opener()
         proxy_handlers = [h for h in opener.handlers if h.__class__.__name__ == "ProxyHandler"]
-        self.assertEqual(len(proxy_handlers), 1)
-        self.assertEqual(proxy_handlers[0].proxies, {})
+        # build_opener suppresses its environment-derived default ProxyHandler
+        # when an explicit empty ProxyHandler is supplied; no proxy handler remains.
+        self.assertEqual(proxy_handlers, [])
 
     def test_fixed_proxy_route_is_shared_by_rest_and_websocket(self):
         proxy = "http://proxy.example.test:3128"
