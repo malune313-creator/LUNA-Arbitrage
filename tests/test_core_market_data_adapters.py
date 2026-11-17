@@ -15,7 +15,8 @@ class NobitexBridgeTests(unittest.TestCase):
         self.assertEqual(book.venue, "nobitex")
         self.assertEqual(book.bids[0].price, "99")
         self.assertEqual(book.asks[0].quantity, "2.3")
-        self.assertEqual(book.sequence, 77)
+        self.assertIsNone(book.sequence)
+        self.assertEqual(book.transport_offset, 77)
 
     def test_rejects_other_venue(self):
         update = SimpleNamespace(venue="other")
