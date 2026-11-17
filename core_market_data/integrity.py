@@ -10,7 +10,7 @@ class IntegrityResult:
     timestamp_regression: bool
     sequence_regression: bool
     sequence_gap: Optional[int]
-    stale: bool
+    future_dated: bool
     reason: str
 
 
@@ -23,14 +23,23 @@ class StreamIntegrityMonitor:
     rather than contiguous. A rejected gap requires snapshot reconciliation.
     """
 
-    def __init__(self, max_age_ms=5000, require_sequence=False, reject_sequence_gaps=True):
-        if isinstance(max_age_ms, bool) or not isinstance(max_age_ms, int) or max_age_ms <= 0:
-            raise ValueError("max_age_ms must be a positive integer")
+    def __init__(
+        self, max_future_skew_ms=5000, require_sequence=False,
+        reject_sequence_gaps=True, max_age_ms=None,
+    ):
+        # max_age_ms is accepted temporarily for caller compatibility but is
+        # intentionally not used: exchange lastUpdate is book-change time, not a heartbeat.
+        if max_age_ms is not None and (
+            isinstance(max_age_ms, bool) or not isinstance(max_age_ms, int) or max_age_ms <= 0
+        ):
+            raise ValueError("max_age_ms compatibility value must be a positive integer")
+        if isinstance(max_future_skew_ms, bool) or not isinstance(max_future_skew_ms, int) or max_future_skew_ms < 0:
+            raise ValueError("max_future_skew_ms must be a non-negative integer")
         if not isinstance(require_sequence, bool):
             raise ValueError("require_sequence must be a boolean")
         if not isinstance(reject_sequence_gaps, bool):
             raise ValueError("reject_sequence_gaps must be a boolean")
-        self.max_age_ms = max_age_ms
+        self.max_future_skew_ms = max_future_skew_ms
         self.require_sequence = require_sequence
         self.reject_sequence_gaps = reject_sequence_gaps
         self.last_timestamp_ms = None
@@ -50,7 +59,7 @@ class StreamIntegrityMonitor:
         if self.require_sequence and sequence is None:
             raise ValueError("sequence is required for this stream")
 
-        stale = received_timestamp_ms - timestamp_ms > self.max_age_ms
+        future_dated = timestamp_ms - received_timestamp_ms > self.max_future_skew_ms
         timestamp_regression = (
             self.last_timestamp_ms is not None
             and timestamp_ms < self.last_timestamp_ms
@@ -78,8 +87,8 @@ class StreamIntegrityMonitor:
                 sequence_gap = sequence - self.last_sequence - 1
 
         reasons = []
-        if stale:
-            reasons.append("stale")
+        if future_dated:
+            reasons.append("future_timestamp")
         if timestamp_regression:
             reasons.append("timestamp_regression")
         if sequence_regression:
@@ -92,7 +101,7 @@ class StreamIntegrityMonitor:
         # A gap is a trust failure by default. Callers may opt into report-only
         # mode only when the venue's sequence semantics are known to be sparse.
         accepted = not (
-            stale
+            future_dated
             or timestamp_regression
             or sequence_regression
             or duplicate
@@ -109,7 +118,7 @@ class StreamIntegrityMonitor:
             timestamp_regression=timestamp_regression,
             sequence_regression=sequence_regression,
             sequence_gap=sequence_gap,
-            stale=stale,
+            future_dated=future_dated,
             reason=",".join(reasons) if reasons else "ok",
         )
 
