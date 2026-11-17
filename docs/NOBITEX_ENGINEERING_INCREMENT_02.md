@@ -98,7 +98,13 @@ A green unit workflow validates deterministic behavior only. A green live REST/W
 - No 10-minute quiet-market live soak or E6 sustained soak has been completed.
 - No durable incident sink, alerting or operator runbook is complete.
 
-## 5. Next work
+## 5. Validation defect found and corrected
+
+The first live-recovery workflows after removal of the deprecated `max_age_ms` argument failed before opening a network connection. Their probe harnesses still passed the removed keyword to `StreamIntegrityMonitor`. This was a test-harness integration defect, not an exchange connectivity failure.
+
+All six Nobitex live probe scripts were updated to use `max_future_skew_ms`. The affected workflows must be rerun on the current branch before the change is accepted.
+
+## 6. Next work
 
 After this increment's CI passes:
 1. Add UTC + monotonic receive-time provenance end-to-end.
