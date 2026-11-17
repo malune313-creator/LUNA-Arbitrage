@@ -1,6 +1,6 @@
 # LUNA Engineering Execution Policy
 
-Version: 1.1
+Version: 1.2
 Adopted: 2026-11-15
 Applies to: all four project phases and every subsystem, adapter, engine, and operational component.
 
@@ -156,7 +156,7 @@ Additional verified evidence since the original baseline:
 - Local proxy process-loss/restart workflow 43866468866 passed on commit a2ffae72a8017437c6d33c70ff5816e034c20f2e. The local listener and active tunnels were terminated after a real publication, then the listener restarted on the same port. Inspected logs show LIVE_TRUSTED at epoch 3, 3 stream attempts, 2 reconnects, 3 tunnels and 2 persisted canonical events. This is E5 controlled local proxy process-loss evidence.
 - The process-loss probe's first run exposed a shutdown-order deadlock (active sockets were awaited before abort); the second run exposed an overly strict epoch==2 assertion after an additional successful reconnect. Both were diagnosed; the shutdown order and acceptance predicate were corrected, and the final run passed.
 
-Not yet proven: authoritative DNS resolver failure, queue-pressure recovery, sustained E6 soak, quantified operational SLOs, production proxy/container supervisor behavior and full end-to-end deployment behavior.
+Additional verified evidence: half-open forwarding-stall workflow 43723052698; delayed CONNECT-establishment workflow 43762462212; local proxy process-loss/restart workflow 43866468866; and transient DNS-failure workflow 43869984796. The DNS probe injected one EAI_AGAIN at the local CONNECT proxy upstream resolver boundary, then observed a later successful tunnel, fresh runtime attempt, LIVE_TRUSTED at epoch 2 and one persisted canonical event. This is E5 only for that controlled proxy resolver boundary. The first DNS run failed due incorrectly escaped CRLF framing in the probe parser; the issue was diagnosed, corrected and the subsequent workflow passed.\n\nNot yet proven: host OS or authoritative DNS failure, queue-pressure/overflow recovery, sustained E6 soak, quantified operational SLOs, production proxy/container supervisor behavior and full end-to-end deployment behavior.
 Next work must close this active Nobitex package before starting Bitpin normalization or moving to Phase 2.
 
 ## 13. Mandatory stage records and re-entry rule
