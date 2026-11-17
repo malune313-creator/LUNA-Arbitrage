@@ -106,7 +106,7 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
             clock_ms=lambda: 3000,
             sleep=lambda delay: delays.append(delay) or asyncio.sleep(0),
         )
-        runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_age_ms=10000)
+        runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_future_skew_ms=10000)
         await self._run_until_recovered_then_end(adapter, runtime, store)
         self.assertEqual(adapter.calls, 2)
         self.assertEqual(runtime.bridge.lifecycle.connection_epoch, 2)
@@ -132,7 +132,7 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
             clock_ms=lambda: 3000,
             sleep=lambda delay: asyncio.sleep(0),
         )
-        runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_age_ms=10000)
+        runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_future_skew_ms=10000)
         await self._run_until_recovered_then_end(adapter, runtime, store)
         self.assertEqual(adapter.calls, 2)
         self.assertEqual(runtime.bridge.lifecycle.connection_epoch, 2)
@@ -186,7 +186,7 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
             clock_ms=lambda: 3000,
             sleep=lambda delay: asyncio.sleep(0),
         )
-        runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_age_ms=10000)
+        runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_future_skew_ms=10000)
         await self._run_until_recovered_then_end(adapter, runtime, store)
         self.assertEqual(adapter.calls, 2)
         self.assertEqual(runtime.bridge.lifecycle.connection_epoch, 2)
