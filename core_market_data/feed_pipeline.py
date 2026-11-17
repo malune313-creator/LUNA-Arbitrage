@@ -29,7 +29,7 @@ class FeedPipeline:
 
     def install_snapshot(
         self, snapshot, received_timestamp_ms, reconciliation_passed,
-        received_monotonic_ns=None,
+        received_monotonic_ns=None, mark_trusted=True,
     ):
         """Validate the REST baseline and open the trust gate after reconciliation.
 
@@ -63,12 +63,54 @@ class FeedPipeline:
             if not persisted:
                 raise ValueError("snapshot persistence/idempotency conflict")
             self._snapshot_timestamp_ms = snapshot.timestamp_ms
-            self.lifecycle.mark_live_trusted(reconciliation_passed=True)
+            if mark_trusted:
+                self.lifecycle.mark_live_trusted(reconciliation_passed=True)
             return True
         except Exception as exc:
             if self.lifecycle.state == FeedState.SYNCING:
                 self.lifecycle.degrade(f"snapshot_rejected:{type(exc).__name__}")
             raise
+
+    def accept_bootstrap_update(
+        self, book, received_timestamp_ms, received_monotonic_ns=None
+    ):
+        """Persist a reconciled buffered WS update while the feed is still SYNCING."""
+        if self.lifecycle.state != FeedState.SYNCING:
+            raise InvalidFeedTransition("bootstrap updates require SYNCING state")
+        try:
+            self._validate_identity(book)
+            validate_order_book(book)
+            if self._snapshot_timestamp_ms is None:
+                raise ValueError("a REST baseline is required before bootstrap updates")
+            if book.timestamp_ms < self._snapshot_timestamp_ms:
+                raise ValueError("bootstrap update is older than installed snapshot")
+            result = self.integrity.observe(
+                book.timestamp_ms, received_timestamp_ms, book.sequence
+            )
+            if not result.accepted:
+                raise ValueError(f"bootstrap update failed integrity checks: {result.reason}")
+            persisted = persist_order_book(
+                self.store,
+                book,
+                received_timestamp_ms,
+                connection_epoch=self.lifecycle.connection_epoch,
+                received_monotonic_ns=received_monotonic_ns,
+            )
+            if not persisted:
+                raise ValueError("bootstrap update persistence/idempotency conflict")
+            return True
+        except Exception as exc:
+            if self.lifecycle.state == FeedState.SYNCING:
+                self.lifecycle.degrade(f"bootstrap_update_rejected:{type(exc).__name__}")
+            raise
+
+    def finalize_bootstrap(self):
+        """Open LIVE_TRUSTED only after baseline and every buffered update reconcile."""
+        if self.lifecycle.state != FeedState.SYNCING:
+            raise InvalidFeedTransition("bootstrap can only finalize while SYNCING")
+        if self._snapshot_timestamp_ms is None:
+            raise InvalidFeedTransition("bootstrap requires a persisted REST baseline")
+        return self.lifecycle.mark_live_trusted(reconciliation_passed=True)
 
     def accept_update(self, book, received_timestamp_ms, received_monotonic_ns=None):
         """Persist an integrity-accepted WebSocket book; degrade on any trust break."""
