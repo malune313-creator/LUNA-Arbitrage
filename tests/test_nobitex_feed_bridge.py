@@ -191,14 +191,14 @@ class NobitexFeedBridgeTests(unittest.TestCase):
         self.assertEqual(self.bridge.lifecycle.state, FeedState.LIVE_TRUSTED)
         self.assertEqual(len(self.store.events), 1)
 
-    def test_same_timestamp_different_book_forces_resync(self):
+    def test_same_timestamp_different_bootstrap_book_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "same-timestamp"):
             self.bridge.bootstrap(
                 update(1000),
                 update(1000, bids=(("100", "9"),), source="websocket"),
                 1001,
             )
-        self.assertEqual(self.bridge.lifecycle.state, FeedState.RESYNCING)
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.DEGRADED)
 
     def test_later_publication_is_persisted_and_transport_loss_degrades(self):
         self.bridge.bootstrap(update(1000), update(1010, source="websocket"), 1011)
