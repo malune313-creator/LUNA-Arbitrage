@@ -83,7 +83,7 @@ class NobitexFeedBridgeTests(unittest.TestCase):
     def test_buffered_older_and_equal_identical_publications_do_not_roll_back(self):
         self.bridge.bootstrap_snapshots(update(1000), update(1010), 1011)
         self.assertFalse(self.bridge.reconcile_buffered_publication(
-            update(1005, source="websocket"), 1012
+            update(1005, source="websocket"), 1012, allow_older=True
         ))
         self.assertFalse(self.bridge.reconcile_buffered_publication(
             update(1010, source="websocket"), 1013
@@ -99,6 +99,14 @@ class NobitexFeedBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "same-timestamp"):
             self.bridge.reconcile_buffered_publication(
                 update(1010, bids=(("100", "9"),), source="websocket"), 1012
+            )
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.RESYNCING)
+
+    def test_older_publication_after_live_trust_revokes_feed(self):
+        self.bridge.bootstrap_snapshots(update(1000), update(1010), 1011)
+        with self.assertRaisesRegex(ValueError, "older WebSocket publication"):
+            self.bridge.on_publication(
+                update(1005, source="websocket"), 1012
             )
         self.assertEqual(self.bridge.lifecycle.state, FeedState.RESYNCING)
 
