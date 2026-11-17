@@ -1,13 +1,14 @@
-"""Bounded read-only Nobitex runtime connecting transport to the trust bridge.
+"""Bounded read-only Nobitex runtime with quiet-market-safe bootstrap.
 
-This runtime deliberately stops after a configured number of reconnect attempts.
-A higher-level supervisor may restart it under operator policy; it never places
-orders, uses credentials, or treats Centrifugo offsets as exchange sequences.
+Order-book publication silence is not a transport timeout: Nobitex publishes only
+when the book changes. Transport liveness is delegated to the Centrifuge SDK's
+heartbeat and connection/subscription lifecycle callbacks.
 """
 import asyncio
 import time
 from urllib.error import HTTPError
 
+from tools.nobitex_adapter import QueueOverflowError
 from tools.nobitex_feed_bridge import NobitexFeedBridge
 
 
@@ -16,10 +17,13 @@ class NobitexRuntimeError(RuntimeError):
 
 
 def _is_retryable_error(error):
-    """Retry only transport/timeout failures; reject permanent contract failures."""
+    """Retry transport/timeout failures; permanent schema/configuration errors fail closed."""
     if isinstance(error, HTTPError):
         return error.code in (408, 429) or 500 <= error.code <= 599
-    return isinstance(error, (asyncio.TimeoutError, TimeoutError, ConnectionError, OSError))
+    return isinstance(
+        error,
+        (asyncio.TimeoutError, TimeoutError, ConnectionError, OSError, QueueOverflowError),
+    )
 
 
 class NobitexFeedRuntime:
@@ -31,7 +35,9 @@ class NobitexFeedRuntime:
         max_reconnects=3,
         base_backoff_seconds=0.5,
         max_backoff_seconds=8.0,
-        publication_timeout_seconds=30.0,
+        subscription_timeout_seconds=20.0,
+        publication_timeout_seconds=None,
+        reader_queue_maxsize=1000,
         clock_ms=None,
         sleep=None,
     ):
@@ -39,8 +45,14 @@ class NobitexFeedRuntime:
             raise ValueError("max_reconnects must be a non-negative integer")
         if base_backoff_seconds <= 0 or max_backoff_seconds < base_backoff_seconds:
             raise ValueError("invalid reconnect backoff bounds")
-        if publication_timeout_seconds <= 0:
-            raise ValueError("publication_timeout_seconds must be positive")
+        # Backward-compatible alias: this value now bounds subscription acknowledgement
+        # only; it is never applied to order-book publication inactivity.
+        if publication_timeout_seconds is not None:
+            subscription_timeout_seconds = publication_timeout_seconds
+        if subscription_timeout_seconds <= 0:
+            raise ValueError("subscription_timeout_seconds must be positive")
+        if isinstance(reader_queue_maxsize, bool) or not isinstance(reader_queue_maxsize, int) or reader_queue_maxsize < 1:
+            raise ValueError("reader_queue_maxsize must be a positive integer")
         self.adapter = adapter
         self.symbol = symbol.strip().upper()
         if not self.symbol:
@@ -49,70 +61,154 @@ class NobitexFeedRuntime:
         self.max_reconnects = max_reconnects
         self.base_backoff_seconds = float(base_backoff_seconds)
         self.max_backoff_seconds = float(max_backoff_seconds)
-        self.publication_timeout_seconds = float(publication_timeout_seconds)
+        self.subscription_timeout_seconds = float(subscription_timeout_seconds)
+        self.reader_queue_maxsize = reader_queue_maxsize
         self.clock_ms = clock_ms or (lambda: time.time_ns() // 1_000_000)
         self.sleep = sleep or asyncio.sleep
         self.reconnects_used = 0
 
-    async def run(self):
-        """Consume trusted books; reconnect with bounded exponential backoff.
+    async def _wait_for_subscription(self, subscribed, reader_done, reader_errors):
+        subscribed_task = asyncio.create_task(subscribed.wait())
+        reader_done_task = asyncio.create_task(reader_done.wait())
+        done, pending = await asyncio.wait(
+            {subscribed_task, reader_done_task},
+            timeout=self.subscription_timeout_seconds,
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+        if reader_errors:
+            raise reader_errors[0]
+        if subscribed.is_set():
+            return
+        if reader_done.is_set():
+            raise ConnectionError("WebSocket stream ended before subscription acknowledgement")
+        raise asyncio.TimeoutError("Nobitex subscription acknowledgement timed out")
 
-        Returns only when the reconnect budget is exhausted or the adapter
-        terminates unexpectedly after all allowed attempts.
-        """
+    async def _next_publication(self, queue, reader_done, reader_errors):
+        # A transport error invalidates the entire epoch, including queued publications.
+        if reader_errors:
+            raise reader_errors[0]
+        if not queue.empty():
+            return queue.get_nowait()
+        if reader_done.is_set():
+            raise ConnectionError("Nobitex WebSocket stream ended unexpectedly")
+
+        get_task = asyncio.create_task(queue.get())
+        done_task = asyncio.create_task(reader_done.wait())
+        done, pending = await asyncio.wait(
+            {get_task, done_task},
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+
+        if reader_errors:
+            raise reader_errors[0]
+        if not queue.empty():
+            return queue.get_nowait()
+        if reader_done.is_set():
+            raise ConnectionError("Nobitex WebSocket stream ended unexpectedly")
+        if get_task in done:
+            return get_task.result()
+        raise ConnectionError("Nobitex publication reader stopped")
+
+    async def _run_attempt(self):
+        # Nobitex recommends an initial REST snapshot before WebSocket subscription.
+        snapshot_a = await asyncio.to_thread(
+            self.adapter.get_orderbook, self.symbol
+        )
+        self.bridge.on_transport_starting()
+
+        subscribed = asyncio.Event()
+        reader_done = asyncio.Event()
+        reader_errors = []
+        publications = asyncio.Queue(maxsize=self.reader_queue_maxsize)
+
+        def on_state(state):
+            self.bridge.on_transport_event(state)
+            if state == "subscribed":
+                subscribed.set()
+
+        iterator = self.adapter.stream_orderbook(
+            self.symbol, on_state=on_state
+        ).__aiter__()
+
+        async def reader():
+            try:
+                async for update in iterator:
+                    try:
+                        publications.put_nowait(update)
+                    except asyncio.QueueFull:
+                        raise QueueOverflowError(
+                            "runtime publication buffer overflow; snapshot resync required"
+                        )
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                reader_errors.append(exc)
+            finally:
+                reader_done.set()
+
+        reader_task = asyncio.create_task(reader(), name="nobitex-publication-reader")
+        try:
+            await self._wait_for_subscription(subscribed, reader_done, reader_errors)
+
+            # The reader remains active while Snapshot B is fetched. Publications
+            # arriving in this interval are buffered and reconciled after the baseline.
+            snapshot_b = await asyncio.to_thread(
+                self.adapter.get_orderbook, self.symbol
+            )
+            if reader_errors:
+                raise reader_errors[0]
+            if reader_done.is_set():
+                raise ConnectionError("WebSocket stream ended during bootstrap")
+
+            self.bridge.bootstrap_snapshots(
+                snapshot_a, snapshot_b, self.clock_ms()
+            )
+
+            while True:
+                update = await self._next_publication(
+                    publications, reader_done, reader_errors
+                )
+                self.bridge.on_publication(update, self.clock_ms())
+        finally:
+            if not reader_task.done():
+                reader_task.cancel()
+            await asyncio.gather(reader_task, return_exceptions=True)
+            aclose = getattr(iterator, "aclose", None)
+            if callable(aclose):
+                try:
+                    await aclose()
+                except Exception:
+                    pass
+
+    async def run(self):
+        """Run until retry exhaustion, a permanent failure, or operator cancellation."""
         last_error = None
         attempt = 0
         while attempt <= self.max_reconnects:
-            iterator = None
             last_error = None
             fatal_error = None
             try:
-                # Snapshot is obtained before opening the stream. The feed enters
-                # CONNECTING before the async generator starts network operations.
-                snapshot = await asyncio.to_thread(
-                    self.adapter.get_orderbook, self.symbol
-                )
-                self.bridge.on_transport_starting()
-                iterator = self.adapter.stream_orderbook(
-                    self.symbol, on_state=self.bridge.on_transport_event
-                ).__aiter__()
-                first = await asyncio.wait_for(
-                    anext(iterator), timeout=self.publication_timeout_seconds
-                )
-                if self.bridge.lifecycle.state.value != "SYNCING":
-                    raise NobitexRuntimeError(
-                        "first publication arrived before subscription was confirmed"
-                    )
-                result = self.bridge.bootstrap(snapshot, first, self.clock_ms())
-                if not result["trusted"]:
-                    raise NobitexRuntimeError("first WebSocket book failed trust pipeline")
-                while True:
-                    update = await asyncio.wait_for(
-                        anext(iterator), timeout=self.publication_timeout_seconds
-                    )
-                    accepted = self.bridge.on_publication(update, self.clock_ms())
-                    if not accepted:
-                        raise NobitexRuntimeError("WebSocket update rejected by trust pipeline")
+                await self._run_attempt()
             except asyncio.CancelledError:
                 self.bridge.on_transport_lost("runtime_cancelled")
                 raise
-            except StopAsyncIteration:
-                last_error = ConnectionError("WebSocket stream ended unexpectedly")
             except Exception as exc:
                 last_error = exc
                 if not _is_retryable_error(exc):
                     fatal_error = exc
             finally:
-                if iterator is not None:
-                    aclose = getattr(iterator, "aclose", None)
-                    if callable(aclose):
-                        try:
-                            await aclose()
-                        except Exception:
-                            pass
                 self.bridge.on_transport_lost(
                     f"transport_or_pipeline_failure:{type(last_error).__name__ if last_error else 'unknown'}"
                 )
+
             if fatal_error is not None:
                 raise NobitexRuntimeError(
                     f"non-retryable Nobitex feed failure: {type(fatal_error).__name__}"
