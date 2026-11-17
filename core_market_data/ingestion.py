@@ -25,6 +25,7 @@ def persist_order_book(store, book, received_timestamp_ms, connection_epoch=None
         "symbol": book.symbol,
         "timestamp_ms": book.timestamp_ms,
         "sequence": book.sequence,
+        "transport_offset": book.transport_offset,
         "connection_epoch": connection_epoch,
         "source": book.source,
         "bids": [{"price": level.price, "quantity": level.quantity} for level in book.bids],
