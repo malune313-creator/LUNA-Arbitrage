@@ -198,7 +198,7 @@ class NobitexFeedRuntime:
                 checker.run(
                     stop_anti_entropy,
                     on_anti_entropy_failure,
-                    sleep=self.sleep,
+                    sleep=asyncio.sleep,
                 ),
                 name="nobitex-anti-entropy",
             )
