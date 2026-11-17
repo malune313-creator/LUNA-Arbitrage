@@ -79,7 +79,10 @@ class NobitexFeedBridge:
     def _same_book(left, right):
         return left.bids == right.bids and left.asks == right.asks
 
-    def bootstrap_snapshots(self, snapshot_a, snapshot_b, received_timestamp_ms):
+    def bootstrap_snapshots(
+        self, snapshot_a, snapshot_b, received_timestamp_ms,
+        received_monotonic_ns=None,
+    ):
         """Install a post-subscription REST baseline after validating both snapshots."""
         if snapshot_a.source != "rest" or snapshot_b.source != "rest":
             raise ValueError("both bootstrap snapshots must originate from REST")
@@ -98,6 +101,7 @@ class NobitexFeedBridge:
             baseline,
             received_timestamp_ms,
             reconciliation_passed=True,
+            received_monotonic_ns=received_monotonic_ns,
         )
         self._snapshot = baseline
         return {
@@ -108,7 +112,8 @@ class NobitexFeedBridge:
         }
 
     def reconcile_buffered_publication(
-        self, update, received_timestamp_ms, allow_older=False
+        self, update, received_timestamp_ms, allow_older=False,
+        received_monotonic_ns=None,
     ):
         """Apply a full-book WS publication without trusting offset as sequence.
 
@@ -140,12 +145,16 @@ class NobitexFeedBridge:
             raise OrderBookValidationError(
                 "same-timestamp WebSocket publication differs from current full book"
             )
-        accepted = self.pipeline.accept_update(candidate, received_timestamp_ms)
+        accepted = self.pipeline.accept_update(
+            candidate, received_timestamp_ms, received_monotonic_ns
+        )
         if accepted:
             self._snapshot = candidate
         return accepted
 
-    def reconcile_anti_entropy(self, rest_snapshot, received_timestamp_ms):
+    def reconcile_anti_entropy(
+        self, rest_snapshot, received_timestamp_ms, received_monotonic_ns=None
+    ):
         """Compare a periodic REST snapshot with the latest trusted full book.
 
         Older REST observations never roll the book backward. Equal-time content
@@ -188,7 +197,10 @@ class NobitexFeedBridge:
         self._snapshot = candidate
         return "advanced_same_book"
 
-    def bootstrap(self, rest_snapshot, first_publication, received_timestamp_ms):
+    def bootstrap(
+        self, rest_snapshot, first_publication, received_timestamp_ms,
+        received_monotonic_ns=None,
+    ):
         """Reconcile REST and first full WS publication, then establish trust."""
         if rest_snapshot.source != "rest":
             raise ValueError("bootstrap snapshot must originate from REST")
@@ -199,9 +211,13 @@ class NobitexFeedBridge:
         continuity = validate_snapshot_stream_continuity(
             self._payload(rest_snapshot), self._payload(first_publication)
         )
-        self.bootstrap_snapshots(rest_snapshot, rest_snapshot, received_timestamp_ms)
+        self.bootstrap_snapshots(
+            rest_snapshot, rest_snapshot, received_timestamp_ms,
+            received_monotonic_ns,
+        )
         accepted = self.reconcile_buffered_publication(
-            first_publication, received_timestamp_ms, allow_older=True
+            first_publication, received_timestamp_ms, allow_older=True,
+            received_monotonic_ns=received_monotonic_ns,
         )
         return {
             "trusted": self.lifecycle.may_publish_trusted,
@@ -209,12 +225,15 @@ class NobitexFeedBridge:
             "continuity": continuity,
         }
 
-    def on_publication(self, update, received_timestamp_ms):
+    def on_publication(self, update, received_timestamp_ms, received_monotonic_ns=None):
         if update.source != "websocket":
             raise ValueError("live publication must originate from WebSocket")
         if update.symbol != self.symbol:
             raise ValueError("Nobitex symbol mismatch")
-        return self.reconcile_buffered_publication(update, received_timestamp_ms)
+        return self.reconcile_buffered_publication(
+            update, received_timestamp_ms,
+            received_monotonic_ns=received_monotonic_ns,
+        )
 
     def on_transport_lost(self, reason="websocket_disconnected"):
         if self.lifecycle.state not in (FeedState.STOPPED, FeedState.BLOCKED,
