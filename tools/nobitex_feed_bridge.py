@@ -241,28 +241,24 @@ class NobitexFeedBridge:
         self, rest_snapshot, first_publication, received_timestamp_ms,
         received_monotonic_ns=None,
     ):
-        """Reconcile REST and first full WS publication, then establish trust."""
+        """Compatibility helper that reconciles the first publication before trust."""
         if rest_snapshot.source != "rest":
             raise ValueError("bootstrap snapshot must originate from REST")
         if first_publication.source != "websocket":
             raise ValueError("bootstrap publication must originate from WebSocket")
         if rest_snapshot.symbol != self.symbol or first_publication.symbol != self.symbol:
             raise ValueError("Nobitex symbol mismatch during bootstrap")
-        continuity = validate_snapshot_stream_continuity(
-            self._payload(rest_snapshot), self._payload(first_publication)
-        )
-        self.bootstrap_snapshots(
-            rest_snapshot, rest_snapshot, received_timestamp_ms,
-            received_monotonic_ns,
-        )
-        accepted = self.reconcile_buffered_publication(
-            first_publication, received_timestamp_ms, allow_older=True,
+        result = self.bootstrap_snapshots(
+            rest_snapshot,
+            rest_snapshot,
+            received_timestamp_ms,
             received_monotonic_ns=received_monotonic_ns,
+            buffered_publications=(first_publication,),
         )
         return {
-            "trusted": self.lifecycle.may_publish_trusted,
-            "first_publication_persisted": accepted,
-            "continuity": continuity,
+            "trusted": result["trusted"],
+            "first_publication_persisted": result["buffered_publications"] > 0,
+            "continuity": result["continuity"],
         }
 
     def on_publication(self, update, received_timestamp_ms, received_monotonic_ns=None):
