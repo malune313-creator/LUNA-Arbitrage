@@ -16,8 +16,8 @@
 | 5 | Requirements & Specification | COMPLETE — DRAFT v0.1 | Functional, non-functional and acceptance requirements recorded; timing values remain provisional |
 | 6 | Modeling | COMPLETE — v0.1 | Bootstrap ordering, lifecycle, failure transitions, anti-entropy and task ownership modeled |
 | 7 | Architecture Design | COMPLETE — PROPOSAL v0.1 | Module boundaries, interfaces, task ownership, network topology and observability designed |
-| 8 | Engineering | IN PROGRESS | Increment 01 plus route configuration, anti-entropy and bounded error signaling implemented; Increment 02 validation pending |
-| 9 | Validation | PARTIAL | Increment 01 evidence remains valid; Increment 02 route/anti-entropy regression and live endpoint workflows are pending |
+| 8 | Engineering | IN PROGRESS | Route parity, anti-entropy, bounded error signaling, dual receive clocks and strict live timestamp ordering implemented; validation pending |
+| 9 | Validation | PARTIAL | Increment 01 evidence remains valid; latest Increment 02 CI workflows are queued or pending, with one earlier direct-route assertion failure corrected |
 | 10 | Problem Diagnosis & Resolution | IN PROGRESS | Increment 01 defects corrected; Increment 02 caught and corrected an injected-sleep test isolation defect; pending rerun |
 | 11 | Integration & System Testing | PARTIAL | Shared route and anti-entropy integrated in code; current-branch CI and live probe evidence pending |
 | 12 | Optimization | NOT STARTED | Requires measured throughput, latency, queue, memory and recovery benchmarks |
@@ -44,10 +44,10 @@ See docs/NOBITEX_ENGINEERING_INCREMENT_01.md for source files, evidence levels a
 
 | ID | Priority | Issue | Required next action |
 |---|---|---|---|
-| NOB-ENG-007 | High | Route implementation exists but is not yet validated on current CI/live proxy test | Verify direct/proxy parity in CI and a controlled fixed-proxy probe |
-| NOB-ENG-008 | High | Anti-entropy implementation exists but is not yet validated by current CI/soak | Pass mismatch tests and run quiet-market live soak |
+| NOB-ENG-007 | High | Route implementation exists but current CI is pending; no controlled fixed-proxy live probe yet | Verify direct/proxy parity in CI and a controlled fixed-proxy probe |
+| NOB-ENG-008 | High | Anti-entropy implementation exists but current CI/soak evidence is pending | Pass mismatch tests and run quiet-market live soak |
 | NOB-ENG-009 | High | No 10-minute live quiet-market soak | Run controlled no-publication observation and prove connection remains trusted |
-| NOB-ENG-010 | Medium | Receive UTC and monotonic timestamps are not yet part of the canonical event envelope | Extend model/storage and test clock-skew behavior |
+| NOB-ENG-010 | Medium | UTC and monotonic receive clocks now persist in event payload; validation pending | Pass ingestion/pipeline tests and controlled clock-skew test |
 | NOB-ENG-011 | Medium | Direct SDK pin added; transitive dependency set not locked | Add full lockfile and clean install test |
 | NOB-ENG-012 | Medium | max_age_ms is a deprecated compatibility no-op | Remove the parameter and update all call sites |
 | NOB-ENG-013 | Medium | Runtime configuration is spread across constructor defaults | Implement immutable config schema and startup validation |
