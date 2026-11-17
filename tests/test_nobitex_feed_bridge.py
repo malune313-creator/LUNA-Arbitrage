@@ -102,6 +102,44 @@ class NobitexFeedBridgeTests(unittest.TestCase):
             )
         self.assertEqual(self.bridge.lifecycle.state, FeedState.RESYNCING)
 
+    def test_anti_entropy_accepts_equal_timestamp_identical_book(self):
+        self.bridge.bootstrap_snapshots(update(1000), update(1010), 1011)
+        result = self.bridge.reconcile_anti_entropy(update(1010), 1020)
+        self.assertEqual(result, "consistent")
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.LIVE_TRUSTED)
+        self.assertEqual(len(self.store.events), 1)
+
+    def test_anti_entropy_ignores_older_rest_snapshot_without_rollback(self):
+        self.bridge.bootstrap_snapshots(update(1000), update(1010), 1011)
+        result = self.bridge.reconcile_anti_entropy(update(1005), 1020)
+        self.assertEqual(result, "stale_rest")
+        self.assertEqual(self.bridge._snapshot.timestamp_ms, 1010)
+        self.assertEqual(len(self.store.events), 1)
+
+    def test_anti_entropy_advances_newer_rest_timestamp_when_book_is_identical(self):
+        self.bridge.bootstrap_snapshots(update(1000), update(1010), 1011)
+        result = self.bridge.reconcile_anti_entropy(update(1020), 1021)
+        self.assertEqual(result, "advanced_same_book")
+        self.assertEqual(self.bridge._snapshot.timestamp_ms, 1020)
+        self.assertEqual(self.store.events[-1]["payload"]["source"], "rest")
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.LIVE_TRUSTED)
+
+    def test_anti_entropy_equal_timestamp_content_mismatch_revokes_trust(self):
+        self.bridge.bootstrap_snapshots(update(1000), update(1010), 1011)
+        with self.assertRaisesRegex(ValueError, "equal timestamps"):
+            self.bridge.reconcile_anti_entropy(
+                update(1010, bids=(("100", "9"),)), 1020
+            )
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.RESYNCING)
+
+    def test_anti_entropy_newer_divergent_book_revokes_trust(self):
+        self.bridge.bootstrap_snapshots(update(1000), update(1010), 1011)
+        with self.assertRaisesRegex(ValueError, "newer REST book"):
+            self.bridge.reconcile_anti_entropy(
+                update(1020, bids=(("100", "9"),)), 1021
+            )
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.RESYNCING)
+
     def test_older_first_publication_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "older than REST"):
             self.bridge.bootstrap(
