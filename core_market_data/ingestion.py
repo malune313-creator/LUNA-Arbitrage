@@ -2,7 +2,10 @@
 from core_market_data.validation import validate_order_book
 
 
-def persist_order_book(store, book, received_timestamp_ms, connection_epoch=None):
+def persist_order_book(
+    store, book, received_timestamp_ms, connection_epoch=None,
+    received_monotonic_ns=None,
+):
     """Validate and persist one canonical order-book snapshot.
 
     connection_epoch scopes venue sequence numbers to one transport session.
@@ -20,10 +23,19 @@ def persist_order_book(store, book, received_timestamp_ms, connection_epoch=None
     ):
         raise ValueError("connection_epoch must be a positive integer when provided")
 
+    if received_monotonic_ns is not None and (
+        isinstance(received_monotonic_ns, bool)
+        or not isinstance(received_monotonic_ns, int)
+        or received_monotonic_ns <= 0
+    ):
+        raise ValueError("received_monotonic_ns must be a positive integer when provided")
+
     payload = {
         "venue": book.venue,
         "symbol": book.symbol,
         "timestamp_ms": book.timestamp_ms,
+        "received_at_utc_ms": received_timestamp_ms,
+        "received_monotonic_ns": received_monotonic_ns,
         "sequence": book.sequence,
         "transport_offset": book.transport_offset,
         "connection_epoch": connection_epoch,
