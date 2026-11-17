@@ -8,6 +8,7 @@ on:
       - "tools/nobitex_github_probe.py"
       - "tools/nobitex_orderbook_integrity.py"
       - "tools/nobitex_adapter.py"
+      - "tools/nobitex_network.py"
       - "tests/test_nobitex_adapter.py"
       - "tests/test_nobitex_orderbook_integrity.py"
       - ".github/workflows/nobitex-live-probe.yml"
@@ -25,7 +26,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install adapter WebSocket dependency
-        run: python -m pip install centrifuge-python
+        run: python -m pip install centrifuge-python==0.7.0
       - name: Run deterministic validation tests
         env:
           PYTHONPATH: tools
@@ -42,7 +43,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Centrifugo Python SDK
-        run: python -m pip install --upgrade pip centrifuge-python
+        run: python -m pip install --upgrade pip centrifuge-python==0.7.0
       - name: Probe Nobitex public REST and WebSocket
         env:
           PYTHONPATH: tools
