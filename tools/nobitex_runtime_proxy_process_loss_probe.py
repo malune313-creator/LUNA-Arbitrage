@@ -91,6 +91,13 @@ class RestartableConnectProxy:
             await server.wait_closed()
         emit("PROXY_LISTENER_STOPPED", port=self.port)
         self.restart_task = asyncio.create_task(self._listen_again())
+        # Do not let the injected failure escape to the runtime until the
+        # listener is demonstrably back on the same fixed endpoint. This keeps
+        # the recovery assertion deterministic and avoids racing reconnects
+        # against the test proxy's own restart operation.
+        await asyncio.wait_for(self.restart_task, timeout=5)
+        if self.server is None or self.restarts != 1:
+            raise RuntimeError("proxy listener did not restart on its original port")
 
     async def _handle(self, client_reader, client_writer):
         upstream_writer = None
