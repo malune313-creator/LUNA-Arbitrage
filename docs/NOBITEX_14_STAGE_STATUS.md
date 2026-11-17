@@ -17,8 +17,8 @@
 | 6 | Modeling | COMPLETE — v0.1 | Bootstrap ordering, lifecycle, failure transitions, anti-entropy and task ownership modeled |
 | 7 | Architecture Design | COMPLETE — PROPOSAL v0.1 | Module boundaries, interfaces, task ownership, network topology and observability designed |
 | 8 | Engineering | IN PROGRESS | Increment 02 route, anti-entropy, bounded error signaling, dual receive clocks, strict live ordering and atomic bootstrap trust gate implemented |
-| 9 | Validation | PARTIAL | Increment 01 evidence remains valid; latest 14-stage branch CI run is queued; Increment 02 is not yet accepted |
-| 10 | Problem Diagnosis & Resolution | IN PROGRESS | Direct-route test expectation corrected; bootstrap trust-gate timing and receive-boundary timestamp defects corrected; regression evidence pending |
+| 9 | Validation | PARTIAL | Increment 01 evidence remains valid; one set of live probes failed before network setup due stale test-harness arguments; fixed and rerun pending |
+| 10 | Problem Diagnosis & Resolution | IN PROGRESS | Live probes exposed stale max_age_ms constructor usage after policy removal; all six probe harnesses migrated to max_future_skew_ms; rerun pending |
 | 11 | Integration & System Testing | PARTIAL | Shared route, anti-entropy and staged bootstrap integrated in code; current-branch CI and live recovery evidence pending |
 | 12 | Optimization | NOT STARTED | Requires measured throughput, latency, queue, memory and recovery benchmarks |
 | 13 | Completion & Release | NOT STARTED | Requires pinned dependencies, clean install, green CI, runbooks, release candidate and rollback |
