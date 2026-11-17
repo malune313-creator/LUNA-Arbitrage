@@ -16,6 +16,12 @@ from nobitex_orderbook_integrity import validate_order_book
 
 REST_BASE = "https://apiv2.nobitex.ir"
 WEBSOCKET_URL = "wss://ws.nobitex.ir/connection/websocket"
+DEFAULT_PUBLICATION_QUEUE_MAXSIZE = 1000
+
+
+class QueueOverflowError(ConnectionError):
+    """A full local publication queue invalidates stream continuity."""
+
 
 
 @dataclass(frozen=True)
@@ -118,7 +124,14 @@ class _SubscriptionEvents(SubscriptionEventHandler):
                 source="websocket",
                 stream_offset=getattr(ctx.pub, "offset", None),
             )
-            await self.queue.put(update)
+            self.queue.put_nowait(update)
+        except asyncio.QueueFull:
+            # Never block an SDK callback and never silently drop a book.
+            # Surface overflow as a retryable transport-integrity failure so
+            # the runtime discards this epoch and obtains a fresh REST baseline.
+            self.errors.put_nowait(QueueOverflowError(
+                "Nobitex publication queue overflow; snapshot resync required"
+            ))
         except Exception as exc:
             await self.errors.put(exc)
 
@@ -126,8 +139,11 @@ class _SubscriptionEvents(SubscriptionEventHandler):
 class NobitexAdapter:
     """Public, read-only spot market-data adapter for Nobitex."""
 
-    def __init__(self, timeout_seconds=20):
+    def __init__(self, timeout_seconds=20, queue_maxsize=DEFAULT_PUBLICATION_QUEUE_MAXSIZE):
+        if isinstance(queue_maxsize, bool) or not isinstance(queue_maxsize, int) or queue_maxsize < 1:
+            raise ValueError("queue_maxsize must be a positive integer")
         self.timeout_seconds = timeout_seconds
+        self.queue_maxsize = queue_maxsize
 
     def get_orderbook(self, symbol="BTCIRT"):
         symbol = symbol.upper()
@@ -155,7 +171,7 @@ class NobitexAdapter:
         """
         symbol = symbol.upper()
         channel = f"public:orderbook-{symbol}"
-        queue = asyncio.Queue()
+        queue = asyncio.Queue(maxsize=self.queue_maxsize)
         errors = asyncio.Queue()
         client = Client(
             WEBSOCKET_URL,
