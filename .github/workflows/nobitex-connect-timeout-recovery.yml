@@ -5,6 +5,7 @@ on:
     branches:
       - test/nobitex-live-connectivity
     paths:
+      - "requirements-nobitex.txt"
       - "tools/nobitex_adapter.py"
       - "tools/nobitex_feed_bridge.py"
       - "tools/nobitex_feed_runtime.py"
@@ -31,7 +32,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install public WebSocket dependency
-        run: python -m pip install --upgrade pip centrifuge-python
+        run: python -m pip install -r requirements-nobitex.txt
       - name: Run bounded live connection-timeout recovery probe
         env:
           PYTHONPATH: .
