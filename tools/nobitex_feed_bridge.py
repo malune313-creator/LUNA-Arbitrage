@@ -60,10 +60,77 @@ class NobitexFeedBridge:
             timestamp_ms=update.timestamp_ms,
             bids=tuple(Level(price, quantity) for price, quantity in update.bids),
             asks=tuple(Level(price, quantity) for price, quantity in update.asks),
-            # Centrifugo offset is not assumed to be a contiguous exchange sequence.
+            # Centrifugo offset is transport provenance, not an exchange sequence.
             sequence=None,
             source=update.source,
+            transport_offset=update.stream_offset,
         )
+
+    @staticmethod
+    def _payload(update):
+        return {
+            "status": "ok",
+            "lastUpdate": update.timestamp_ms,
+            "bids": [list(level) for level in update.bids],
+            "asks": [list(level) for level in update.asks],
+        }
+
+    @staticmethod
+    def _same_book(left, right):
+        return left.bids == right.bids and left.asks == right.asks
+
+    def bootstrap_snapshots(self, snapshot_a, snapshot_b, received_timestamp_ms):
+        """Install a post-subscription REST baseline after validating both snapshots."""
+        if snapshot_a.source != "rest" or snapshot_b.source != "rest":
+            raise ValueError("both bootstrap snapshots must originate from REST")
+        if snapshot_a.symbol != self.symbol or snapshot_b.symbol != self.symbol:
+            raise ValueError("Nobitex symbol mismatch during snapshot bootstrap")
+        continuity = validate_snapshot_stream_continuity(
+            self._payload(snapshot_a), self._payload(snapshot_b)
+        )
+        if (snapshot_a.timestamp_ms == snapshot_b.timestamp_ms
+                and not self._same_book(snapshot_a, snapshot_b)):
+            raise OrderBookValidationError(
+                "equal-timestamp REST snapshots contain different books"
+            )
+        baseline = self._canonical(snapshot_b)
+        self.pipeline.install_snapshot(
+            baseline,
+            received_timestamp_ms,
+            reconciliation_passed=True,
+        )
+        self._snapshot = baseline
+        return {
+            "trusted": True,
+            "baseline_timestamp_ms": baseline.timestamp_ms,
+            "buffered_publications": 0,
+            "continuity": continuity,
+        }
+
+    def reconcile_buffered_publication(self, update, received_timestamp_ms):
+        """Apply a full-book WS publication without trusting offset as sequence."""
+        if update.source != "websocket":
+            raise ValueError("publication must originate from WebSocket")
+        if update.symbol != self.symbol:
+            raise ValueError("Nobitex symbol mismatch")
+        if self._snapshot is None:
+            raise RuntimeError("a reconciled REST snapshot is required")
+        candidate = self._canonical(update)
+        if candidate.timestamp_ms < self._snapshot.timestamp_ms:
+            # Full-book publications older than the installed baseline cannot roll state back.
+            return False
+        if candidate.timestamp_ms == self._snapshot.timestamp_ms:
+            if self._same_book(candidate, self._snapshot):
+                return False
+            if self.lifecycle.state == FeedState.LIVE_TRUSTED:
+                self.pipeline.begin_resync()
+            raise OrderBookValidationError(
+                "same-timestamp WebSocket publication differs from current full book"
+            )
+        accepted = self.pipeline.accept_update(candidate, received_timestamp_ms)
+        if accepted:
+            self._snapshot = candidate
+        return accepted
 
     def bootstrap(self, rest_snapshot, first_publication, received_timestamp_ms):
         """Reconcile REST and first full WS publication, then establish trust."""
@@ -73,49 +140,25 @@ class NobitexFeedBridge:
             raise ValueError("bootstrap publication must originate from WebSocket")
         if rest_snapshot.symbol != self.symbol or first_publication.symbol != self.symbol:
             raise ValueError("Nobitex symbol mismatch during bootstrap")
-        rest_payload = {
-            "status": "ok",
-            "lastUpdate": rest_snapshot.timestamp_ms,
-            "bids": [list(level) for level in rest_snapshot.bids],
-            "asks": [list(level) for level in rest_snapshot.asks],
-        }
-        stream_payload = {
-            "status": "ok",
-            "lastUpdate": first_publication.timestamp_ms,
-            "bids": [list(level) for level in first_publication.bids],
-            "asks": [list(level) for level in first_publication.asks],
-        }
-        continuity = validate_snapshot_stream_continuity(rest_payload, stream_payload)
-        rest_book = self._canonical(rest_snapshot)
-        self._snapshot = rest_book
-        self.pipeline.install_snapshot(
-            rest_book,
-            received_timestamp_ms,
-            reconciliation_passed=True,
+        continuity = validate_snapshot_stream_continuity(
+            self._payload(rest_snapshot), self._payload(first_publication)
         )
-        if first_publication.timestamp_ms == rest_snapshot.timestamp_ms:
-            if (first_publication.bids != rest_snapshot.bids
-                    or first_publication.asks != rest_snapshot.asks):
-                self.pipeline.begin_resync()
-                raise OrderBookValidationError(
-                    "same-timestamp REST and WebSocket books differ; reconciliation ambiguous"
-                )
-            return {"trusted": True, "first_publication_persisted": False,
-                    "continuity": continuity}
-        accepted = self.pipeline.accept_update(
-            self._canonical(first_publication), received_timestamp_ms
+        self.bootstrap_snapshots(rest_snapshot, rest_snapshot, received_timestamp_ms)
+        accepted = self.reconcile_buffered_publication(
+            first_publication, received_timestamp_ms
         )
-        return {"trusted": accepted, "first_publication_persisted": accepted,
-                "continuity": continuity}
+        return {
+            "trusted": self.lifecycle.may_publish_trusted,
+            "first_publication_persisted": accepted,
+            "continuity": continuity,
+        }
 
     def on_publication(self, update, received_timestamp_ms):
         if update.source != "websocket":
             raise ValueError("live publication must originate from WebSocket")
         if update.symbol != self.symbol:
             raise ValueError("Nobitex symbol mismatch")
-        return self.pipeline.accept_update(
-            self._canonical(update), received_timestamp_ms
-        )
+        return self.reconcile_buffered_publication(update, received_timestamp_ms)
 
     def on_transport_lost(self, reason="websocket_disconnected"):
         if self.lifecycle.state not in (FeedState.STOPPED, FeedState.BLOCKED,
