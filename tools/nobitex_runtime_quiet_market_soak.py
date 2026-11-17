@@ -240,7 +240,7 @@ def main():
     emit(
         "NOBITEX_PUBLICATION_SUPPRESSED_SOAK_START",
         venue="nobitex",
-        symbol=SYMBOL,
+        symbol="AUTO_LOWEST_24H_IRT_TURNOVER",
         mode="public_read_only",
         duration_seconds=SOAK_SECONDS,
         anti_entropy_interval_seconds=ANTI_ENTROPY_INTERVAL_SECONDS,
