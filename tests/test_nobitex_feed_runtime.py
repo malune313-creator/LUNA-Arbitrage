@@ -195,7 +195,7 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
     async def test_quiet_market_remains_trusted_without_publications(self):
         adapter = FakeAdapter(
             streams=[[]],
-            snapshots=[book(1000, "rest")],
+            snapshots=[book(1000, "rest"), book(2000, "rest")],
             block_after={0},
         )
         store = MemoryStore()
@@ -213,7 +213,7 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(runtime.bridge.lifecycle.state, FeedState.LIVE_TRUSTED)
             self.assertEqual(runtime.reconnects_used, 0)
             self.assertEqual(adapter.calls, 1)
-            self.assertEqual(store.events[0]["event_timestamp_ms"], 1000)
+            self.assertEqual(store.events[0]["event_timestamp_ms"], 2000)
         finally:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
