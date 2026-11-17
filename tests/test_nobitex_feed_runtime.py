@@ -230,6 +230,8 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
             adapter, store, max_reconnects=2,
             subscription_timeout_seconds=1,
             anti_entropy_interval_seconds=0.01,
+            clock_ms=lambda: 2000,
+            clock_monotonic_ns=lambda: 987654321,
         )
         task = asyncio.create_task(runtime.run())
         try:
@@ -242,6 +244,8 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(runtime.reconnects_used, 0)
             self.assertEqual(adapter.calls, 1)
             self.assertEqual(store.events[0]["event_timestamp_ms"], 2000)
+            self.assertEqual(store.events[0]["payload"]["received_at_utc_ms"], 2000)
+            self.assertEqual(store.events[0]["payload"]["received_monotonic_ns"], 987654321)
         finally:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
