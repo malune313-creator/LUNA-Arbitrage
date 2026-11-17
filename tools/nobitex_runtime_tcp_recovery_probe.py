@@ -156,7 +156,8 @@ class CutAfterFirstPublicationAdapter:
         async for update in self.delegate.stream_orderbook(symbol, on_state=on_state):
             yield update
             if attempt <= self.cut_cycles:
-                # The runtime has consumed and bootstrapped this real publication.
+                # A real publication has reached the runtime reader; the controlled
+                # TCP cut may occur before bootstrap finishes, which must fail closed.
                 await self.proxy.wait_for_active_tunnel(attempt)
                 await asyncio.sleep(0.05)
                 self.proxy.cut_tunnel(attempt)
@@ -200,6 +201,9 @@ async def run_probe():
                     and lifecycle.connection_epoch == cut_cycles + 1
                 ):
                     rows = store.read_events("nobitex", SYMBOL)
+                    persisted_epochs = sorted({
+                        row["payload"].get("connection_epoch") for row in rows
+                    })
                     emit(
                         "LIVE_RUNTIME_TCP_RECOVERED_TRUSTED",
                         connection_epoch=lifecycle.connection_epoch,
@@ -208,10 +212,16 @@ async def run_probe():
                         tcp_tunnels=proxy.accepted_tunnels,
                         tcp_cuts=len(proxy.cut_tunnels),
                         persisted_events=len(rows),
+                        persisted_connection_epochs=persisted_epochs,
                         state=lifecycle.state.value,
                     )
-                    if len(rows) < 2:
-                        raise RuntimeError("expected canonical events from both connection epochs")
+                    # Publications queued in epochs cut before Snapshot B are
+                    # intentionally discarded. Only the final reconciled epoch
+                    # is allowed to persist trusted data.
+                    if not rows:
+                        raise RuntimeError("expected the final reconciled baseline event")
+                    if persisted_epochs != [lifecycle.connection_epoch]:
+                        raise RuntimeError("untrusted events from a failed epoch were persisted")
                     return 0
                 if task.done():
                     try:
