@@ -5,6 +5,7 @@ on:
     branches:
       - test/nobitex-live-connectivity
     paths:
+      - "requirements-nobitex.txt"
       - "tools/nobitex_runtime_quiet_market_soak.py"
       - "tools/nobitex_adapter.py"
       - "tools/nobitex_feed_runtime.py"
@@ -31,7 +32,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install pinned public WebSocket SDK
-        run: python -m pip install centrifuge-python==0.7.0
+        run: python -m pip install -r requirements-nobitex.txt
       - name: Run ten-minute publication-suppressed live soak
         env:
           PYTHONPATH: .
