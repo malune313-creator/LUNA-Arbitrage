@@ -99,6 +99,7 @@ class NobitexFeedBridge:
                 "equal-timestamp REST snapshots contain different books"
             )
         baseline = self._canonical(snapshot_b)
+        self._bootstrap_baseline_timestamp_ms = None
         self.pipeline.install_snapshot(
             baseline,
             received_timestamp_ms,
@@ -124,6 +125,7 @@ class NobitexFeedBridge:
             self._bootstrap_baseline_timestamp_ms = None
         except Exception:
             self._snapshot = None
+            self._bootstrap_baseline_timestamp_ms = None
             if self.lifecycle.state == FeedState.SYNCING:
                 self.lifecycle.degrade("bootstrap_reconciliation_failed")
             raise
