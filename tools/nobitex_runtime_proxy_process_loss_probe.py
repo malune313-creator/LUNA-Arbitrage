@@ -24,7 +24,7 @@ REST_HOST = "apiv2.nobitex.ir"
 UPSTREAM_PORT = 443
 SYMBOL = "BTCIRT"
 RECOVERY_DEADLINE_SECONDS = 180
-RESTART_DELAY_SECONDS = 1.5
+RESTART_DELAY_SECONDS = 0.2
 
 
 def emit(stage, **fields):
@@ -192,6 +192,7 @@ class LoseProxyAfterPublicationAdapter:
         self.delegate = delegate
         self.proxy = proxy
         self.stream_attempts = 0
+        self.runtime = None
 
     def get_orderbook(self, symbol):
         return self.delegate.get_orderbook(symbol)
@@ -203,8 +204,18 @@ class LoseProxyAfterPublicationAdapter:
         async for update in self.delegate.stream_orderbook(symbol, on_state=on_state):
             yield update
             if attempt == 1:
-                # Runtime has consumed the real publication before proxy crash.
+                # Do not inject the fault until this epoch has completed bootstrap
+                # and the runtime has explicitly opened its trust gate.
                 await self.proxy.wait_for_active_tunnel(1)
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline:
+                    lifecycle = self.runtime.bridge.lifecycle
+                    if (lifecycle.state == FeedState.LIVE_TRUSTED
+                            and lifecycle.connection_epoch == attempt):
+                        break
+                    await asyncio.sleep(0.05)
+                else:
+                    raise TimeoutError("runtime did not trust the first epoch before proxy-loss injection")
                 await self.proxy.simulate_process_loss()
 
 
@@ -227,6 +238,7 @@ async def run_probe():
             max_backoff_seconds=0.5,
             publication_timeout_seconds=12,
         )
+        adapter.runtime = runtime
         runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_future_skew_ms=180_000)
         task = asyncio.create_task(runtime.run(), name="nobitex-proxy-process-loss")
         deadline = time.monotonic() + RECOVERY_DEADLINE_SECONDS
