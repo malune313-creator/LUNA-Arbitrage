@@ -74,7 +74,7 @@ async def run_probe():
         )
         # Public venue timestamps may lag the local receive clock. Keep a
         # bounded but practical freshness window; stale feeds still fail closed.
-        runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_age_ms=180_000)
+        runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_future_skew_ms=180_000)
 
         task = asyncio.create_task(runtime.run(), name="nobitex-live-runtime")
         deadline = time.monotonic() + RECOVERY_DEADLINE_SECONDS
