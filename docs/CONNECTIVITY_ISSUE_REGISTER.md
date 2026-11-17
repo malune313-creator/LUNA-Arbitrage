@@ -1,3 +1,5 @@
+<!-- HISTORICAL ISSUE REGISTER: contains older multi-venue items. Active Nobitex-only status is tracked in docs/NOBITEX_14_STAGE_STATUS.md. -->
+
 # Connectivity Issue Register
 
 Status values: OPEN, IN PROGRESS, BLOCKED, VERIFIED FIXED. No issue is closed without a regression test and retained evidence.
