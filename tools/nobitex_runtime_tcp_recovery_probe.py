@@ -164,28 +164,42 @@ class CutAfterFirstPublicationAdapter:
     def get_orderbook(self, symbol):
         return self.delegate.get_orderbook(symbol)
 
+    async def _cut_after_trusted_epoch(self, attempt):
+        # The cut runs independently of subsequent market publications. This
+        # prevents quiet markets from delaying or suppressing fault injection.
+        await self.proxy.wait_for_active_tunnel(attempt)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            lifecycle = self.runtime.bridge.lifecycle
+            if (lifecycle.state == FeedState.LIVE_TRUSTED
+                    and lifecycle.connection_epoch == attempt):
+                self.proxy.cut_tunnel(attempt)
+                return
+            await asyncio.sleep(0.05)
+        raise TimeoutError(
+            f"runtime did not trust connection epoch {attempt} before TCP cut"
+        )
+
     async def stream_orderbook(self, symbol, on_state=None):
         self.stream_attempts += 1
         attempt = self.stream_attempts
         emit("LIVE_STREAM_ATTEMPT", attempt=attempt, symbol=symbol)
-        async for update in self.delegate.stream_orderbook(symbol, on_state=on_state):
-            yield update
-            if attempt <= self.cut_cycles:
-                # Cut only after this connection epoch has completed bootstrap
-                # and the runtime has explicitly opened its trust gate.
-                await self.proxy.wait_for_active_tunnel(attempt)
-                deadline = time.monotonic() + 30
-                while time.monotonic() < deadline:
-                    lifecycle = self.runtime.bridge.lifecycle
-                    if (lifecycle.state == FeedState.LIVE_TRUSTED
-                            and lifecycle.connection_epoch == attempt):
-                        break
-                    await asyncio.sleep(0.05)
-                else:
-                    raise TimeoutError(
-                        f"runtime did not trust connection epoch {attempt} before TCP cut"
+        cut_task = None
+        try:
+            async for update in self.delegate.stream_orderbook(symbol, on_state=on_state):
+                if attempt <= self.cut_cycles and cut_task is None:
+                    # Schedule before yielding so the runtime can process this
+                    # publication and open LIVE_TRUSTED while the cut task waits.
+                    cut_task = asyncio.create_task(
+                        self._cut_after_trusted_epoch(attempt),
+                        name=f"nobitex-tcp-cut-epoch-{attempt}",
                     )
-                self.proxy.cut_tunnel(attempt)
+                yield update
+        finally:
+            if cut_task is not None:
+                if not cut_task.done():
+                    cut_task.cancel()
+                await asyncio.gather(cut_task, return_exceptions=True)
 
 
 async def run_probe():
