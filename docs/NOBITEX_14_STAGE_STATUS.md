@@ -17,17 +17,17 @@
 | 6 | Modeling | COMPLETE — v0.1 | Bootstrap ordering, lifecycle, failure transitions, anti-entropy and task ownership modeled |
 | 7 | Architecture Design | COMPLETE — PROPOSAL v0.1 | Module boundaries, interfaces, task ownership, network topology and observability designed |
 | 8 | Engineering | IN PROGRESS | Increment 02 route, anti-entropy, bounded error signaling, dual receive clocks, strict live ordering and atomic bootstrap trust gate implemented |
-| 9 | Validation | PARTIAL | Deterministic CI: 129 passed; four controlled live fault scenarios now pass through the explicit fixed proxy (connect delay, local transient DNS injection, half-open stream, proxy process loss). Three-cut TCP scenario remains unresolved due a bootstrap OrderBookValidationError |
+| 9 | Validation | PARTIAL — LIVE FAULT MATRIX PASS | Deterministic CI: 129 passed on run 44104230294. All five controlled live fault scenarios now pass through the explicit fixed proxy: connect delay, local transient DNS injection, half-open stream, proxy process loss and three consecutive TCP cuts. Full current-branch deterministic suite and sustained soak remain pending |
 | 10 | Problem Diagnosis & Resolution | IN PROGRESS | Probe route bypass was corrected; four scenarios pass. TCP recovery still stops with OrderBookValidationError before completing all three cuts. A cause-chain diagnostic was added to the TCP probe; rerun pending |
-| 11 | Integration & System Testing | PARTIAL | Shared fixed route is now exercised by four live fault probes. Full three-cut TCP recovery and sustained soak remain open |
+| 11 | Integration & System Testing | PARTIAL | Shared fixed route is exercised by all five live fault probes; TCP recovers after three controlled cuts and proxy process-loss recovers after listener restart. Anti-entropy/quiet-market soak and full integration suite remain open |
 | 12 | Optimization | NOT STARTED | Requires measured throughput, latency, queue, memory and recovery benchmarks |
 | 13 | Completion & Release | NOT STARTED | Requires pinned dependencies, clean install, green CI, runbooks, release candidate and rollback |
 | 14 | Monitoring & Maintenance | NOT STARTED | Requires production metrics, alerts, incident persistence, protocol drift checks and recovery drills |
 
 
-## 2A. Latest live fault-probe review (2026-11-17)
+## 2A. Historical invalid live fault-probe runs (2026-11-17)
 
-The five latest fault-probe runs failed and are not evidence of successful network recovery:
+The following earlier fault-probe runs failed and are retained as historical evidence only; they are not the latest accepted results:
 
 | Scenario | Run ID | Observed result |
 |---|---:|---|
@@ -52,7 +52,7 @@ Required correction before rerunning:
 5. Re-run the five probes and inspect per-scenario counters plus persisted connection epochs.
 
 
-## 2B. Corrected fixed-proxy live fault evidence (2026-11-17)
+## 2B. Corrected fixed-proxy live fault evidence — initial four scenarios (2026-11-17)
 
 The earlier five probe failures were invalidated because they configured WSS_PROXY while the adapter explicitly used its route object. The probes now pass an explicit fixed_proxy route to NobitexAdapter and the local allow-listed CONNECT proxy supports both apiv2.nobitex.ir:443 (REST) and ws.nobitex.ir:443 (WSS). Fault injection and tunnel counters are scoped to WSS so REST bootstrap traffic cannot satisfy a WebSocket fault assertion.
 
@@ -68,6 +68,22 @@ Limitations:
 - The DNS test injects a transient failure inside the local CONNECT proxy. It does not certify authoritative DNS failure or the runner host's own resolver.
 - These are bounded, controlled live probes, not a sustained production soak or an availability SLO.
 - The three-cut TCP probe run 44122927720 reached one real TCP cut, then stopped with non-retryable OrderBookValidationError before all planned cuts. This is not counted as a pass. The probe now waits for LIVE_TRUSTED before each cut and records the exception cause chain; a diagnostic rerun is pending (run 44123203232).
+
+## 2C. Final TCP and proxy process-loss recovery evidence (2026-11-17)
+
+The remaining two fault scenarios were corrected and rerun successfully:
+
+| Scenario | Run ID | Evidence |
+|---|---:|---|
+| Three consecutive TCP cuts | 44131804997 | Three real WebSocket TCP tunnel cuts; four stream attempts; three reconnects; final epoch 4 LIVE_TRUSTED; six persisted canonical events from trusted epochs [1, 2, 3, 4] |
+| Proxy process loss | 44131830211 | One active local proxy process/tunnel loss; listener restarted on the same port; one reconnect; epoch 2 LIVE_TRUSTED; two persisted canonical events |
+
+Probe corrections:
+- TCP cuts are scheduled in an independent task as soon as the first publication arrives, then executed only after the matching epoch reaches LIVE_TRUSTED. The probe no longer depends on a later market publication to inject a cut.
+- The TCP persistence assertion now accepts events from every epoch that was explicitly LIVE_TRUSTED before its controlled cut, while rejecting events from failed bootstrap epochs. The prior assertion incorrectly required only the final epoch and rejected legitimate pre-cut events.
+- The process-loss probe now awaits confirmation that the proxy listener restarted on its original fixed port before the injected failure is returned to the runtime for reconnect.
+
+Accepted result: all five controlled live fault scenarios pass (connect establishment delay, local proxy DNS failure injection, half-open stream, proxy process loss, and three consecutive TCP cuts). This is bounded fault-injection evidence only; it does not establish a production SLO or sustained availability.
 
 ## 2. Engineering Increment 02
 
@@ -93,7 +109,7 @@ See docs/NOBITEX_ENGINEERING_INCREMENT_01.md for source files, evidence levels a
 
 | ID | Priority | Issue | Required next action |
 |---|---|---|---|
-| NOB-ENG-007 | High | Fixed route is now exercised by four successful probes; three-cut TCP recovery still fails during bootstrap with OrderBookValidationError | Inspect the newly logged exception cause, determine whether the failure is a transient snapshot race or a true invalid-book condition, then rerun the three-cut probe |
+| NOB-ENG-007 | High | Fixed route and all five controlled live fault probes now pass; current-branch deterministic suite and sustained soak remain unverified | Run full current-branch CI, then anti-entropy and quiet-market soak; keep release blocked until those gates pass |
 | NOB-ENG-008 | High | Anti-entropy implementation exists but current CI/soak evidence is pending | Pass mismatch tests and run quiet-market live soak |
 | NOB-ENG-009 | High | No 10-minute live quiet-market soak | Run controlled no-publication observation and prove connection remains trusted |
 | NOB-ENG-010 | Medium | UTC and monotonic receive clocks now persist in event payload; validation pending | Pass ingestion/pipeline tests and controlled clock-skew test |
@@ -105,11 +121,11 @@ See docs/NOBITEX_ENGINEERING_INCREMENT_01.md for source files, evidence levels a
 ## 5. Work sequencing
 
 The active engineering sequence is:
-1. NOB-ENG-007: explicit shared REST/WS network route.
-2. NOB-ENG-008: anti-entropy snapshot consistency.
+1. Re-run the full deterministic suite on the latest branch head (the 129-pass evidence predates the latest probe-only fixes).
+2. NOB-ENG-008: anti-entropy snapshot consistency and mismatch regression tests.
 3. NOB-ENG-009 and NOB-ENG-010: quiet-market soak and time provenance/clock-skew tests.
-4. NOB-ENG-011 through NOB-ENG-014: reproducible packaging and configuration.
-5. Re-run deterministic and live validation; then proceed to Optimization.
+4. NOB-ENG-011 through NOB-ENG-014: reproducible packaging and immutable configuration.
+5. Full integration/soak evidence, then proceed to Optimization.
 
 Do not add a Feed Hub, multi-exchange adapters or trading functionality unless the active scope is explicitly changed.
 
