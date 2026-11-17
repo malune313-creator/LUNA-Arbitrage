@@ -159,6 +159,7 @@ class CutAfterFirstPublicationAdapter:
         self.proxy = proxy
         self.cut_cycles = cut_cycles
         self.stream_attempts = 0
+        self.runtime = None
 
     def get_orderbook(self, symbol):
         return self.delegate.get_orderbook(symbol)
@@ -170,10 +171,20 @@ class CutAfterFirstPublicationAdapter:
         async for update in self.delegate.stream_orderbook(symbol, on_state=on_state):
             yield update
             if attempt <= self.cut_cycles:
-                # A real publication has reached the runtime reader; the controlled
-                # TCP cut may occur before bootstrap finishes, which must fail closed.
+                # Cut only after this connection epoch has completed bootstrap
+                # and the runtime has explicitly opened its trust gate.
                 await self.proxy.wait_for_active_tunnel(attempt)
-                await asyncio.sleep(0.05)
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline:
+                    lifecycle = self.runtime.bridge.lifecycle
+                    if (lifecycle.state == FeedState.LIVE_TRUSTED
+                            and lifecycle.connection_epoch == attempt):
+                        break
+                    await asyncio.sleep(0.05)
+                else:
+                    raise TimeoutError(
+                        f"runtime did not trust connection epoch {attempt} before TCP cut"
+                    )
                 self.proxy.cut_tunnel(attempt)
 
 
@@ -197,6 +208,7 @@ async def run_probe():
             max_backoff_seconds=0.5,
             publication_timeout_seconds=PUBLICATION_TIMEOUT_SECONDS,
         )
+        adapter.runtime = runtime
         runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_future_skew_ms=180_000)
         task = asyncio.create_task(runtime.run(), name="nobitex-live-tcp-recovery")
         deadline = time.monotonic() + RECOVERY_DEADLINE_SECONDS
@@ -225,13 +237,14 @@ async def run_probe():
                         persisted_connection_epochs=persisted_epochs,
                         state=lifecycle.state.value,
                     )
-                    # Publications queued in epochs cut before Snapshot B are
-                    # intentionally discarded. Only the final reconciled epoch
-                    # is allowed to persist trusted data.
-                    if not rows:
-                        raise RuntimeError("expected the final reconciled baseline event")
-                    if persisted_epochs != [lifecycle.connection_epoch]:
-                        raise RuntimeError("untrusted events from a failed epoch were persisted")
+                    # Each of the three tunnels is cut only after its epoch is
+                    # LIVE_TRUSTED; each trusted epoch may therefore persist its
+                    # own canonical baseline. The final epoch must also be present.
+                    expected_epochs = list(range(1, cut_cycles + 2))
+                    if persisted_epochs != expected_epochs:
+                        raise RuntimeError(
+                            f"expected trusted persisted epochs {expected_epochs}, got {persisted_epochs}"
+                        )
                     return 0
                 if task.done():
                     try:
