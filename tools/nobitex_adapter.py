@@ -54,6 +54,15 @@ def normalize_order_book(payload, symbol, source, stream_offset=None):
     )
 
 
+def _report_error(errors, error):
+    """Keep only the first fatal stream error; callbacks must never block."""
+    try:
+        errors.put_nowait(error)
+    except asyncio.QueueFull:
+        # The first unconsumed failure already invalidates this connection epoch.
+        pass
+
+
 class _ClientEvents(ClientEventHandler):
     """Surface SDK-managed reconnects so the outer runtime can re-bootstrap."""
 
@@ -65,7 +74,7 @@ class _ClientEvents(ClientEventHandler):
         # The first connecting event is normal setup. Any later one means the
         # SDK lost a previously established transport and is auto-reconnecting.
         if self.connected_once:
-            await self.errors.put(ConnectionError(
+            _report_error(self.errors, ConnectionError(
                 "Centrifugo transport entered automatic reconnect"
             ))
 
@@ -78,7 +87,7 @@ class _ClientEvents(ClientEventHandler):
         ))
 
     async def on_error(self, ctx):
-        await self.errors.put(ConnectionError(f"Centrifugo client error: {ctx}"))
+        _report_error(self.errors, ConnectionError(f"Centrifugo client error: {ctx}"))
 
 
 class _SubscriptionEvents(SubscriptionEventHandler):
@@ -93,7 +102,7 @@ class _SubscriptionEvents(SubscriptionEventHandler):
         # Initial subscription is expected. A later subscribing transition is
         # an SDK-managed resubscribe and must force a fresh REST/WS bootstrap.
         if self.subscribed_once:
-            await self.errors.put(ConnectionError(
+            _report_error(self.errors, ConnectionError(
                 "Centrifugo subscription entered automatic resubscribe"
             ))
 
@@ -108,7 +117,7 @@ class _SubscriptionEvents(SubscriptionEventHandler):
             ))
 
     async def on_error(self, ctx):
-        await self.errors.put(ConnectionError(f"Subscription error: {ctx}"))
+        _report_error(self.errors, ConnectionError(f"Subscription error: {ctx}"))
 
     async def on_publication(self, ctx):
         payload = ctx.pub.data
@@ -116,7 +125,7 @@ class _SubscriptionEvents(SubscriptionEventHandler):
             try:
                 payload = json.loads(payload)
             except json.JSONDecodeError as exc:
-                await self.errors.put(ValueError(f"Invalid JSON publication: {exc}"))
+                _report_error(self.errors, ValueError(f"Invalid JSON publication: {exc}"))
                 return
         try:
             update = normalize_order_book(
@@ -130,11 +139,11 @@ class _SubscriptionEvents(SubscriptionEventHandler):
             # Never block an SDK callback and never silently drop a book.
             # Surface overflow as a retryable transport-integrity failure so
             # the runtime discards this epoch and obtains a fresh REST baseline.
-            self.errors.put_nowait(QueueOverflowError(
+            _report_error(self.errors, QueueOverflowError(
                 "Nobitex publication queue overflow; snapshot resync required"
             ))
         except Exception as exc:
-            await self.errors.put(exc)
+            _report_error(self.errors, exc)
 
 
 class NobitexAdapter:
@@ -184,7 +193,7 @@ class NobitexAdapter:
         symbol = symbol.upper()
         channel = f"public:orderbook-{symbol}"
         queue = asyncio.Queue(maxsize=self.queue_maxsize)
-        errors = asyncio.Queue()
+        errors = asyncio.Queue(maxsize=1)
         client = Client(
             WEBSOCKET_URL,
             events=_ClientEvents(errors),
