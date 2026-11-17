@@ -22,6 +22,7 @@ class NobitexFeedBridge:
         self.lifecycle = FeedLifecycle("nobitex", self.symbol)
         self.pipeline = FeedPipeline(self.lifecycle, store, integrity=integrity)
         self._snapshot = None
+        self._bootstrap_baseline_timestamp_ms = None
 
     def on_transport_starting(self):
         """Begin a new connection epoch before opening the network stream."""
@@ -81,9 +82,10 @@ class NobitexFeedBridge:
 
     def bootstrap_snapshots(
         self, snapshot_a, snapshot_b, received_timestamp_ms,
-        received_monotonic_ns=None,
+        received_monotonic_ns=None, buffered_publications=(),
+        pre_finalize_check=None,
     ):
-        """Install a post-subscription REST baseline after validating both snapshots."""
+        """Persist baseline, reconcile buffered publications, then open trust gate."""
         if snapshot_a.source != "rest" or snapshot_b.source != "rest":
             raise ValueError("both bootstrap snapshots must originate from REST")
         if snapshot_a.symbol != self.symbol or snapshot_b.symbol != self.symbol:
@@ -102,12 +104,33 @@ class NobitexFeedBridge:
             received_timestamp_ms,
             reconciliation_passed=True,
             received_monotonic_ns=received_monotonic_ns,
+            mark_trusted=False,
         )
         self._snapshot = baseline
+        self._bootstrap_baseline_timestamp_ms = baseline.timestamp_ms
+        accepted_buffered = 0
+        try:
+            for update in buffered_publications:
+                if self.reconcile_buffered_publication(
+                    update,
+                    received_timestamp_ms,
+                    allow_older=True,
+                    received_monotonic_ns=received_monotonic_ns,
+                ):
+                    accepted_buffered += 1
+            if pre_finalize_check is not None:
+                pre_finalize_check()
+            self.pipeline.finalize_bootstrap()
+            self._bootstrap_baseline_timestamp_ms = None
+        except Exception:
+            self._snapshot = None
+            if self.lifecycle.state == FeedState.SYNCING:
+                self.lifecycle.degrade("bootstrap_reconciliation_failed")
+            raise
         return {
             "trusted": True,
             "baseline_timestamp_ms": baseline.timestamp_ms,
-            "buffered_publications": 0,
+            "buffered_publications": accepted_buffered,
             "continuity": continuity,
         }
 
