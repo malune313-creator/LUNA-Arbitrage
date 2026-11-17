@@ -31,12 +31,13 @@ class FeedPipeline:
         self, snapshot, received_timestamp_ms, reconciliation_passed,
         received_monotonic_ns=None, mark_trusted=True,
     ):
-        """Validate the REST baseline and open the trust gate after reconciliation.
+        """Validate and persist a REST baseline while SYNCING.
 
-        The caller must already have completed connect/subscribe transitions and
-        must supply an explicit successful venue-specific snapshot/stream
-        reconciliation result. This method independently validates snapshot
-        freshness and identity before allowing LIVE_TRUSTED.
+        When mark_trusted is true, reconciliation_passed must represent the
+        complete venue-specific bootstrap and the trust gate opens immediately.
+        When mark_trusted is false, the caller has validated the REST baseline
+        only; buffered stream events must still be reconciled and
+        finalize_bootstrap() must be called before LIVE_TRUSTED is allowed.
         """
         if self.lifecycle.state != FeedState.SYNCING:
             raise InvalidFeedTransition("snapshot can only be installed while SYNCING")
