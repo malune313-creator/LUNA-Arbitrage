@@ -16,10 +16,12 @@ from datetime import datetime, timezone
 from core_market_data.feed_lifecycle import FeedState
 from core_market_data.integrity import StreamIntegrityMonitor
 from core_market_data.storage import SQLiteEventStore
+from tools.nobitex_network import NobitexNetworkRoute
 from tools.nobitex_adapter import NobitexAdapter
 from tools.nobitex_feed_runtime import NobitexFeedRuntime
 
 UPSTREAM_HOST = "ws.nobitex.ir"
+REST_HOST = "apiv2.nobitex.ir"
 UPSTREAM_PORT = 443
 SYMBOL = "BTCIRT"
 PUBLICATION_TIMEOUT_SECONDS = 90
@@ -42,6 +44,7 @@ class RepeatedTcpCutProxy:
         self.active = {}
         self.cut_tunnels = set()
         self.accepted_tunnels = 0
+        self.websocket_tunnels = 0
 
     async def start(self):
         self.server = await asyncio.start_server(self._handle, "127.0.0.1", 0)
@@ -59,16 +62,27 @@ class RepeatedTcpCutProxy:
                 await client_writer.drain()
                 return
             target = parts[1]
-            if target.lower() not in (f"{UPSTREAM_HOST}:{UPSTREAM_PORT}".lower(),):
+            try:
+                upstream_host, upstream_port_text = target.rsplit(":", 1)
+                upstream_port = int(upstream_port_text)
+            except (ValueError, TypeError):
+                upstream_host, upstream_port = "", 0
+            if (upstream_host.lower() not in {UPSTREAM_HOST.lower(), REST_HOST.lower()}
+                    or upstream_port != UPSTREAM_PORT):
                 client_writer.write(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n")
                 await client_writer.drain()
                 emit("PROXY_REJECTED_TARGET", target=target)
                 return
+            is_websocket = upstream_host.lower() == UPSTREAM_HOST.lower()
             upstream_reader, upstream_writer = await asyncio.wait_for(
-                asyncio.open_connection(UPSTREAM_HOST, UPSTREAM_PORT), 15
+                asyncio.open_connection(upstream_host, upstream_port), 15
             )
             self.accepted_tunnels += 1
-            tunnel_id = self.accepted_tunnels
+            if is_websocket:
+                self.websocket_tunnels += 1
+                tunnel_id = self.websocket_tunnels
+            else:
+                tunnel_id = -self.accepted_tunnels
             pair = (client_writer, upstream_writer)
             self.active[tunnel_id] = pair
             client_writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
@@ -167,16 +181,12 @@ async def run_probe():
     cut_cycles = 3
     proxy = RepeatedTcpCutProxy()
     proxy_url = await proxy.start()
-    # centrifuge-python/websockets honors WSS_PROXY. NO_PROXY is cleared so
-    # the WSS connection cannot silently bypass the controlled tunnel.
-    os.environ["WSS_PROXY"] = proxy_url
-    os.environ["NO_PROXY"] = ""
-    os.environ["no_proxy"] = ""
+    # Explicit fixed-proxy route is shared by REST bootstrap and WSS.
 
     with tempfile.TemporaryDirectory(prefix="luna-nobitex-tcp-recovery-") as tmp:
         store = SQLiteEventStore(f"{tmp}/events.sqlite3")
         adapter = CutAfterFirstPublicationAdapter(
-            NobitexAdapter(timeout_seconds=25), proxy, cut_cycles
+            NobitexAdapter(timeout_seconds=25, route=NobitexNetworkRoute(mode="fixed_proxy", proxy_url=proxy_url)), proxy, cut_cycles
         )
         runtime = NobitexFeedRuntime(
             adapter=adapter,
@@ -195,7 +205,7 @@ async def run_probe():
                 lifecycle = runtime.bridge.lifecycle
                 if (
                     len(proxy.cut_tunnels) == cut_cycles
-                    and proxy.accepted_tunnels >= cut_cycles + 1
+                    and proxy.websocket_tunnels >= cut_cycles + 1
                     and adapter.stream_attempts >= cut_cycles + 1
                     and lifecycle.state == FeedState.LIVE_TRUSTED
                     and lifecycle.connection_epoch == cut_cycles + 1
@@ -209,7 +219,7 @@ async def run_probe():
                         connection_epoch=lifecycle.connection_epoch,
                         stream_attempts=adapter.stream_attempts,
                         reconnects_used=runtime.reconnects_used,
-                        tcp_tunnels=proxy.accepted_tunnels,
+                        tcp_tunnels=proxy.websocket_tunnels,
                         tcp_cuts=len(proxy.cut_tunnels),
                         persisted_events=len(rows),
                         persisted_connection_epochs=persisted_epochs,
