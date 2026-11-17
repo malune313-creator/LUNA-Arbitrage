@@ -165,7 +165,9 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(adapter.calls, 2)
         self.assertEqual(runtime.bridge.lifecycle.connection_epoch, 2)
         self.assertEqual(runtime.reconnects_used, 1)
-        self.assertEqual(len(store.events), 2)
+        # One update was persisted before the overflow was observed; after a fresh
+        # snapshot, both publications in the new epoch are valid and persisted.
+        self.assertEqual(len(store.events), 3)
         self.assertEqual(runtime.bridge.lifecycle.state, FeedState.DEGRADED)
 
 if __name__ == "__main__":
