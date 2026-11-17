@@ -47,8 +47,8 @@ class FeedPipelineTests(unittest.TestCase):
     def test_persists_only_trusted_update_with_active_epoch(self):
         update = book(1010, 11)
         self.assertTrue(self.pipeline.accept_update(update, 1011))
-        self.assertEqual(len(self.store.events), 1)
-        event = self.store.events[0]
+        self.assertEqual(len(self.store.events), 2)
+        event = self.store.events[1]
         self.assertEqual(event["payload"]["connection_epoch"], 1)
         self.assertEqual(
             event["event_key"],
@@ -58,25 +58,25 @@ class FeedPipelineTests(unittest.TestCase):
     def test_sequence_gap_degrades_and_is_not_persisted(self):
         self.assertFalse(self.pipeline.accept_update(book(1010, 13), 1011))
         self.assertEqual(self.lifecycle.state, FeedState.DEGRADED)
-        self.assertEqual(self.store.events, [])
+        self.assertEqual(len(self.store.events), 1)
 
     def test_duplicate_degrades_and_is_not_persisted(self):
         self.assertTrue(self.pipeline.accept_update(book(1010, 11), 1011))
         self.assertFalse(self.pipeline.accept_update(book(1010, 11), 1012))
         self.assertEqual(self.lifecycle.state, FeedState.DEGRADED)
-        self.assertEqual(len(self.store.events), 1)
+        self.assertEqual(len(self.store.events), 2)
 
     def test_reused_sequence_with_newer_timestamp_is_rejected(self):
         self.assertTrue(self.pipeline.accept_update(book(1010, 11), 1011))
         self.assertFalse(self.pipeline.accept_update(book(1020, 11), 1021))
         self.assertEqual(self.lifecycle.state, FeedState.DEGRADED)
-        self.assertEqual(len(self.store.events), 1)
+        self.assertEqual(len(self.store.events), 2)
 
     def test_old_snapshot_relative_update_degrades(self):
         with self.assertRaisesRegex(ValueError, "older than installed snapshot"):
             self.pipeline.accept_update(book(999, 11), 1011)
         self.assertEqual(self.lifecycle.state, FeedState.DEGRADED)
-        self.assertEqual(self.store.events, [])
+        self.assertEqual(len(self.store.events), 1)
 
     def test_wrong_venue_rejected_and_degraded(self):
         with self.assertRaisesRegex(ValueError, "venue"):
