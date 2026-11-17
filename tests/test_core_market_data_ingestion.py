@@ -22,6 +22,37 @@ class OrderBookIngestionTests(unittest.TestCase):
             self.assertEqual(row["payload"]["bids"][0]["price"], "100")
             self.assertEqual(row["event_key"], "nobitex:BTCIRT:orderbook:55")
 
+    def test_persists_separate_utc_and_monotonic_receive_times(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = SQLiteEventStore(Path(directory) / "events.sqlite3")
+            book = OrderBook(
+                "nobitex", "BTCIRT", 1000,
+                (Level("100", "2"),), (Level("102", "3"),),
+                source="rest",
+            )
+            self.assertTrue(persist_order_book(
+                store, book, 1010, connection_epoch=1,
+                received_monotonic_ns=987654321,
+            ))
+            payload = store.read_events("nobitex", "BTCIRT")[0]["payload"]
+            self.assertEqual(payload["received_at_utc_ms"], 1010)
+            self.assertEqual(payload["received_monotonic_ns"], 987654321)
+
+    def test_invalid_monotonic_receive_time_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = SQLiteEventStore(Path(directory) / "events.sqlite3")
+            book = OrderBook(
+                "nobitex", "BTCIRT", 1000,
+                (Level("100", "2"),), (Level("102", "3"),),
+            )
+            for invalid in (0, -1, True, 1.5, "10"):
+                with self.subTest(value=invalid):
+                    with self.assertRaises(ValueError):
+                        persist_order_book(
+                            store, book, 1010,
+                            received_monotonic_ns=invalid,
+                        )
+
     def test_duplicate_sequence_is_idempotent(self):
         with tempfile.TemporaryDirectory() as directory:
             store = SQLiteEventStore(Path(directory) / "events.sqlite3")
