@@ -17,10 +17,12 @@ from datetime import datetime, timezone
 from core_market_data.feed_lifecycle import FeedState
 from core_market_data.integrity import StreamIntegrityMonitor
 from core_market_data.storage import SQLiteEventStore
+from tools.nobitex_network import NobitexNetworkRoute
 from tools.nobitex_adapter import NobitexAdapter
 from tools.nobitex_feed_runtime import NobitexFeedRuntime
 
 UPSTREAM_HOST = "ws.nobitex.ir"
+REST_HOST = "apiv2.nobitex.ir"
 UPSTREAM_PORT = 443
 SYMBOL = "BTCIRT"
 RECOVERY_DEADLINE_SECONDS = 180
@@ -42,6 +44,7 @@ class ConnectDelayProxy:
         self.active = {}
         self.unused_gates = {}
         self.accepted_tunnels = 0
+        self.websocket_tunnels = 0
         self.received_connects = 0
         self.delayed_connects = set()
         self.connect_delay_seconds = 12
@@ -62,14 +65,22 @@ class ConnectDelayProxy:
                 await client_writer.drain()
                 return
             target = parts[1]
-            if target.lower() not in (f"{UPSTREAM_HOST}:{UPSTREAM_PORT}".lower(),):
+            try:
+                upstream_host, upstream_port_text = target.rsplit(":", 1)
+                upstream_port = int(upstream_port_text)
+            except (ValueError, TypeError):
+                upstream_host, upstream_port = "", 0
+            if (upstream_host.lower() not in {UPSTREAM_HOST.lower(), REST_HOST.lower()}
+                    or upstream_port != UPSTREAM_PORT):
                 client_writer.write(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n")
                 await client_writer.drain()
                 emit("PROXY_REJECTED_TARGET", target=target)
                 return
-            self.received_connects += 1
+            is_websocket = upstream_host.lower() == UPSTREAM_HOST.lower()
+            if is_websocket:
+                self.received_connects += 1
             request_id = self.received_connects
-            if request_id == 1:
+            if is_websocket and request_id == 1:
                 self.delayed_connects.add(request_id)
                 emit("CONNECT_ESTABLISHMENT_DELAY_INJECTED", request=request_id,
                      delay_seconds=self.connect_delay_seconds)
@@ -78,10 +89,14 @@ class ConnectDelayProxy:
                     emit("DELAYED_CONNECT_CANCELLED_BY_CLIENT", request=request_id)
                     return
             upstream_reader, upstream_writer = await asyncio.wait_for(
-                asyncio.open_connection(UPSTREAM_HOST, UPSTREAM_PORT), 15
+                asyncio.open_connection(upstream_host, upstream_port), 15
             )
             self.accepted_tunnels += 1
-            tunnel_id = self.accepted_tunnels
+            if is_websocket:
+                self.websocket_tunnels += 1
+                tunnel_id = self.websocket_tunnels
+            else:
+                tunnel_id = -self.accepted_tunnels
             pair = (client_writer, upstream_writer)
             self.active[tunnel_id] = pair
             self.unused_gates[tunnel_id] = asyncio.Event()
@@ -159,16 +174,12 @@ class PassThroughProbeAdapter:
 async def run_probe():
     proxy = ConnectDelayProxy()
     proxy_url = await proxy.start()
-    # centrifuge-python/websockets honors WSS_PROXY. NO_PROXY is cleared so
-    # the WSS connection cannot silently bypass the controlled tunnel.
-    os.environ["WSS_PROXY"] = proxy_url
-    os.environ["NO_PROXY"] = ""
-    os.environ["no_proxy"] = ""
+    # Explicit fixed-proxy route is shared by REST bootstrap and WSS.
 
     with tempfile.TemporaryDirectory(prefix="luna-nobitex-connect-timeout-") as tmp:
         store = SQLiteEventStore(f"{tmp}/events.sqlite3")
         adapter = PassThroughProbeAdapter(
-            NobitexAdapter(timeout_seconds=25), proxy
+            NobitexAdapter(timeout_seconds=25, route=NobitexNetworkRoute(mode="fixed_proxy", proxy_url=proxy_url)), proxy
         )
         runtime = NobitexFeedRuntime(
             adapter=adapter,
@@ -188,7 +199,7 @@ async def run_probe():
                 if (
                     1 in proxy.delayed_connects
                     and proxy.received_connects >= 2
-                    and proxy.accepted_tunnels >= 1
+                    and proxy.websocket_tunnels >= 1
                     and adapter.stream_attempts >= 2
                     and lifecycle.state == FeedState.LIVE_TRUSTED
                     and lifecycle.connection_epoch == 2
@@ -199,7 +210,7 @@ async def run_probe():
                         connection_epoch=lifecycle.connection_epoch,
                         stream_attempts=adapter.stream_attempts,
                         reconnects_used=runtime.reconnects_used,
-                        tcp_tunnels=proxy.accepted_tunnels,
+                        tcp_tunnels=proxy.websocket_tunnels,
                         connect_delay_tunnels=len(proxy.delayed_connects),
                         persisted_events=len(rows),
                         state=lifecycle.state.value,
