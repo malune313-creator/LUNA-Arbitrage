@@ -98,13 +98,32 @@ A green unit workflow validates deterministic behavior only. A green live REST/W
 - No 10-minute quiet-market live soak or E6 sustained soak has been completed.
 - No durable incident sink, alerting or operator runbook is complete.
 
-## 5. Validation defect found and corrected
+## 5. Current validation evidence
+
+### Deterministic CI
+- Workflow run: 44104230294
+- Result: SUCCESS
+- Test groups: 73 core market-data tests + 12 Bitpin regression tests + 18 Nobitex bridge tests + 8 Nobitex runtime tests + 5 Nobitex adapter tests + 7 lifecycle tests + 6 network-route tests.
+- Total: **129 passed, 0 failed**.
+- This run validates the route, anti-entropy, staged bootstrap trust gate, dual receive-clock propagation and deterministic recovery cases represented by the test suite.
+
+### Controlled live runtime recovery
+- Workflow run: 44104489015
+- Commit: 8353d013ba9c863ad2d26dcff1c474d9c9a315d6
+- Result: SUCCESS
+- One controlled stream-boundary fault caused the runtime to discard the first epoch and reconnect.
+- The second epoch reached LIVE_TRUSTED; two canonical events were persisted in the final successful epoch.
+- This validates one controlled recovery scenario, not long-duration production stability.
+
+Other controlled live workflows for DNS, half-open connection, proxy process loss, connection-establishment timeout and TCP cuts are still running. Their results will be recorded only after completion.
+
+## 6. Validation defect found and corrected
 
 The first live-recovery workflows after removal of the deprecated `max_age_ms` argument failed before opening a network connection. Their probe harnesses still passed the removed keyword to `StreamIntegrityMonitor`. This was a test-harness integration defect, not an exchange connectivity failure.
 
 All six Nobitex live probe scripts were updated to use `max_future_skew_ms`. The affected workflows must be rerun on the current branch before the change is accepted.
 
-## 6. Next work
+## 7. Next work
 
 After this increment's CI passes:
 1. Add UTC + monotonic receive-time provenance end-to-end.
