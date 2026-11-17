@@ -35,6 +35,7 @@ The active scope supersedes older multi-exchange planning material in this repos
 - [Modeling Record](docs/NOBITEX_MODELING.md)
 - [Architecture Design](docs/NOBITEX_ARCHITECTURE_DESIGN.md)
 - [Engineering Increment 01](docs/NOBITEX_ENGINEERING_INCREMENT_01.md)
+- [Engineering Increment 02](docs/NOBITEX_ENGINEERING_INCREMENT_02.md)
 - [14-Stage Active Status](docs/NOBITEX_14_STAGE_STATUS.md)
 
 ## Current verified engineering evidence
