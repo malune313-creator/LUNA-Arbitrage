@@ -28,7 +28,7 @@
 
 See docs/NOBITEX_ENGINEERING_INCREMENT_02.md. In addition to route and anti-entropy implementation, the trust gate now remains closed until buffered publications are reconciled and the reader-health pre-finalization check passes. Per-publication UTC/monotonic receive clocks are retained. Current-branch validation remains pending.
 
-## 2a. Engineering Increment 02\n\nSee docs/NOBITEX_ENGINEERING_INCREMENT_02.md. Implemented route parity for REST/WSS, periodic REST anti-entropy, bounded non-blocking SDK error signaling and direct SDK version pin in CI. Validation is pending.\n\n## 3. Engineering Increment 01
+## 3. Engineering Increment 01
 
 Implemented:
 - Quiet-market-safe runtime: publication inactivity is no longer a transport timeout.
