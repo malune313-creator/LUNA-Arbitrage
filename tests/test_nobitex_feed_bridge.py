@@ -81,16 +81,17 @@ class NobitexFeedBridgeTests(unittest.TestCase):
         self.assertEqual(self.store.events[0]["event_timestamp_ms"], 1010)
 
     def test_buffered_older_and_equal_identical_publications_do_not_roll_back(self):
-        self.bridge.bootstrap_snapshots(update(1000), update(1010), 1011)
-        self.assertFalse(self.bridge.reconcile_buffered_publication(
-            update(1005, source="websocket"), 1012, allow_older=True
-        ))
-        self.assertFalse(self.bridge.reconcile_buffered_publication(
-            update(1010, source="websocket"), 1013
-        ))
-        self.assertTrue(self.bridge.reconcile_buffered_publication(
-            update(1020, source="websocket"), 1021
-        ))
+        result = self.bridge.bootstrap_snapshots(
+            update(1000), update(1010), 1011,
+            buffered_publications=(
+                update(1005, source="websocket"),
+                update(1010, source="websocket"),
+                update(1020, source="websocket"),
+            ),
+        )
+        self.assertTrue(result["trusted"])
+        self.assertEqual(result["buffered_publications"], 1)
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.LIVE_TRUSTED)
         self.assertEqual(len(self.store.events), 2)
         self.assertEqual(self.store.events[-1]["event_timestamp_ms"], 1020)
 
@@ -100,7 +101,7 @@ class NobitexFeedBridgeTests(unittest.TestCase):
             self.bridge.reconcile_buffered_publication(
                 update(1010, bids=(("100", "9"),), source="websocket"), 1012
             )
-        self.assertEqual(self.bridge.lifecycle.state, FeedState.RESYNCING)
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.DEGRADED)
 
     def test_older_publication_after_live_trust_revokes_feed(self):
         self.bridge.bootstrap_snapshots(update(1000), update(1010), 1011)
@@ -148,14 +149,16 @@ class NobitexFeedBridgeTests(unittest.TestCase):
             )
         self.assertEqual(self.bridge.lifecycle.state, FeedState.RESYNCING)
 
-    def test_older_first_publication_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "older than REST"):
-            self.bridge.bootstrap(
-                update(1001),
-                update(1000, source="websocket"),
-                1002,
-            )
-        self.assertEqual(self.bridge.lifecycle.state, FeedState.SYNCING)
+    def test_older_first_buffered_publication_is_discarded_against_newer_snapshot(self):
+        result = self.bridge.bootstrap(
+            update(1000),
+            update(999, source="websocket"),
+            1001,
+        )
+        self.assertTrue(result["trusted"])
+        self.assertFalse(result["first_publication_persisted"])
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.LIVE_TRUSTED)
+        self.assertEqual(len(self.store.events), 1)
 
     def test_same_timestamp_different_book_forces_resync(self):
         with self.assertRaisesRegex(ValueError, "same-timestamp"):
