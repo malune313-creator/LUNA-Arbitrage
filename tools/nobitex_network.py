@@ -24,7 +24,9 @@ class NobitexNetworkRoute:
             return
         if not isinstance(self.proxy_url, str) or not self.proxy_url.strip():
             raise ValueError("fixed_proxy route requires a proxy URL")
-        parsed = urlsplit(self.proxy_url.strip())
+        normalized_proxy = self.proxy_url.strip()
+        object.__setattr__(self, "proxy_url", normalized_proxy)
+        parsed = urlsplit(normalized_proxy)
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             raise ValueError("proxy URL must use http:// or https:// and include a host")
         try:
