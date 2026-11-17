@@ -25,14 +25,8 @@ class StreamIntegrityMonitor:
 
     def __init__(
         self, max_future_skew_ms=5000, require_sequence=False,
-        reject_sequence_gaps=True, max_age_ms=None,
+        reject_sequence_gaps=True,
     ):
-        # max_age_ms is accepted temporarily for caller compatibility but is
-        # intentionally not used: exchange lastUpdate is book-change time, not a heartbeat.
-        if max_age_ms is not None and (
-            isinstance(max_age_ms, bool) or not isinstance(max_age_ms, int) or max_age_ms <= 0
-        ):
-            raise ValueError("max_age_ms compatibility value must be a positive integer")
         if isinstance(max_future_skew_ms, bool) or not isinstance(max_future_skew_ms, int) or max_future_skew_ms < 0:
             raise ValueError("max_future_skew_ms must be a non-negative integer")
         if not isinstance(require_sequence, bool):
