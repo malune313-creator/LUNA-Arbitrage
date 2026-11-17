@@ -38,7 +38,7 @@ class FeedPipelineTests(unittest.TestCase):
         self.lifecycle = syncing_feed()
         self.pipeline = FeedPipeline(
             self.lifecycle, self.store,
-            integrity=StreamIntegrityMonitor(max_age_ms=1000),
+            integrity=StreamIntegrityMonitor(max_future_skew_ms=1000),
         )
         self.assertTrue(self.pipeline.install_snapshot(
             book(1000, 10, source="rest"), 1001, reconciliation_passed=True
