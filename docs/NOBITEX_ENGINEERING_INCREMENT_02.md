@@ -39,6 +39,18 @@ Added `tools/nobitex_anti_entropy.py` and integrated it into the runtime:
 - Core unit and Nobitex live-probe workflows now install `centrifuge-python==0.7.0`.
 - Full transitive dependency locking remains open; this is a direct dependency pin, not yet a reproducible lockfile.
 
+### ENG-11 — UTC and monotonic receive-time provenance
+- Runtime now captures wall-clock UTC milliseconds and monotonic nanoseconds separately.
+- Both values are propagated through runtime, bridge, feed pipeline and ingestion.
+- The event payload stores `received_at_utc_ms` and `received_monotonic_ns`; the existing indexed SQLite `received_timestamp_ms` remains backward compatible.
+- Monotonic time is for local elapsed-time analysis only and must not be compared across process restarts or hosts.
+
+### ENG-12 — Strict distinction between bootstrap-buffer and live ordering
+- Only WebSocket publications already buffered when Snapshot B completes may be discarded as older than the baseline.
+- Publications arriving after the bootstrap-buffer boundary must be strictly newer than the current trusted book.
+- An older publication arriving during LIVE_TRUSTED now revokes trust and forces a fresh epoch instead of being silently ignored.
+- This closes a mismatch between the earlier modeling rule and bridge behavior.
+
 ## 2. Files changed in this increment
 
 - tools/nobitex_network.py
@@ -67,7 +79,7 @@ A green unit workflow validates deterministic behavior only. A green live REST/W
 
 ## 4. Known limitations
 
-- No canonical monotonic receive timestamp has yet been persisted.
+- UTC and monotonic receive-time provenance is implemented; validation is pending.
 - `max_age_ms` remains a compatibility no-op in StreamIntegrityMonitor.
 - No immutable whole-runtime configuration schema exists yet.
 - No transitive dependency lockfile or clean package installation test exists.
