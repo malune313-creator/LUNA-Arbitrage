@@ -25,7 +25,7 @@ jobs:
   publication-suppressed-soak:
     name: Ten-minute public REST/WS anti-entropy soak
     runs-on: ubuntu-latest
-    timeout-minutes: 13
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
