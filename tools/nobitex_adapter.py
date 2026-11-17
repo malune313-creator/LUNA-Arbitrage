@@ -82,7 +82,7 @@ class _ClientEvents(ClientEventHandler):
         self.connected_once = True
 
     async def on_disconnected(self, ctx):
-        await self.errors.put(ConnectionError(
+        _report_error(self.errors, ConnectionError(
             "Centrifugo transport disconnected"
         ))
 
@@ -112,7 +112,7 @@ class _SubscriptionEvents(SubscriptionEventHandler):
 
     async def on_unsubscribed(self, ctx):
         if self.subscribed_once:
-            await self.errors.put(ConnectionError(
+            _report_error(self.errors, ConnectionError(
                 "Centrifugo subscription was terminated"
             ))
 
