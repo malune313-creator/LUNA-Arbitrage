@@ -3,7 +3,7 @@
 - Date: 2026-11-17
 - Branch: test/nobitex-live-connectivity
 - Scope: one read-only public Nobitex order-book feed.
-- Validation status at commit time: pending GitHub Actions execution; do not treat the changes below as tested until the run evidence is recorded.
+- Validation status: deterministic suites and five controlled live fault scenarios have passed. Ten-minute publication-suppressed soak remains open; this increment is not production-ready.
 
 ## 1. Implemented changes
 
@@ -36,8 +36,8 @@ Added `tools/nobitex_anti_entropy.py` and integrated it into the runtime:
 - This keeps the SDK callback path short and preserves fail-closed epoch teardown.
 
 ### ENG-10 — SDK version in CI
-- Core unit and Nobitex live-probe workflows now install `centrifuge-python==0.7.0`.
-- Full transitive dependency locking remains open; this is a direct dependency pin, not yet a reproducible lockfile.
+- All Nobitex workflows now install from `requirements-nobitex.txt`: `centrifuge-python==0.7.0`, `protobuf==7.36.2`, and `websockets==17.4`.
+- These exact version pins passed on CPython 3.12; package hashes/platform-specific lock metadata and a clean package-install test remain open.
 
 ### ENG-11 — UTC and monotonic receive-time provenance
 - Runtime now captures wall-clock UTC milliseconds and monotonic nanoseconds separately.
@@ -94,8 +94,8 @@ A green unit workflow validates deterministic behavior only. A green live REST/W
 - UTC and monotonic receive-time provenance is implemented; validation is pending.
 - Deprecated `max_age_ms` was removed; callers now use the future-skew policy.
 - No immutable whole-runtime configuration schema exists yet.
-- No transitive dependency lockfile or clean package installation test exists.
-- No 10-minute quiet-market live soak or E6 sustained soak has been completed.
+- Exact direct/transitive dependency versions are pinned in `requirements-nobitex.txt`; hashes and a clean package installation test remain open.
+- No successful 10-minute publication-suppressed live soak or E6 sustained soak has been completed.
 - No durable incident sink, alerting or operator runbook is complete.
 
 ## 5. Current validation evidence
@@ -115,7 +115,7 @@ A green unit workflow validates deterministic behavior only. A green live REST/W
 - The second epoch reached LIVE_TRUSTED; two canonical events were persisted in the final successful epoch.
 - This validates one controlled recovery scenario, not long-duration production stability.
 
-Other controlled live workflows for DNS, half-open connection, proxy process loss, connection-establishment timeout and TCP cuts are still running. Their results will be recorded only after completion.
+All five controlled live fault scenarios have now passed. See `docs/NOBITEX_14_STAGE_STATUS.md` for run IDs, exact fault counters and limitations. These bounded probes do not establish a production availability SLO.
 
 ## 6. Validation defect found and corrected
 
@@ -130,4 +130,4 @@ After this increment's CI passes:
 2. Remove deprecated max_age_ms and migrate callers.
 3. Introduce immutable runtime configuration validation.
 4. Create dependency lock and clean-install workflow.
-5. Execute 10-minute quiet-market live soak and longer sustained recovery tests.
+5. Complete a validated 10-minute publication-suppressed soak and longer sustained recovery tests.
