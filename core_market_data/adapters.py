@@ -12,6 +12,7 @@ def nobitex_update_to_order_book(update):
         timestamp_ms=update.timestamp_ms,
         bids=tuple(Level(str(price), str(quantity)) for price, quantity in update.bids),
         asks=tuple(Level(str(price), str(quantity)) for price, quantity in update.asks),
-        sequence=update.stream_offset,
+        sequence=None,
         source=update.source,
+        transport_offset=update.stream_offset,
     )
