@@ -41,6 +41,7 @@ class NobitexFeedRuntime:
         reader_queue_maxsize=1000,
         anti_entropy_interval_seconds=60.0,
         clock_ms=None,
+        clock_monotonic_ns=None,
         sleep=None,
     ):
         if isinstance(max_reconnects, bool) or not isinstance(max_reconnects, int) or max_reconnects < 0:
@@ -69,6 +70,7 @@ class NobitexFeedRuntime:
             raise ValueError("anti_entropy_interval_seconds must be positive")
         self.anti_entropy_interval_seconds = float(anti_entropy_interval_seconds)
         self.clock_ms = clock_ms or (lambda: time.time_ns() // 1_000_000)
+        self.clock_monotonic_ns = clock_monotonic_ns or time.monotonic_ns
         self.sleep = sleep or asyncio.sleep
         self.reconnects_used = 0
 
@@ -180,7 +182,8 @@ class NobitexFeedRuntime:
                 raise ConnectionError("WebSocket stream ended during bootstrap")
 
             self.bridge.bootstrap_snapshots(
-                snapshot_a, snapshot_b, self.clock_ms()
+                snapshot_a, snapshot_b, self.clock_ms(),
+                self.clock_monotonic_ns(),
             )
 
             # Only publications already buffered when Snapshot B completed are
@@ -190,7 +193,8 @@ class NobitexFeedRuntime:
             for _ in range(buffered_count):
                 update = publications.get_nowait()
                 self.bridge.reconcile_buffered_publication(
-                    update, self.clock_ms(), allow_older=True
+                    update, self.clock_ms(), allow_older=True,
+                    received_monotonic_ns=self.clock_monotonic_ns(),
                 )
             if reader_errors:
                 raise reader_errors[0]
@@ -200,6 +204,7 @@ class NobitexFeedRuntime:
                 self.bridge,
                 interval_seconds=self.anti_entropy_interval_seconds,
                 clock_ms=self.clock_ms,
+                clock_monotonic_ns=self.clock_monotonic_ns,
             )
 
             def on_anti_entropy_failure(error):
@@ -219,7 +224,9 @@ class NobitexFeedRuntime:
                 update = await self._next_publication(
                     publications, reader_done, reader_errors, failure_event
                 )
-                self.bridge.on_publication(update, self.clock_ms())
+                self.bridge.on_publication(
+                    update, self.clock_ms(), self.clock_monotonic_ns()
+                )
         finally:
             stop_anti_entropy.set()
             if anti_entropy_task is not None and not anti_entropy_task.done():
