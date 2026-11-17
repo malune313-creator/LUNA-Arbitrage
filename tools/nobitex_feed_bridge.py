@@ -277,3 +277,4 @@ class NobitexFeedBridge:
             self.lifecycle.degrade(reason)
         self.pipeline.invalidate_snapshot(reason)
         self._snapshot = None
+        self._bootstrap_baseline_timestamp_ms = None
