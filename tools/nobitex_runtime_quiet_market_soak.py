@@ -10,6 +10,8 @@ import asyncio
 import json
 import tempfile
 import time
+import urllib.request
+from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
 
 from core_market_data.feed_lifecycle import FeedState
@@ -18,7 +20,6 @@ from core_market_data.storage import SQLiteEventStore
 from tools.nobitex_adapter import NobitexAdapter
 from tools.nobitex_feed_runtime import NobitexFeedRuntime
 
-SYMBOL = "BTCIRT"
 SOAK_SECONDS = 600
 ANTI_ENTROPY_INTERVAL_SECONDS = 60
 MIN_ANTI_ENTROPY_SUCCESSES = 8
@@ -31,6 +32,59 @@ def emit(stage, **fields):
         "stage": stage,
         **fields,
     }, ensure_ascii=False, default=str), flush=True)
+
+
+def discover_low_turnover_irt_market():
+    """Choose the lowest 24h quote-turnover open IRT market from public stats.
+
+    volumeDst is compared only within the IRT-quoted market group so the
+    ranking does not mix incompatible quote-currency units.
+    """
+    request = urllib.request.Request(
+        "https://apiv2.nobitex.ir/market/stats",
+        headers={"Accept": "application/json", "User-Agent": "LUNA-ReadOnly-Soak/1.0"},
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        raise RuntimeError("Nobitex public market stats returned an invalid response")
+    stats = payload.get("stats")
+    if not isinstance(stats, dict):
+        raise RuntimeError("Nobitex public market stats did not contain a stats object")
+
+    candidates = []
+    for market_key, item in stats.items():
+        if not isinstance(market_key, str) or not isinstance(item, dict):
+            continue
+        parts = market_key.lower().split("-")
+        if len(parts) != 2 or parts[1] != "rls":
+            continue
+        if item.get("isClosed") is True:
+            continue
+        try:
+            turnover = Decimal(str(item.get("volumeDst")))
+        except (InvalidOperation, TypeError, ValueError):
+            continue
+        if not turnover.is_finite() or turnover < 0:
+            continue
+        candidates.append((turnover, parts[0].upper() + "IRT"))
+
+    if not candidates:
+        raise RuntimeError("No open IRT-quoted market with valid public turnover stats")
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    turnover, symbol = candidates[0]
+    return symbol, str(turnover), len(candidates)
+
+
+def exception_chain(error):
+    chain = []
+    seen = set()
+    current = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        chain.append(f"{type(current).__name__}: {current}")
+        current = current.__cause__ or current.__context__
+    return chain
 
 
 class PublicationSuppressionAdapter:
@@ -69,13 +123,23 @@ class PublicationSuppressionAdapter:
 
 
 async def run_soak():
+    symbol, selected_turnover, candidate_count = await asyncio.to_thread(
+        discover_low_turnover_irt_market
+    )
+    emit(
+        "LOW_TURNOVER_MARKET_SELECTED",
+        symbol=symbol,
+        quote_currency="IRT",
+        quote_turnover_24h=selected_turnover,
+        candidate_count=candidate_count,
+    )
     with tempfile.TemporaryDirectory(prefix="luna-nobitex-quiet-soak-") as tmp:
         store = SQLiteEventStore(f"{tmp}/events.sqlite3")
         adapter = PublicationSuppressionAdapter(NobitexAdapter(timeout_seconds=25))
         runtime = NobitexFeedRuntime(
             adapter=adapter,
             store=store,
-            symbol=SYMBOL,
+            symbol=symbol,
             max_reconnects=0,
             subscription_timeout_seconds=20,
             anti_entropy_interval_seconds=ANTI_ENTROPY_INTERVAL_SECONDS,
@@ -88,8 +152,12 @@ async def run_soak():
             bootstrap_deadline = time.monotonic() + BOOTSTRAP_DEADLINE_SECONDS
             while time.monotonic() < bootstrap_deadline:
                 if task.done():
-                    await task
-                    raise RuntimeError("runtime stopped before initial LIVE_TRUSTED bootstrap")
+                    try:
+                        await task
+                    except Exception as exc:
+                        emit("RUNTIME_STOPPED_BEFORE_BOOTSTRAP", exception_chain=exception_chain(exc))
+                        raise
+                    raise RuntimeError("runtime exited before initial LIVE_TRUSTED bootstrap")
                 if runtime.bridge.lifecycle.state == FeedState.LIVE_TRUSTED:
                     break
                 await asyncio.sleep(0.1)
@@ -105,8 +173,12 @@ async def run_soak():
             )
             while time.monotonic() - start < SOAK_SECONDS:
                 if task.done():
-                    await task
-                    raise RuntimeError("runtime stopped during publication-suppressed soak")
+                    try:
+                        await task
+                    except Exception as exc:
+                        emit("RUNTIME_STOPPED_DURING_SOAK", exception_chain=exception_chain(exc))
+                        raise
+                    raise RuntimeError("runtime exited during publication-suppressed soak")
                 if runtime.bridge.lifecycle.state != FeedState.LIVE_TRUSTED:
                     raise RuntimeError(
                         f"feed left LIVE_TRUSTED during soak: "
@@ -116,8 +188,10 @@ async def run_soak():
 
             elapsed = time.monotonic() - start
             anti_entropy_successes = max(0, adapter.rest_successes - 2)
-            rows = store.read_events("nobitex", SYMBOL)
+            rows = store.read_events("nobitex", symbol)
             result = {
+                "symbol": symbol,
+                "selected_24h_quote_turnover": selected_turnover,
                 "elapsed_seconds": round(elapsed, 2),
                 "state": runtime.bridge.lifecycle.state.value,
                 "connection_epoch": runtime.bridge.lifecycle.connection_epoch,
@@ -176,7 +250,11 @@ def main():
     try:
         code = asyncio.run(run_soak())
     except Exception as exc:
-        emit("NOBITEX_PUBLICATION_SUPPRESSED_SOAK_FAILED", error=repr(exc))
+        emit(
+            "NOBITEX_PUBLICATION_SUPPRESSED_SOAK_FAILED",
+            error=repr(exc),
+            exception_chain=exception_chain(exc),
+        )
         return 2
     emit("NOBITEX_PUBLICATION_SUPPRESSED_SOAK_EXIT", success=(code == 0), exit_code=code)
     return code
