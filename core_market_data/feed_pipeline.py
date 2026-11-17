@@ -50,6 +50,14 @@ class FeedPipeline:
             )
             if not result.accepted:
                 raise ValueError(f"snapshot failed integrity checks: {result.reason}")
+            persisted = persist_order_book(
+                self.store,
+                snapshot,
+                received_timestamp_ms,
+                connection_epoch=self.lifecycle.connection_epoch,
+            )
+            if not persisted:
+                raise ValueError("snapshot persistence/idempotency conflict")
             self._snapshot_timestamp_ms = snapshot.timestamp_ms
             self.lifecycle.mark_live_trusted(reconciliation_passed=True)
             return True
