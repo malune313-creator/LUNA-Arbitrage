@@ -53,6 +53,8 @@ Engineering implications:
 
 Source: https://github.com/centrifugal/centrifuge-python
 
+The latest successful live-probe workflow log shows that the unpinned install resolved to `centrifuge-python 0.7.0` (with `websockets 17.4` and `protobuf 7.36.2`). This is the observed test environment, not a repository lock: workflow files still install the latest compatible package and can drift over time.
+
 Verified in SDK README:
 - The SDK is an asyncio-based Centrifugo WebSocket client and is the Python SDK linked from Nobitex's official WebSocket documentation.
 - The SDK decodes JSON payloads to Python objects when JSON protocol is used.
@@ -103,8 +105,10 @@ Therefore the current publication timeout can misclassify a healthy but quiet ma
 
 ## 7. Research exit assessment
 
-Official endpoint, payload shape, public-channel behavior, heartbeat, Fossil option, rate/connection limits and SDK role have been identified from authoritative sources.
+The authoritative contract is established for the current public order-book feed: endpoint and payload shape, lastUpdate units, change-triggered publication behavior, heartbeat handling, Fossil option, rate/connection limits and the official Python SDK role. The SDK feature documentation confirms heartbeat ping/pong, automatic reconnect/resubscribe and subscription state callbacks. The current successful probe installed SDK 0.7.0, although the repository does not yet pin it.
 
-Research is **in progress**, not complete, because exact low-activity behavior, timestamp skew handling, subscription/snapshot race closure and Nobitex-specific history/recovery configuration still require reproducible verification.
+Nobitex-specific server history/recovery configuration is not documented in the reviewed contract. This capability is therefore explicitly **not relied upon**; every transport discontinuity continues to require a fresh REST baseline and reconciliation. The remaining uncertainty is an implementation/design question, not a reason to assume recovery support.
+
+**Research status: COMPLETE for the approved public BTCIRT/order-book connectivity contract, with Centrifugo history recovery marked unsupported/unverified.**
 
 **Next active work package:** Exploration — compare safe bootstrap and liveness designs that satisfy the official contract without treating a quiet market as a disconnected transport.
