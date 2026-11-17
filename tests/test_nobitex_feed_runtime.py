@@ -46,9 +46,11 @@ class FakeAdapter:
         self.block_after = set(block_after)
         self.end_events = [asyncio.Event() for _ in streams]
         self.calls = 0
+        self.rest_calls = 0
 
     def get_orderbook(self, symbol):
-        index = min(self.calls, len(self.snapshots) - 1)
+        index = min(self.rest_calls, len(self.snapshots) - 1)
+        self.rest_calls += 1
         return self.snapshots[index]
 
     async def stream_orderbook(self, symbol, on_state=None):
@@ -192,6 +194,31 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(store.events), 3)
         self.assertEqual(runtime.bridge.lifecycle.state, FeedState.DEGRADED)
 
+    async def test_anti_entropy_mismatch_revokes_trust_without_publication(self):
+        divergent = Update(
+            "nobitex", "BTCIRT", 1020,
+            (("100", "9"), ("99", "1")),
+            (("101", "3"), ("102", "1")),
+            None, "rest", None,
+        )
+        adapter = FakeAdapter(
+            streams=[[]],
+            snapshots=[book(1000, "rest"), book(1010, "rest"), divergent],
+            block_after={0},
+        )
+        store = MemoryStore()
+        runtime = NobitexFeedRuntime(
+            adapter, store, max_reconnects=0,
+            subscription_timeout_seconds=1,
+            anti_entropy_interval_seconds=0.01,
+        )
+        with self.assertRaises(NobitexRuntimeError):
+            await runtime.run()
+        self.assertEqual(adapter.rest_calls, 3)
+        self.assertEqual(runtime.bridge.lifecycle.state, FeedState.DEGRADED)
+        self.assertEqual(len(store.events), 1)
+        self.assertEqual(store.events[0]["event_timestamp_ms"], 1010)
+
     async def test_quiet_market_remains_trusted_without_publications(self):
         adapter = FakeAdapter(
             streams=[[]],
@@ -202,6 +229,7 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
         runtime = NobitexFeedRuntime(
             adapter, store, max_reconnects=2,
             subscription_timeout_seconds=1,
+            anti_entropy_interval_seconds=0.01,
         )
         task = asyncio.create_task(runtime.run())
         try:
