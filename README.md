@@ -1,35 +1,53 @@
-# LUNA — Multi-Exchange Connectivity & Market-Data Transport
+# LUNA — Nobitex Public Market-Data Connectivity
 
-Deterministic, read-only connectivity and market-data ingestion for **Nobitex, Bitpin, and Ramzinex**.
+Deterministic, read-only market-data ingestion for **Nobitex only** in the active workstream.
 
-## Product boundary
-- Scope includes two independent read-only data access paths: unauthenticated Public and authenticated API-Key paths, plus ingestion, normalization, synchronization, delivery, storage, observability, diagnosis, and recovery.
-- Authenticated access is limited to explicitly verified read-only data endpoints and granted scopes. No order placement/cancellation, deposits, withdrawals, or trading execution.
-- No strategy, arbitrage decision engine, or profitability claims are part of this connectivity workstream.
-- Monetary values remain decimal strings at transport boundaries and use Decimal in normalized calculations.
-- Unknown endpoint semantics, units, symbols, timestamps, sequence behavior, or protocol features must remain explicitly unknown and block trusted publication; never guess.
+## Approved active scope
 
-## Architecture
-1. Venue-specific REST and WebSocket adapters.
-2. Canonical immutable event models with venue, native symbol, canonical market identity, exchange timestamp, receive timestamp, source, sequence/offset, and schema version.
-3. Schema and semantic validation.
-4. Snapshot/stream reconciliation and sequence-aware integrity monitoring.
-5. Bounded ingestion queues, explicit backpressure, deduplication, and ordered delivery guarantees.
-6. Append-only event archive and deterministic replay.
-7. Connection health, structured diagnostics, metrics, alerts, and recovery runbooks.
+- One venue: Nobitex.
+- Public market data only.
+- REST order-book snapshot + public Centrifugo WebSocket order-book channel.
+- One configured network route shared by REST and WebSocket.
+- Full-book validation, snapshot/stream reconciliation, bounded buffering, recovery and append-only event storage.
+- No credentials, private channels, account operations, order placement/cancellation, deposits, withdrawals or trading execution.
+- Bitpin and Ramzinex are outside the current work package and must not be extended in this phase.
 
-See [Connectivity Architecture](docs/CONNECTIVITY_ARCHITECTURE.md), [Implementation Roadmap](docs/IMPLEMENTATION_ROADMAP.md), and venue status documents.
+The active scope supersedes older multi-exchange planning material in this repository. Historical multi-venue modules remain in the branch for reference but are not acceptance targets for the current workstream.
 
-## Venue evidence baseline
-- **Nobitex:** public REST order-book endpoint and public Centrifugo channel are documented. A prior short GitHub Actions run validated one BTCIRT REST/WS sample; it is not a soak or recovery certification.
-- **Bitpin:** official SDK specification describes public markets, tickers, order-book, matches endpoints and public Centrifugo channels. Existing adapters retain raw payloads pending live schema verification and reconciliation tests.
-- **Ramzinex:** current repository evidence lists community-sourced public REST endpoint candidates. Official contract confirmation and live schema evidence are still required. Do not assume WebSocket support.
+## Current engineering contract
 
-## Validation
-Offline fixtures and mocked transport tests are useful but do not prove live compatibility. Each venue must pass documented discovery, live handshake, semantic validation, deliberate disconnect/recovery, snapshot reconciliation, bounded-load, and archive/replay gates before its feed is marked trusted.
+1. Do not treat silence on the order-book channel as a transport failure. Nobitex publishes only when the book changes.
+2. Use the official Centrifuge SDK heartbeat and connection/subscription lifecycle for transport liveness.
+3. Obtain a REST snapshot before subscription, wait for confirmed subscription, then obtain a second REST snapshot while buffering publications.
+4. Only reconciled, validated full-book data may enter LIVE_TRUSTED.
+5. Keep Centrifugo offset as transport metadata; never assume it is an exchange sequence.
+6. Queue overflow, ambiguous reconciliation, transport loss or integrity failure revokes trust and requires a new epoch and fresh snapshot.
+7. Preserve monetary strings and use Decimal for numeric validation.
+8. Do not claim production readiness from mocked tests or short live probes.
+
+## Active design and status documents
+
+- [System Mapping Audit](docs/NOBITEX_SYSTEM_MAPPING_AUDIT.md)
+- [Official API Research](docs/NOBITEX_RESEARCH.md)
+- [Exploration Record](docs/NOBITEX_EXPLORATION.md)
+- [Evaluation Record](docs/NOBITEX_EVALUATION.md)
+- [Requirements & Specification](docs/NOBITEX_REQUIREMENTS_SPEC.md)
+- [Modeling Record](docs/NOBITEX_MODELING.md)
+- [Architecture Design](docs/NOBITEX_ARCHITECTURE_DESIGN.md)
+- [Engineering Increment 01](docs/NOBITEX_ENGINEERING_INCREMENT_01.md)
+- [14-Stage Active Status](docs/NOBITEX_14_STAGE_STATUS.md)
+
+## Current verified engineering evidence
+
+- Core Market Data Unit Tests: 110 passed, 0 failed (GitHub Actions run 44101009984).
+- Controlled live TCP recovery: three TCP tunnel cuts, four connection epochs, final LIVE_TRUSTED state; only final reconciled epoch persisted (run 44101180224).
+- Additional controlled live probes exist for runtime stream-boundary recovery, transient proxy-side DNS failure, half-open forwarding stall, connection-establishment timeout and local proxy process loss.
+
+These results validate only the exact scenarios and commits recorded in their workflow logs. A 10-minute quiet-market live soak, anti-entropy, explicit shared network-route configuration, reproducible packaging, long-duration stability and production observability remain open.
 
 ## Development
-Work on the dedicated connectivity branch:
+
+Work on:
 `test/nobitex-live-connectivity`
 
-Do not merge to the default branch without explicit approval.
+Do not merge to `main` without explicit approval. Every change must include deterministic regression coverage and, where required by its acceptance criteria, retained live evidence.
