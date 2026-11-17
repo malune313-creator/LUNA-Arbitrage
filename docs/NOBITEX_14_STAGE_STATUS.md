@@ -49,7 +49,6 @@ See docs/NOBITEX_ENGINEERING_INCREMENT_01.md for source files, evidence levels a
 | NOB-ENG-009 | High | No 10-minute live quiet-market soak | Run controlled no-publication observation and prove connection remains trusted |
 | NOB-ENG-010 | Medium | UTC and monotonic receive clocks now persist in event payload; validation pending | Pass ingestion/pipeline tests and controlled clock-skew test |
 | NOB-ENG-011 | Medium | Direct SDK pin added; transitive dependency set not locked | Add full lockfile and clean install test |
-| NOB-ENG-012 | Medium | max_age_ms is a deprecated compatibility no-op | Remove the parameter and update all call sites |
 | NOB-ENG-013 | Medium | Runtime configuration is spread across constructor defaults | Implement immutable config schema and startup validation |
 | NOB-ENG-014 | Medium | No clean install/package manifest or complete deployment runbook | Create reproducible package, dependency lock, runbook and rollback procedure |
 | NOB-ENG-015 | Medium | No durable incident sink/metrics/alerts | Add structured incidents and operational metrics after core route/anti-entropy validation |
