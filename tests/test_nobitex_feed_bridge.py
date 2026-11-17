@@ -125,10 +125,12 @@ class NobitexFeedBridgeTests(unittest.TestCase):
         self.assertFalse(self.bridge.lifecycle.may_publish_trusted)
 
     def test_equal_timestamp_different_buffered_book_fails_closed(self):
-        self.bridge.bootstrap_snapshots(update(1000), update(1010), 1011)
         with self.assertRaisesRegex(ValueError, "same-timestamp"):
-            self.bridge.reconcile_buffered_publication(
-                update(1010, bids=(("100", "9"),), source="websocket"), 1012
+            self.bridge.bootstrap_snapshots(
+                update(1000), update(1010), 1011,
+                buffered_publications=(
+                    update(1010, bids=(("100", "9"),), source="websocket"),
+                ),
             )
         self.assertEqual(self.bridge.lifecycle.state, FeedState.DEGRADED)
 
