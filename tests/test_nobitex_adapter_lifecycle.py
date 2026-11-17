@@ -27,6 +27,16 @@ class CentrifugeLifecycleHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(error, ConnectionError)
         self.assertIn("automatic reconnect", str(error))
 
+    async def test_error_signaling_is_bounded_and_preserves_first_failure(self):
+        errors = asyncio.Queue(maxsize=1)
+        handler = _ClientEvents(errors)
+        await handler.on_error("first")
+        await handler.on_error("second")
+        self.assertEqual(errors.maxsize, 1)
+        error = await errors.get()
+        self.assertIn("first", str(error))
+        self.assertTrue(errors.empty())
+
     async def test_terminal_client_disconnect_is_reported(self):
         errors = asyncio.Queue()
         handler = _ClientEvents(errors)
