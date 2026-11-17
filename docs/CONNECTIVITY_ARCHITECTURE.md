@@ -1,3 +1,5 @@
+<!-- HISTORICAL DOCUMENT: this multi-venue architecture is not the active scope. The current workstream is Nobitex public market-data only; see docs/NOBITEX_ARCHITECTURE_DESIGN.md. -->
+
 # Connectivity Architecture and Data-Delivery Contract
 
 ## 1. Scope
