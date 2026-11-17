@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from core_market_data.feed_lifecycle import FeedState
 from core_market_data.integrity import StreamIntegrityMonitor
 from tools.nobitex_feed_runtime import NobitexFeedRuntime, NobitexRuntimeError
+from tools.nobitex_adapter import QueueOverflowError
 
 
 @dataclass(frozen=True)
@@ -143,6 +144,29 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             NobitexFeedRuntime(FakeAdapter([[]]), MemoryStore(), max_reconnects=-1)
 
+    async def test_queue_overflow_forces_new_epoch_and_fresh_snapshot(self):
+        adapter = FakeAdapter(
+            streams=[
+                [book(1010, "websocket"), QueueOverflowError("queue overflow; resync required")],
+                [book(2010, "websocket"), book(2020, "websocket")],
+            ],
+            snapshots=[book(1000, "rest"), book(2000, "rest")],
+        )
+        store = MemoryStore()
+        runtime = NobitexFeedRuntime(
+            adapter, store, max_reconnects=1,
+            publication_timeout_seconds=1,
+            clock_ms=lambda: 3000,
+            sleep=lambda delay: asyncio.sleep(0),
+        )
+        runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_age_ms=10000)
+        with self.assertRaises(NobitexRuntimeError):
+            await runtime.run()
+        self.assertEqual(adapter.calls, 2)
+        self.assertEqual(runtime.bridge.lifecycle.connection_epoch, 2)
+        self.assertEqual(runtime.reconnects_used, 1)
+        self.assertEqual(len(store.events), 2)
+        self.assertEqual(runtime.bridge.lifecycle.state, FeedState.DEGRADED)
 
 if __name__ == "__main__":
     unittest.main()
