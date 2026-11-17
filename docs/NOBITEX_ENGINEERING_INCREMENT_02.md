@@ -51,6 +51,18 @@ Added `tools/nobitex_anti_entropy.py` and integrated it into the runtime:
 - An older publication arriving during LIVE_TRUSTED now revokes trust and forces a fresh epoch instead of being silently ignored.
 - This closes a mismatch between the earlier modeling rule and bridge behavior.
 
+### ENG-13 — Atomic bootstrap trust gate
+- Snapshot B is persisted while the lifecycle remains SYNCING.
+- Every publication already buffered at the Snapshot-B boundary is reconciled and persisted while the trust gate remains closed.
+- The runtime performs a final synchronous reader-health check immediately before `finalize_bootstrap()`.
+- Only after baseline, buffered events and reader-health check succeed does the lifecycle transition to LIVE_TRUSTED.
+- A conflicting timestamp, persistence failure or stream termination during bootstrap leaves the feed DEGRADED; it is never briefly advertised as trusted.
+
+### ENG-14 — Receive timestamps captured at the reader boundary
+- Each WebSocket publication is enqueued together with its own UTC and monotonic receive timestamps.
+- Buffered publications retain their original receive times instead of being timestamped later when the bootstrap queue is drained.
+- Live publications use the same receive-boundary timestamps when passed to the trust pipeline.
+
 ## 2. Files changed in this increment
 
 - tools/nobitex_network.py
