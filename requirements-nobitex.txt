@@ -1,0 +1,5 @@
+# Tested in GitHub Actions with CPython 3.12.
+# Exact direct and transitive versions observed in the successful Nobitex live runs.
+centrifuge-python==0.7.0
+protobuf==7.36.2
+websockets==17.4
