@@ -43,7 +43,7 @@ class NobitexFeedBridgeTests(unittest.TestCase):
     def setUp(self):
         self.store = MemoryStore()
         self.bridge = NobitexFeedBridge(
-            self.store, integrity=StreamIntegrityMonitor(max_age_ms=10000)
+            self.store, integrity=StreamIntegrityMonitor(max_future_skew_ms=10000)
         )
         self.bridge.on_transport_connected()
 
