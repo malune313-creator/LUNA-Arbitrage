@@ -5,7 +5,7 @@ from core_market_data.integrity import StreamIntegrityMonitor
 
 class StreamIntegrityMonitorTests(unittest.TestCase):
     def test_accepts_fresh_monotonic_event(self):
-        monitor = StreamIntegrityMonitor(max_age_ms=1000)
+        monitor = StreamIntegrityMonitor(max_future_skew_ms=1000)
         result = monitor.observe(1000, 1100, 10)
         self.assertTrue(result.accepted)
         self.assertEqual(result.reason, "ok")
