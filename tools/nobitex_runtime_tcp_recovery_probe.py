@@ -250,7 +250,13 @@ async def run_probe():
                     try:
                         await task
                     except Exception as exc:
-                        emit("RUNTIME_STOPPED_BEFORE_TCP_RECOVERY", error=repr(exc))
+                        cause = exc.__cause__ or exc.__context__
+                        emit(
+                            "RUNTIME_STOPPED_BEFORE_TCP_RECOVERY",
+                            error=repr(exc),
+                            cause=repr(cause) if cause is not None else None,
+                            cause_type=type(cause).__name__ if cause is not None else None,
+                        )
                         return 3
                 await asyncio.sleep(0.2)
             emit(
