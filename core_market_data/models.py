@@ -18,6 +18,7 @@ class OrderBook:
     asks: Tuple[Level, ...]
     sequence: Optional[int] = None
     source: str = "rest"
+    transport_offset: Optional[int] = None
 
 
 @dataclass(frozen=True)
