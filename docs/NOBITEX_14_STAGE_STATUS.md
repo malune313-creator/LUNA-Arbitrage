@@ -16,15 +16,19 @@
 | 5 | Requirements & Specification | COMPLETE — DRAFT v0.1 | Functional, non-functional and acceptance requirements recorded; timing values remain provisional |
 | 6 | Modeling | COMPLETE — v0.1 | Bootstrap ordering, lifecycle, failure transitions, anti-entropy and task ownership modeled |
 | 7 | Architecture Design | COMPLETE — PROPOSAL v0.1 | Module boundaries, interfaces, task ownership, network topology and observability designed |
-| 8 | Engineering | IN PROGRESS | Route parity, anti-entropy, bounded error signaling, dual receive clocks and strict live timestamp ordering implemented; validation pending |
-| 9 | Validation | PARTIAL | Increment 01 evidence remains valid; latest Increment 02 CI workflows are queued or pending, with one earlier direct-route assertion failure corrected |
-| 10 | Problem Diagnosis & Resolution | IN PROGRESS | Increment 01 defects corrected; Increment 02 caught and corrected an injected-sleep test isolation defect; pending rerun |
-| 11 | Integration & System Testing | PARTIAL | Shared route and anti-entropy integrated in code; current-branch CI and live probe evidence pending |
+| 8 | Engineering | IN PROGRESS | Increment 02 route, anti-entropy, bounded error signaling, dual receive clocks, strict live ordering and atomic bootstrap trust gate implemented |
+| 9 | Validation | PARTIAL | Increment 01 evidence remains valid; latest 14-stage branch CI run is queued; Increment 02 is not yet accepted |
+| 10 | Problem Diagnosis & Resolution | IN PROGRESS | Direct-route test expectation corrected; bootstrap trust-gate timing and receive-boundary timestamp defects corrected; regression evidence pending |
+| 11 | Integration & System Testing | PARTIAL | Shared route, anti-entropy and staged bootstrap integrated in code; current-branch CI and live recovery evidence pending |
 | 12 | Optimization | NOT STARTED | Requires measured throughput, latency, queue, memory and recovery benchmarks |
 | 13 | Completion & Release | NOT STARTED | Requires pinned dependencies, clean install, green CI, runbooks, release candidate and rollback |
 | 14 | Monitoring & Maintenance | NOT STARTED | Requires production metrics, alerts, incident persistence, protocol drift checks and recovery drills |
 
-## 2. Engineering Increment 02\n\nSee docs/NOBITEX_ENGINEERING_INCREMENT_02.md. Implemented route parity for REST/WSS, periodic REST anti-entropy, bounded non-blocking SDK error signaling and direct SDK version pin in CI. Validation is pending.\n\n## 3. Engineering Increment 01
+## 2. Engineering Increment 02
+
+See docs/NOBITEX_ENGINEERING_INCREMENT_02.md. In addition to route and anti-entropy implementation, the trust gate now remains closed until buffered publications are reconciled and the reader-health pre-finalization check passes. Per-publication UTC/monotonic receive clocks are retained. Current-branch validation remains pending.
+
+## 2a. Engineering Increment 02\n\nSee docs/NOBITEX_ENGINEERING_INCREMENT_02.md. Implemented route parity for REST/WSS, periodic REST anti-entropy, bounded non-blocking SDK error signaling and direct SDK version pin in CI. Validation is pending.\n\n## 3. Engineering Increment 01
 
 Implemented:
 - Quiet-market-safe runtime: publication inactivity is no longer a transport timeout.
