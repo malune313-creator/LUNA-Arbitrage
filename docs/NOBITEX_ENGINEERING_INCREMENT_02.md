@@ -80,7 +80,7 @@ A green unit workflow validates deterministic behavior only. A green live REST/W
 ## 4. Known limitations
 
 - UTC and monotonic receive-time provenance is implemented; validation is pending.
-- `max_age_ms` remains a compatibility no-op in StreamIntegrityMonitor.
+- Deprecated `max_age_ms` was removed; callers now use the future-skew policy.
 - No immutable whole-runtime configuration schema exists yet.
 - No transitive dependency lockfile or clean package installation test exists.
 - No 10-minute quiet-market live soak or E6 sustained soak has been completed.
