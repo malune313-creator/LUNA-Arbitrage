@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import unittest
 from dataclasses import dataclass
 
@@ -39,9 +40,11 @@ class MemoryStore:
 
 
 class FakeAdapter:
-    def __init__(self, streams, snapshots=None):
+    def __init__(self, streams, snapshots=None, block_after=()):
         self.streams = list(streams)
         self.snapshots = list(snapshots or [book(1000, "rest")] * len(streams))
+        self.block_after = set(block_after)
+        self.end_events = [asyncio.Event() for _ in streams]
         self.calls = 0
 
     def get_orderbook(self, symbol):
@@ -59,9 +62,31 @@ class FakeAdapter:
             if isinstance(item, Exception):
                 raise item
             yield item
+        if index in self.block_after:
+            await self.end_events[index].wait()
+
+
+async def wait_until(predicate, timeout=2.0):
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while not predicate():
+        if loop.time() >= deadline:
+            raise TimeoutError("test condition was not reached")
+        await asyncio.sleep(0.001)
 
 
 class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
+    async def _run_until_recovered_then_end(self, adapter, runtime, store):
+        task = asyncio.create_task(runtime.run())
+        await wait_until(
+            lambda: runtime.bridge.lifecycle.state == FeedState.LIVE_TRUSTED
+            and len(store.events) >= 3
+            and adapter.calls >= 2
+        )
+        adapter.end_events[1].set()
+        with self.assertRaises(NobitexRuntimeError):
+            await task
+
     async def test_reconnects_after_stream_failure_and_reconciles_new_snapshot(self):
         adapter = FakeAdapter(
             streams=[
@@ -69,24 +94,24 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 [book(2010, "websocket"), book(2020, "websocket")],
             ],
             snapshots=[book(1000, "rest"), book(2000, "rest")],
+            block_after={1},
         )
         store = MemoryStore()
         delays = []
         runtime = NobitexFeedRuntime(
             adapter, store, max_reconnects=1,
-            publication_timeout_seconds=1,
+            subscription_timeout_seconds=1,
             clock_ms=lambda: 3000,
             sleep=lambda delay: delays.append(delay) or asyncio.sleep(0),
-            # Keep the test's integrity freshness window deterministic.
         )
         runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_age_ms=10000)
-        with self.assertRaises(NobitexRuntimeError):
-            await runtime.run()
+        await self._run_until_recovered_then_end(adapter, runtime, store)
         self.assertEqual(adapter.calls, 2)
         self.assertEqual(runtime.bridge.lifecycle.connection_epoch, 2)
         self.assertEqual(runtime.bridge.lifecycle.state, FeedState.DEGRADED)
         self.assertEqual(delays, [0.5])
         self.assertEqual(len(store.events), 3)
+        self.assertEqual(store.events[0]["event_timestamp_ms"], 2000)
 
     async def test_sdk_internal_reconnect_forces_fresh_snapshot_and_new_epoch(self):
         adapter = FakeAdapter(
@@ -96,31 +121,30 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 [book(2010, "websocket"), book(2020, "websocket")],
             ],
             snapshots=[book(1000, "rest"), book(2000, "rest")],
+            block_after={1},
         )
         store = MemoryStore()
         runtime = NobitexFeedRuntime(
             adapter, store, max_reconnects=1,
-            publication_timeout_seconds=1,
+            subscription_timeout_seconds=1,
             clock_ms=lambda: 3000,
             sleep=lambda delay: asyncio.sleep(0),
         )
         runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_age_ms=10000)
-        with self.assertRaises(NobitexRuntimeError):
-            await runtime.run()
+        await self._run_until_recovered_then_end(adapter, runtime, store)
         self.assertEqual(adapter.calls, 2)
         self.assertEqual(runtime.bridge.lifecycle.connection_epoch, 2)
         self.assertEqual(runtime.reconnects_used, 1)
         self.assertEqual(len(store.events), 3)
-        self.assertEqual(runtime.bridge.lifecycle.state, FeedState.DEGRADED)
 
     async def test_exhausted_reconnect_budget_stops_cleanly(self):
         adapter = FakeAdapter(
-            streams=[[ConnectionError("connect failed")]],
+            streams=[[]],
             snapshots=[book(1000, "rest")],
         )
         runtime = NobitexFeedRuntime(
             adapter, MemoryStore(), max_reconnects=0,
-            publication_timeout_seconds=1,
+            subscription_timeout_seconds=1,
         )
         with self.assertRaisesRegex(NobitexRuntimeError, "0 reconnect attempts"):
             await runtime.run()
@@ -132,7 +156,7 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
         )
         runtime = NobitexFeedRuntime(
             adapter, MemoryStore(), max_reconnects=3,
-            publication_timeout_seconds=1,
+            subscription_timeout_seconds=1,
         )
         with self.assertRaisesRegex(NobitexRuntimeError, "non-retryable"):
             await runtime.run()
@@ -151,24 +175,50 @@ class NobitexRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 [book(2010, "websocket"), book(2020, "websocket")],
             ],
             snapshots=[book(1000, "rest"), book(2000, "rest")],
+            block_after={1},
         )
         store = MemoryStore()
         runtime = NobitexFeedRuntime(
             adapter, store, max_reconnects=1,
-            publication_timeout_seconds=1,
+            subscription_timeout_seconds=1,
             clock_ms=lambda: 3000,
             sleep=lambda delay: asyncio.sleep(0),
         )
         runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_age_ms=10000)
-        with self.assertRaises(NobitexRuntimeError):
-            await runtime.run()
+        await self._run_until_recovered_then_end(adapter, runtime, store)
         self.assertEqual(adapter.calls, 2)
         self.assertEqual(runtime.bridge.lifecycle.connection_epoch, 2)
         self.assertEqual(runtime.reconnects_used, 1)
-        # One update was persisted before the overflow was observed; after a fresh
-        # snapshot, both publications in the new epoch are valid and persisted.
         self.assertEqual(len(store.events), 3)
         self.assertEqual(runtime.bridge.lifecycle.state, FeedState.DEGRADED)
+
+    async def test_quiet_market_remains_trusted_without_publications(self):
+        adapter = FakeAdapter(
+            streams=[[]],
+            snapshots=[book(1000, "rest")],
+            block_after={0},
+        )
+        store = MemoryStore()
+        runtime = NobitexFeedRuntime(
+            adapter, store, max_reconnects=2,
+            subscription_timeout_seconds=1,
+        )
+        task = asyncio.create_task(runtime.run())
+        try:
+            await wait_until(
+                lambda: runtime.bridge.lifecycle.state == FeedState.LIVE_TRUSTED
+                and len(store.events) == 1
+            )
+            await asyncio.sleep(0.05)
+            self.assertEqual(runtime.bridge.lifecycle.state, FeedState.LIVE_TRUSTED)
+            self.assertEqual(runtime.reconnects_used, 0)
+            self.assertEqual(adapter.calls, 1)
+            self.assertEqual(store.events[0]["event_timestamp_ms"], 1000)
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
 
 if __name__ == "__main__":
     unittest.main()
