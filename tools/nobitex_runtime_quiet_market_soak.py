@@ -24,6 +24,9 @@ SOAK_SECONDS = 600
 ANTI_ENTROPY_INTERVAL_SECONDS = 60
 MIN_ANTI_ENTROPY_SUCCESSES = 8
 BOOTSTRAP_DEADLINE_SECONDS = 90
+STABILITY_PREFLIGHT_SECONDS = 120
+STABILITY_SAMPLE_SECONDS = 10
+MAX_STABILITY_CANDIDATES = 10
 
 
 def emit(stage, **fields):
@@ -34,11 +37,23 @@ def emit(stage, **fields):
     }, ensure_ascii=False, default=str), flush=True)
 
 
-def discover_low_turnover_irt_market():
-    """Choose the lowest 24h quote-turnover open IRT market from public stats.
+def book_fingerprint(snapshot):
+    return (
+        tuple((level.price, level.quantity) for level in snapshot.bids),
+        tuple((level.price, level.quantity) for level in snapshot.asks),
+    )
 
-    volumeDst is compared only within the IRT-quoted market group so the
-    ranking does not mix incompatible quote-currency units.
+
+def _fetch_public_book(symbol):
+    return NobitexAdapter(timeout_seconds=12).get_orderbook(symbol)
+
+
+def discover_low_turnover_irt_markets():
+    """Return up to ten low-turnover IRT markets with valid two-sided books.
+
+    volumeDst is compared only within IRT-quoted markets, avoiding comparisons
+    between unlike quote-currency units. Book content is checked separately
+    over a live stability window before one symbol is selected.
     """
     request = urllib.request.Request(
         "https://apiv2.nobitex.ir/market/stats",
@@ -59,7 +74,7 @@ def discover_low_turnover_irt_market():
         parts = market_key.lower().split("-")
         if len(parts) != 2 or parts[1] != "rls":
             continue
-        if item.get("isClosed") is True:
+        if item.get("isClosed") is not False:
             continue
         try:
             turnover = Decimal(str(item.get("volumeDst")))
@@ -71,17 +86,17 @@ def discover_low_turnover_irt_market():
 
     if not candidates:
         raise RuntimeError("No open IRT-quoted market with valid public turnover stats")
-    candidates.sort(key=lambda item: (item[0], item[1]))
+    candidates.sort(key=lambda item: (item[0] == 0, item[0], item[1]))
 
-    # Zero-turnover markets can be delisted, empty, or otherwise unusable.
-    # Validate a bounded shortlist against the actual public order-book API.
-    adapter = NobitexAdapter(timeout_seconds=12)
+    validated = []
     rejected = []
-    for turnover, symbol in candidates[:20]:
+    for turnover, symbol in candidates[:30]:
         try:
-            snapshot = adapter.get_orderbook(symbol)
+            snapshot = _fetch_public_book(symbol)
             if not snapshot.bids or not snapshot.asks:
                 raise ValueError("order book must contain both bids and asks")
+            fingerprint = book_fingerprint(snapshot)
+            validated.append((turnover, symbol, fingerprint))
             emit(
                 "LOW_TURNOVER_MARKET_CANDIDATE_VALIDATED",
                 symbol=symbol,
@@ -89,7 +104,8 @@ def discover_low_turnover_irt_market():
                 bid_levels=len(snapshot.bids),
                 ask_levels=len(snapshot.asks),
             )
-            return symbol, str(turnover), len(candidates), len(rejected)
+            if len(validated) >= MAX_STABILITY_CANDIDATES:
+                break
         except Exception as exc:
             rejected.append({"symbol": symbol, "error": f"{type(exc).__name__}: {exc}"})
             emit(
@@ -98,10 +114,59 @@ def discover_low_turnover_irt_market():
                 reason=f"{type(exc).__name__}: {exc}",
             )
 
-    raise RuntimeError(
-        "No valid two-sided order book found in the 20 lowest-turnover IRT markets; "
-        f"rejected={rejected}"
+    if not validated:
+        raise RuntimeError(
+            "No valid two-sided order book found in the 30 lowest-turnover IRT markets; "
+            f"rejected={rejected}"
+        )
+    return validated, len(candidates), len(rejected)
+
+
+async def select_stable_low_turnover_market():
+    candidates, candidate_count, rejected_count = await asyncio.to_thread(
+        discover_low_turnover_irt_markets
     )
+    stable = {symbol: (turnover, fingerprint) for turnover, symbol, fingerprint in candidates}
+    rounds = STABILITY_PREFLIGHT_SECONDS // STABILITY_SAMPLE_SECONDS
+    for sample_number in range(1, rounds + 1):
+        await asyncio.sleep(STABILITY_SAMPLE_SECONDS)
+        symbols = list(stable)
+        results = await asyncio.gather(
+            *(asyncio.to_thread(_fetch_public_book, symbol) for symbol in symbols),
+            return_exceptions=True,
+        )
+        for symbol, result in zip(symbols, results):
+            if isinstance(result, BaseException):
+                stable.pop(symbol, None)
+                emit("STABILITY_CANDIDATE_REJECTED", symbol=symbol, reason=repr(result))
+                continue
+            if book_fingerprint(result) != stable[symbol][1]:
+                stable.pop(symbol, None)
+                emit(
+                    "STABILITY_CANDIDATE_CHANGED",
+                    symbol=symbol,
+                    sample=sample_number,
+                    reason="bid/ask content changed during preflight",
+                )
+        emit(
+            "MARKET_STABILITY_PREFLIGHT_SAMPLE",
+            sample=sample_number,
+            total_samples=rounds,
+            remaining_stable_candidates=len(stable),
+        )
+        if not stable:
+            break
+
+    if not stable:
+        raise RuntimeError(
+            f"No valid low-turnover IRT market remained unchanged for "
+            f"{STABILITY_PREFLIGHT_SECONDS} seconds"
+        )
+    turnover, symbol = min(
+        ((value[0], key) for key, value in stable.items()),
+        key=lambda item: (item[0], item[1]),
+    )
+    return symbol, str(turnover), candidate_count, rejected_count, len(stable)
 
 
 def exception_chain(error):
@@ -151,9 +216,13 @@ class PublicationSuppressionAdapter:
 
 
 async def run_soak():
-    symbol, selected_turnover, candidate_count, rejected_count = await asyncio.to_thread(
-        discover_low_turnover_irt_market
-    )
+    (
+        symbol,
+        selected_turnover,
+        candidate_count,
+        rejected_count,
+        stable_candidate_count,
+    ) = await select_stable_low_turnover_market()
     emit(
         "LOW_TURNOVER_MARKET_SELECTED",
         symbol=symbol,
@@ -161,6 +230,8 @@ async def run_soak():
         quote_turnover_24h=selected_turnover,
         candidate_count=candidate_count,
         rejected_candidates=rejected_count,
+        stable_candidates=stable_candidate_count,
+        preflight_stability_seconds=STABILITY_PREFLIGHT_SECONDS,
     )
     with tempfile.TemporaryDirectory(prefix="luna-nobitex-quiet-soak-") as tmp:
         store = SQLiteEventStore(f"{tmp}/events.sqlite3")
@@ -272,6 +343,7 @@ def main():
         symbol="AUTO_LOWEST_24H_IRT_TURNOVER",
         mode="public_read_only",
         duration_seconds=SOAK_SECONDS,
+        preflight_stability_seconds=STABILITY_PREFLIGHT_SECONDS,
         anti_entropy_interval_seconds=ANTI_ENTROPY_INTERVAL_SECONDS,
         min_anti_entropy_successes=MIN_ANTI_ENTROPY_SUCCESSES,
         note="WS publications are intentionally suppressed locally; this is not an exchange-quietness claim",
