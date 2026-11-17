@@ -19,7 +19,7 @@
 | 8 | Engineering | IN PROGRESS | Increment 02 route, anti-entropy, bounded error signaling, dual receive clocks, strict live ordering and atomic bootstrap trust gate implemented |
 | 9 | Validation | PARTIAL — LIVE FAULT MATRIX PASS | Deterministic CI: 129 passed on run 44104230294. All five controlled live fault scenarios now pass through the explicit fixed proxy: connect delay, local transient DNS injection, half-open stream, proxy process loss and three consecutive TCP cuts. Full current-branch deterministic suite and sustained soak remain pending |
 | 10 | Problem Diagnosis & Resolution | IN PROGRESS | Probe route bypass was corrected; four scenarios pass. TCP recovery still stops with OrderBookValidationError before completing all three cuts. A cause-chain diagnostic was added to the TCP probe; rerun pending |
-| 11 | Integration & System Testing | PARTIAL | Shared fixed route is exercised by all five live fault probes; TCP recovers after three controlled cuts and proxy process-loss recovers after listener restart. Anti-entropy/quiet-market soak and full integration suite remain open |
+| 11 | Integration & System Testing | PARTIAL | Shared fixed route is exercised by all five live fault probes; current core and full live-probe suites pass. Anti-entropy/quiet-market soak and sustained integration remain open |
 | 12 | Optimization | NOT STARTED | Requires measured throughput, latency, queue, memory and recovery benchmarks |
 | 13 | Completion & Release | NOT STARTED | Requires pinned dependencies, clean install, green CI, runbooks, release candidate and rollback |
 | 14 | Monitoring & Maintenance | NOT STARTED | Requires production metrics, alerts, incident persistence, protocol drift checks and recovery drills |
@@ -85,6 +85,17 @@ Probe corrections:
 
 Accepted result: all five controlled live fault scenarios pass (connect establishment delay, local proxy DNS failure injection, half-open stream, proxy process loss, and three consecutive TCP cuts). This is bounded fault-injection evidence only; it does not establish a production SLO or sustained availability.
 
+
+## 2D. Ten-minute publication-suppressed soak — diagnosis and current rerun
+
+The first soak run (44132212661) established LIVE_TRUSTED, then failed closed at the first 60-second REST anti-entropy comparison with OrderBookValidationError. This is consistent with the active BTCIRT book changing while WebSocket publications were deliberately withheld; it is a safety response, not a successful soak.
+
+The second attempt (44132819564) exposed a market-selection defect: public 24-hour statistics ranked GRVTIRT at zero IRT quote turnover, but its REST order book had an empty bids array. The runtime correctly rejected it before bootstrap with `OrderBookValidationError: bids must be a non-empty array`.
+
+The selector now validates each low-turnover candidate against the real REST order-book endpoint and requires both bid and ask sides before selecting a symbol. The third run (44132937676) is the current validation attempt. Until that run completes successfully, NOB-ENG-009 remains open.
+
+The test is explicitly named a publication-suppressed soak: the real WebSocket transport/SDK heartbeat remains active, but the probe locally consumes and suppresses every book publication. It does not claim that the exchange itself emitted no updates.
+
 ## 2. Engineering Increment 02
 
 See docs/NOBITEX_ENGINEERING_INCREMENT_02.md. In addition to route and anti-entropy implementation, the trust gate now remains closed until buffered publications are reconciled and the reader-health pre-finalization check passes. Per-publication UTC/monotonic receive clocks are retained. Current-branch validation remains pending.
@@ -109,11 +120,11 @@ See docs/NOBITEX_ENGINEERING_INCREMENT_01.md for source files, evidence levels a
 
 | ID | Priority | Issue | Required next action |
 |---|---|---|---|
-| NOB-ENG-007 | High | Fixed route and all five controlled live fault probes now pass; current-branch deterministic suite and sustained soak remain unverified | Run full current-branch CI, then anti-entropy and quiet-market soak; keep release blocked until those gates pass |
+| NOB-ENG-007 | Resolved | Shared fixed REST/WS route and all five controlled live fault probes pass | Retain regression coverage; no further action for this defect |
 | NOB-ENG-008 | High | Anti-entropy implementation exists but current CI/soak evidence is pending | Pass mismatch tests and run quiet-market live soak |
-| NOB-ENG-009 | High | No 10-minute live quiet-market soak | Run controlled no-publication observation and prove connection remains trusted |
+| NOB-ENG-009 | High | Ten-minute publication-suppressed soak has not passed. BTCIRT failed closed on REST/WS book mismatch; GRVTIRT was rejected before bootstrap because bids were empty | Select the lowest-turnover open IRT market only after validating a two-sided REST order book; rerun and record at least eight successful anti-entropy checks over ten minutes |
 | NOB-ENG-010 | Medium | UTC and monotonic receive clocks now persist in event payload; validation pending | Pass ingestion/pipeline tests and controlled clock-skew test |
-| NOB-ENG-011 | Medium | Direct SDK pin added; transitive dependency set not locked | Add full lockfile and clean install test |
+| NOB-ENG-011 | Medium | Version-pinned dependency file added: centrifuge-python 0.7.0, protobuf 7.36.2, websockets 17.4; hash-locked requirements and clean package install remain open | Add hashes/platform-aware lock and clean install/package test |
 | NOB-ENG-013 | Medium | Runtime configuration is spread across constructor defaults | Implement immutable config schema and startup validation |
 | NOB-ENG-014 | Medium | No clean install/package manifest or complete deployment runbook | Create reproducible package, dependency lock, runbook and rollback procedure |
 | NOB-ENG-015 | Medium | No durable incident sink/metrics/alerts | Add structured incidents and operational metrics after core route/anti-entropy validation |
@@ -121,11 +132,11 @@ See docs/NOBITEX_ENGINEERING_INCREMENT_01.md for source files, evidence levels a
 ## 5. Work sequencing
 
 The active engineering sequence is:
-1. Re-run the full deterministic suite on the latest branch head (the 129-pass evidence predates the latest probe-only fixes).
+1. Complete NOB-ENG-009: validated low-turnover publication-suppressed 10-minute soak.
 2. NOB-ENG-008: anti-entropy snapshot consistency and mismatch regression tests.
-3. NOB-ENG-009 and NOB-ENG-010: quiet-market soak and time provenance/clock-skew tests.
-4. NOB-ENG-011 through NOB-ENG-014: reproducible packaging and immutable configuration.
-5. Full integration/soak evidence, then proceed to Optimization.
+3. NOB-ENG-010: time provenance/clock-skew tests.
+4. NOB-ENG-011 through NOB-ENG-014: hash-locked dependencies, clean packaging and immutable configuration.
+5. Full integration/longer soak evidence, then proceed to Optimization.
 
 Do not add a Feed Hub, multi-exchange adapters or trading functionality unless the active scope is explicitly changed.
 
