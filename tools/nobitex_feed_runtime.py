@@ -181,21 +181,30 @@ class NobitexFeedRuntime:
             if reader_done.is_set():
                 raise ConnectionError("WebSocket stream ended during bootstrap")
 
-            self.bridge.bootstrap_snapshots(
-                snapshot_a, snapshot_b, self.clock_ms(),
-                self.clock_monotonic_ns(),
-            )
-
-            # Only publications already buffered when Snapshot B completed are
-            # eligible for older-than-baseline discard. New arrivals after this
-            # boundary must be strictly newer or the live stream is resynchronized.
+            # Freeze the bootstrap buffer boundary. Publications already queued
+            # are reconciled while the feed remains SYNCING; later arrivals are
+            # processed by the LIVE_TRUSTED path and must be strictly newer.
             buffered_count = publications.qsize()
-            for _ in range(buffered_count):
-                update = publications.get_nowait()
-                self.bridge.reconcile_buffered_publication(
-                    update, self.clock_ms(), allow_older=True,
-                    received_monotonic_ns=self.clock_monotonic_ns(),
-                )
+            buffered_updates = [
+                publications.get_nowait() for _ in range(buffered_count)
+            ]
+
+            def pre_finalize_check():
+                if reader_errors:
+                    raise reader_errors[0]
+                if reader_done.is_set():
+                    raise ConnectionError(
+                        "WebSocket stream ended during bootstrap reconciliation"
+                    )
+
+            self.bridge.bootstrap_snapshots(
+                snapshot_a,
+                snapshot_b,
+                self.clock_ms(),
+                self.clock_monotonic_ns(),
+                buffered_publications=buffered_updates,
+                pre_finalize_check=pre_finalize_check,
+            )
             if reader_errors:
                 raise reader_errors[0]
 
