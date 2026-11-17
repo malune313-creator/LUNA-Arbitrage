@@ -16,15 +16,15 @@
 | 5 | Requirements & Specification | COMPLETE — DRAFT v0.1 | Functional, non-functional and acceptance requirements recorded; timing values remain provisional |
 | 6 | Modeling | COMPLETE — v0.1 | Bootstrap ordering, lifecycle, failure transitions, anti-entropy and task ownership modeled |
 | 7 | Architecture Design | COMPLETE — PROPOSAL v0.1 | Module boundaries, interfaces, task ownership, network topology and observability designed |
-| 8 | Engineering | IN PROGRESS | Increment 01 implemented; route configuration and anti-entropy remain |
-| 9 | Validation | PARTIAL | 110 deterministic tests pass; controlled live TCP recovery passed; quiet-market long soak and clock-skew injection remain |
-| 10 | Problem Diagnosis & Resolution | IN PROGRESS | CI expectation defect corrected; offset/sequence and quiet-market timestamp defects corrected; remaining open issues listed below |
-| 11 | Integration & System Testing | PARTIAL | Runtime/bridge/pipeline tested with live recovery and controlled network faults; full anti-entropy and shared-route integration remain |
+| 8 | Engineering | IN PROGRESS | Increment 01 plus route configuration, anti-entropy and bounded error signaling implemented; Increment 02 validation pending |
+| 9 | Validation | PARTIAL | Increment 01 evidence remains valid; Increment 02 route/anti-entropy regression and live endpoint workflows are pending |
+| 10 | Problem Diagnosis & Resolution | IN PROGRESS | Increment 01 defects corrected; Increment 02 caught and corrected an injected-sleep test isolation defect; pending rerun |
+| 11 | Integration & System Testing | PARTIAL | Shared route and anti-entropy integrated in code; current-branch CI and live probe evidence pending |
 | 12 | Optimization | NOT STARTED | Requires measured throughput, latency, queue, memory and recovery benchmarks |
 | 13 | Completion & Release | NOT STARTED | Requires pinned dependencies, clean install, green CI, runbooks, release candidate and rollback |
 | 14 | Monitoring & Maintenance | NOT STARTED | Requires production metrics, alerts, incident persistence, protocol drift checks and recovery drills |
 
-## 2. Engineering Increment 01
+## 2. Engineering Increment 02\n\nSee docs/NOBITEX_ENGINEERING_INCREMENT_02.md. Implemented route parity for REST/WSS, periodic REST anti-entropy, bounded non-blocking SDK error signaling and direct SDK version pin in CI. Validation is pending.\n\n## 3. Engineering Increment 01
 
 Implemented:
 - Quiet-market-safe runtime: publication inactivity is no longer a transport timeout.
@@ -40,21 +40,21 @@ Evidence:
 
 See docs/NOBITEX_ENGINEERING_INCREMENT_01.md for source files, evidence levels and limitations.
 
-## 3. Open engineering issues
+## 4. Open engineering issues
 
 | ID | Priority | Issue | Required next action |
 |---|---|---|---|
-| NOB-ENG-007 | High | REST and WebSocket do not yet share a first-class immutable route config | Implement explicit direct/proxy route object; ensure both clients use the same route |
-| NOB-ENG-008 | High | No periodic anti-entropy check exists | Implement 60-second REST state comparison; mismatch revokes trust and triggers bootstrap |
+| NOB-ENG-007 | High | Route implementation exists but is not yet validated on current CI/live proxy test | Verify direct/proxy parity in CI and a controlled fixed-proxy probe |
+| NOB-ENG-008 | High | Anti-entropy implementation exists but is not yet validated by current CI/soak | Pass mismatch tests and run quiet-market live soak |
 | NOB-ENG-009 | High | No 10-minute live quiet-market soak | Run controlled no-publication observation and prove connection remains trusted |
 | NOB-ENG-010 | Medium | Receive UTC and monotonic timestamps are not yet part of the canonical event envelope | Extend model/storage and test clock-skew behavior |
-| NOB-ENG-011 | Medium | centrifuge-python is installed unpinned by workflows | Pin 0.7.0 and lock transitive dependencies |
+| NOB-ENG-011 | Medium | Direct SDK pin added; transitive dependency set not locked | Add full lockfile and clean install test |
 | NOB-ENG-012 | Medium | max_age_ms is a deprecated compatibility no-op | Remove the parameter and update all call sites |
 | NOB-ENG-013 | Medium | Runtime configuration is spread across constructor defaults | Implement immutable config schema and startup validation |
 | NOB-ENG-014 | Medium | No clean install/package manifest or complete deployment runbook | Create reproducible package, dependency lock, runbook and rollback procedure |
-| NOB-ENG-015 | Medium | No durable incident sink/metrics/alerts | Add structured incidents and operational metrics after core route/anti-entropy work |
+| NOB-ENG-015 | Medium | No durable incident sink/metrics/alerts | Add structured incidents and operational metrics after core route/anti-entropy validation |
 
-## 4. Work sequencing
+## 5. Work sequencing
 
 The active engineering sequence is:
 1. NOB-ENG-007: explicit shared REST/WS network route.
@@ -65,6 +65,6 @@ The active engineering sequence is:
 
 Do not add a Feed Hub, multi-exchange adapters or trading functionality unless the active scope is explicitly changed.
 
-## 5. Release gate
+## 6. Release gate
 
 The current workstream is **not production-ready**. Release requires all high-priority issues closed, full integration tests, a 10-minute quiet-market live soak, longer E6 soak against approved SLOs, pinned dependencies, clean install, observability, operational runbooks and explicit release approval.
