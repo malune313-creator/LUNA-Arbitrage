@@ -107,8 +107,15 @@ class NobitexFeedBridge:
             "continuity": continuity,
         }
 
-    def reconcile_buffered_publication(self, update, received_timestamp_ms):
-        """Apply a full-book WS publication without trusting offset as sequence."""
+    def reconcile_buffered_publication(
+        self, update, received_timestamp_ms, allow_older=False
+    ):
+        """Apply a full-book WS publication without trusting offset as sequence.
+
+        Older publications are discardable only when explicitly identified as
+        pre-baseline events buffered during bootstrap. An older publication
+        received after LIVE_TRUSTED is a continuity break and revokes trust.
+        """
         if update.source != "websocket":
             raise ValueError("publication must originate from WebSocket")
         if update.symbol != self.symbol:
@@ -117,8 +124,14 @@ class NobitexFeedBridge:
             raise RuntimeError("a reconciled REST snapshot is required")
         candidate = self._canonical(update)
         if candidate.timestamp_ms < self._snapshot.timestamp_ms:
-            # Full-book publications older than the installed baseline cannot roll state back.
-            return False
+            if allow_older:
+                # Only pre-baseline buffered full-book observations may be discarded.
+                return False
+            self.pipeline.begin_resync()
+            self._snapshot = None
+            raise OrderBookValidationError(
+                "older WebSocket publication arrived after trusted baseline"
+            )
         if candidate.timestamp_ms == self._snapshot.timestamp_ms:
             if self._same_book(candidate, self._snapshot):
                 return False
@@ -188,7 +201,7 @@ class NobitexFeedBridge:
         )
         self.bootstrap_snapshots(rest_snapshot, rest_snapshot, received_timestamp_ms)
         accepted = self.reconcile_buffered_publication(
-            first_publication, received_timestamp_ms
+            first_publication, received_timestamp_ms, allow_older=True
         )
         return {
             "trusted": self.lifecycle.may_publish_trusted,
