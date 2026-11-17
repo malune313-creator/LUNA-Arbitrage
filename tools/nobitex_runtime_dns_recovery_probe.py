@@ -18,10 +18,12 @@ from datetime import datetime, timezone
 from core_market_data.feed_lifecycle import FeedState
 from core_market_data.integrity import StreamIntegrityMonitor
 from core_market_data.storage import SQLiteEventStore
+from tools.nobitex_network import NobitexNetworkRoute
 from tools.nobitex_adapter import NobitexAdapter
 from tools.nobitex_feed_runtime import NobitexFeedRuntime
 
 UPSTREAM_HOST = "ws.nobitex.ir"
+REST_HOST = "apiv2.nobitex.ir"
 UPSTREAM_PORT = 443
 SYMBOL = "BTCIRT"
 RECOVERY_DEADLINE_SECONDS = 180
@@ -67,17 +69,25 @@ class TransientDNSFailureProxy:
                 await client_writer.drain()
                 return
             target = parts[1]
-            if target.lower() != f"{UPSTREAM_HOST}:{UPSTREAM_PORT}".lower():
+            try:
+                upstream_host, upstream_port_text = target.rsplit(":", 1)
+                upstream_port = int(upstream_port_text)
+            except (ValueError, TypeError):
+                upstream_host, upstream_port = "", 0
+            if (upstream_host.lower() not in {UPSTREAM_HOST.lower(), REST_HOST.lower()}
+                    or upstream_port != UPSTREAM_PORT):
                 client_writer.write(
                     b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n"
                 )
                 await client_writer.drain()
                 emit("PROXY_REJECTED_TARGET", target=target)
                 return
+            is_websocket = upstream_host.lower() == UPSTREAM_HOST.lower()
 
-            self.connect_requests += 1
+            if is_websocket:
+                self.connect_requests += 1
             request_id = self.connect_requests
-            if request_id == 1:
+            if is_websocket and request_id == 1:
                 self.injected_dns_failures += 1
                 try:
                     raise socket.gaierror(socket.EAI_AGAIN, "injected temporary resolver failure")
@@ -101,10 +111,13 @@ class TransientDNSFailureProxy:
                 return
 
             upstream_reader, upstream_writer = await asyncio.wait_for(
-                asyncio.open_connection(UPSTREAM_HOST, UPSTREAM_PORT), 15
+                asyncio.open_connection(upstream_host, upstream_port), 15
             )
-            self.successful_tunnels += 1
-            tunnel_id = self.successful_tunnels
+            if is_websocket:
+                self.successful_tunnels += 1
+                tunnel_id = self.successful_tunnels
+            else:
+                tunnel_id = -1
             self.active[tunnel_id] = (client_writer, upstream_writer)
             client_writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
             await client_writer.drain()
@@ -173,13 +186,11 @@ class CountedAdapter:
 async def run_probe():
     proxy = TransientDNSFailureProxy()
     proxy_url = await proxy.start()
-    os.environ["WSS_PROXY"] = proxy_url
-    os.environ["NO_PROXY"] = ""
-    os.environ["no_proxy"] = ""
+    # Explicit fixed-proxy route is shared by REST bootstrap and WSS.
 
     with tempfile.TemporaryDirectory(prefix="luna-nobitex-dns-recovery-") as tmp:
         store = SQLiteEventStore(f"{tmp}/events.sqlite3")
-        adapter = CountedAdapter(NobitexAdapter(timeout_seconds=25))
+        adapter = CountedAdapter(NobitexAdapter(timeout_seconds=25, route=NobitexNetworkRoute(mode="fixed_proxy", proxy_url=proxy_url)))
         runtime = NobitexFeedRuntime(
             adapter=adapter,
             store=store,
