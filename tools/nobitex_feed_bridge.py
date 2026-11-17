@@ -111,12 +111,21 @@ class NobitexFeedBridge:
         self._bootstrap_baseline_timestamp_ms = baseline.timestamp_ms
         accepted_buffered = 0
         try:
-            for update in buffered_publications:
+            for buffered_item in buffered_publications:
+                if (
+                    isinstance(buffered_item, tuple)
+                    and len(buffered_item) == 3
+                ):
+                    update, event_received_ms, event_monotonic_ns = buffered_item
+                else:
+                    update = buffered_item
+                    event_received_ms = received_timestamp_ms
+                    event_monotonic_ns = received_monotonic_ns
                 if self.reconcile_buffered_publication(
                     update,
-                    received_timestamp_ms,
+                    event_received_ms,
                     allow_older=True,
-                    received_monotonic_ns=received_monotonic_ns,
+                    received_monotonic_ns=event_monotonic_ns,
                 ):
                     accepted_buffered += 1
             if pre_finalize_check is not None:
