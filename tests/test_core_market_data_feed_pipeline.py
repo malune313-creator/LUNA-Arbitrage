@@ -85,10 +85,11 @@ class FeedPipelineTests(unittest.TestCase):
 
     def test_cannot_persist_before_snapshot_reconciliation(self):
         lifecycle = syncing_feed()
-        pipeline = FeedPipeline(lifecycle, self.store)
+        isolated_store = MemoryStore()
+        pipeline = FeedPipeline(lifecycle, isolated_store)
         with self.assertRaises(InvalidFeedTransition):
             pipeline.accept_update(book(1010, 11), 1011)
-        self.assertEqual(self.store.events, [])
+        self.assertEqual(isolated_store.events, [])
 
     def test_resync_requires_new_snapshot_before_trust(self):
         self.pipeline.begin_resync()
