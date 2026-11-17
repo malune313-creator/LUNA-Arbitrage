@@ -10,11 +10,18 @@ class StreamIntegrityMonitorTests(unittest.TestCase):
         self.assertTrue(result.accepted)
         self.assertEqual(result.reason, "ok")
 
-    def test_rejects_stale_event(self):
-        monitor = StreamIntegrityMonitor(max_age_ms=500)
-        result = monitor.observe(1000, 1600, 1)
+    def test_accepts_old_book_timestamp_when_market_is_quiet(self):
+        monitor = StreamIntegrityMonitor()
+        result = monitor.observe(1000, 160000, None)
+        self.assertTrue(result.accepted)
+        self.assertFalse(result.future_dated)
+
+    def test_rejects_implausible_future_timestamp(self):
+        monitor = StreamIntegrityMonitor(max_future_skew_ms=500)
+        result = monitor.observe(1600, 1000, 1)
         self.assertFalse(result.accepted)
-        self.assertTrue(result.stale)
+        self.assertTrue(result.future_dated)
+        self.assertEqual(result.reason, "future_timestamp")
 
     def test_rejects_timestamp_regression(self):
         monitor = StreamIntegrityMonitor()
