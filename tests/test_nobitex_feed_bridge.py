@@ -95,6 +95,35 @@ class NobitexFeedBridgeTests(unittest.TestCase):
         self.assertEqual(len(self.store.events), 2)
         self.assertEqual(self.store.events[-1]["event_timestamp_ms"], 1020)
 
+    def test_trust_gate_stays_closed_until_buffered_events_are_persisted(self):
+        def inspect_before_finalize():
+            self.assertEqual(self.bridge.lifecycle.state, FeedState.SYNCING)
+            self.assertFalse(self.bridge.lifecycle.may_publish_trusted)
+            self.assertEqual(len(self.store.events), 2)
+            self.assertEqual(
+                [row["event_timestamp_ms"] for row in self.store.events],
+                [1010, 1020],
+            )
+
+        result = self.bridge.bootstrap_snapshots(
+            update(1000), update(1010), 1011,
+            buffered_publications=(update(1020, source="websocket"),),
+            pre_finalize_check=inspect_before_finalize,
+        )
+        self.assertTrue(result["trusted"])
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.LIVE_TRUSTED)
+
+    def test_failed_pre_finalize_check_never_opens_trust_gate(self):
+        with self.assertRaisesRegex(ConnectionError, "stream ended"):
+            self.bridge.bootstrap_snapshots(
+                update(1000), update(1010), 1011,
+                pre_finalize_check=lambda: (_ for _ in ()).throw(
+                    ConnectionError("stream ended during bootstrap")
+                ),
+            )
+        self.assertEqual(self.bridge.lifecycle.state, FeedState.DEGRADED)
+        self.assertFalse(self.bridge.lifecycle.may_publish_trusted)
+
     def test_equal_timestamp_different_buffered_book_fails_closed(self):
         self.bridge.bootstrap_snapshots(update(1000), update(1010), 1011)
         with self.assertRaisesRegex(ValueError, "same-timestamp"):
