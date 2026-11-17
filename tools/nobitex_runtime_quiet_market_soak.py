@@ -72,8 +72,36 @@ def discover_low_turnover_irt_market():
     if not candidates:
         raise RuntimeError("No open IRT-quoted market with valid public turnover stats")
     candidates.sort(key=lambda item: (item[0], item[1]))
-    turnover, symbol = candidates[0]
-    return symbol, str(turnover), len(candidates)
+
+    # Zero-turnover markets can be delisted, empty, or otherwise unusable.
+    # Validate a bounded shortlist against the actual public order-book API.
+    adapter = NobitexAdapter(timeout_seconds=12)
+    rejected = []
+    for turnover, symbol in candidates[:20]:
+        try:
+            snapshot = adapter.get_orderbook(symbol)
+            if not snapshot.bids or not snapshot.asks:
+                raise ValueError("order book must contain both bids and asks")
+            emit(
+                "LOW_TURNOVER_MARKET_CANDIDATE_VALIDATED",
+                symbol=symbol,
+                quote_turnover_24h=str(turnover),
+                bid_levels=len(snapshot.bids),
+                ask_levels=len(snapshot.asks),
+            )
+            return symbol, str(turnover), len(candidates), len(rejected)
+        except Exception as exc:
+            rejected.append({"symbol": symbol, "error": f"{type(exc).__name__}: {exc}"})
+            emit(
+                "LOW_TURNOVER_MARKET_CANDIDATE_REJECTED",
+                symbol=symbol,
+                reason=f"{type(exc).__name__}: {exc}",
+            )
+
+    raise RuntimeError(
+        "No valid two-sided order book found in the 20 lowest-turnover IRT markets; "
+        f"rejected={rejected}"
+    )
 
 
 def exception_chain(error):
@@ -123,7 +151,7 @@ class PublicationSuppressionAdapter:
 
 
 async def run_soak():
-    symbol, selected_turnover, candidate_count = await asyncio.to_thread(
+    symbol, selected_turnover, candidate_count, rejected_count = await asyncio.to_thread(
         discover_low_turnover_irt_market
     )
     emit(
@@ -132,6 +160,7 @@ async def run_soak():
         quote_currency="IRT",
         quote_turnover_24h=selected_turnover,
         candidate_count=candidate_count,
+        rejected_candidates=rejected_count,
     )
     with tempfile.TemporaryDirectory(prefix="luna-nobitex-quiet-soak-") as tmp:
         store = SQLiteEventStore(f"{tmp}/events.sqlite3")
