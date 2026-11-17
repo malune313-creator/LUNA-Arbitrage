@@ -1,3 +1,5 @@
+<!-- HISTORICAL STATUS: superseded for active work by docs/NOBITEX_14_STAGE_STATUS.md. This file describes an older multi-venue workstream. -->
+
 # LUNA — Connectivity Workstream: 14-Stage Status
 
 Review date: 2026-11-17
