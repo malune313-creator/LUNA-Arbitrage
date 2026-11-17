@@ -9,6 +9,7 @@ import time
 from urllib.error import HTTPError
 
 from tools.nobitex_adapter import QueueOverflowError
+from tools.nobitex_anti_entropy import NobitexAntiEntropy
 from tools.nobitex_feed_bridge import NobitexFeedBridge
 
 
@@ -38,6 +39,7 @@ class NobitexFeedRuntime:
         subscription_timeout_seconds=20.0,
         publication_timeout_seconds=None,
         reader_queue_maxsize=1000,
+        anti_entropy_interval_seconds=60.0,
         clock_ms=None,
         sleep=None,
     ):
@@ -63,6 +65,9 @@ class NobitexFeedRuntime:
         self.max_backoff_seconds = float(max_backoff_seconds)
         self.subscription_timeout_seconds = float(subscription_timeout_seconds)
         self.reader_queue_maxsize = reader_queue_maxsize
+        if isinstance(anti_entropy_interval_seconds, bool) or not isinstance(anti_entropy_interval_seconds, (int, float)) or anti_entropy_interval_seconds <= 0:
+            raise ValueError("anti_entropy_interval_seconds must be positive")
+        self.anti_entropy_interval_seconds = float(anti_entropy_interval_seconds)
         self.clock_ms = clock_ms or (lambda: time.time_ns() // 1_000_000)
         self.sleep = sleep or asyncio.sleep
         self.reconnects_used = 0
@@ -87,7 +92,7 @@ class NobitexFeedRuntime:
             raise ConnectionError("WebSocket stream ended before subscription acknowledgement")
         raise asyncio.TimeoutError("Nobitex subscription acknowledgement timed out")
 
-    async def _next_publication(self, queue, reader_done, reader_errors):
+    async def _next_publication(self, queue, reader_done, reader_errors, failure_event):
         # A transport error invalidates the entire epoch, including queued publications.
         if reader_errors:
             raise reader_errors[0]
@@ -98,8 +103,9 @@ class NobitexFeedRuntime:
 
         get_task = asyncio.create_task(queue.get())
         done_task = asyncio.create_task(reader_done.wait())
+        failure_task = asyncio.create_task(failure_event.wait())
         done, pending = await asyncio.wait(
-            {get_task, done_task},
+            {get_task, done_task, failure_task},
             return_when=asyncio.FIRST_COMPLETED,
         )
         for task in pending:
@@ -109,6 +115,8 @@ class NobitexFeedRuntime:
 
         if reader_errors:
             raise reader_errors[0]
+        if failure_event.is_set():
+            raise NobitexRuntimeError("Nobitex anti-entropy integrity failure")
         if not queue.empty():
             return queue.get_nowait()
         if reader_done.is_set():
@@ -127,7 +135,10 @@ class NobitexFeedRuntime:
         subscribed = asyncio.Event()
         reader_done = asyncio.Event()
         reader_errors = []
+        failure_event = asyncio.Event()
+        stop_anti_entropy = asyncio.Event()
         publications = asyncio.Queue(maxsize=self.reader_queue_maxsize)
+        anti_entropy_task = None
 
         def on_state(state):
             self.bridge.on_transport_event(state)
@@ -172,12 +183,36 @@ class NobitexFeedRuntime:
                 snapshot_a, snapshot_b, self.clock_ms()
             )
 
+            checker = NobitexAntiEntropy(
+                self.adapter,
+                self.bridge,
+                interval_seconds=self.anti_entropy_interval_seconds,
+                clock_ms=self.clock_ms,
+            )
+
+            def on_anti_entropy_failure(error):
+                reader_errors.append(error)
+                failure_event.set()
+
+            anti_entropy_task = asyncio.create_task(
+                checker.run(
+                    stop_anti_entropy,
+                    on_anti_entropy_failure,
+                    sleep=self.sleep,
+                ),
+                name="nobitex-anti-entropy",
+            )
+
             while True:
                 update = await self._next_publication(
-                    publications, reader_done, reader_errors
+                    publications, reader_done, reader_errors, failure_event
                 )
                 self.bridge.on_publication(update, self.clock_ms())
         finally:
+            stop_anti_entropy.set()
+            if anti_entropy_task is not None and not anti_entropy_task.done():
+                anti_entropy_task.cancel()
+                await asyncio.gather(anti_entropy_task, return_exceptions=True)
             if not reader_task.done():
                 reader_task.cancel()
             await asyncio.gather(reader_task, return_exceptions=True)
