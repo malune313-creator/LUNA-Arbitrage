@@ -1,0 +1,84 @@
+# Nobitex Engineering Increment 02 — Deterministic Route and Anti-Entropy
+
+- Date: 2026-11-17
+- Branch: test/nobitex-live-connectivity
+- Scope: one read-only public Nobitex order-book feed.
+- Validation status at commit time: pending GitHub Actions execution; do not treat the changes below as tested until the run evidence is recorded.
+
+## 1. Implemented changes
+
+### ENG-07 — Immutable network route configuration
+Added `tools/nobitex_network.py` with `NobitexNetworkRoute`:
+- `direct`: REST ProxyHandler explicitly receives an empty mapping; Centrifuge receives `proxy=None`, bypassing ambient proxy settings.
+- `fixed_proxy`: one validated HTTP/HTTPS proxy URL is passed to both urllib REST and Centrifuge WebSocket clients.
+- No proxy pool, random rotation or silent fallback.
+- Fixed proxy URL may be loaded once at process startup from `LUNA_NOBITEX_PROXY_URL`.
+- Proxy URL is excluded/redacted from repr output.
+- SOCKS URLs are deliberately rejected because the current REST urllib transport does not provide matching SOCKS support.
+
+The adapter now uses the same immutable route instance for REST and WebSocket.
+
+### ENG-08 — REST anti-entropy consistency checker
+Added `tools/nobitex_anti_entropy.py` and integrated it into the runtime:
+- Initial interval: 60 seconds, configurable for tests.
+- REST transport errors are counted and retried on the next interval; they do not by themselves declare the WebSocket dead.
+- Older REST snapshots are ignored and never roll back the local book.
+- Equal timestamp + equal content is a consistency pass.
+- Equal timestamp + different content revokes trust.
+- Newer REST timestamp + same book content advances the verified timestamp and is persisted.
+- Newer REST timestamp + different content revokes trust and forces a fresh connection epoch/bootstrap.
+- The anti-entropy task is separate from the WebSocket reader and is cancelled/awaited on teardown.
+
+### ENG-09 — Bounded adapter error signaling
+- SDK error signaling queue is now bounded to one pending fatal error.
+- Callback handlers use non-blocking first-error signaling rather than waiting on an unbounded error queue.
+- The first unconsumed failure is retained; subsequent errors cannot grow memory without bound.
+- This keeps the SDK callback path short and preserves fail-closed epoch teardown.
+
+### ENG-10 — SDK version in CI
+- Core unit and Nobitex live-probe workflows now install `centrifuge-python==0.7.0`.
+- Full transitive dependency locking remains open; this is a direct dependency pin, not yet a reproducible lockfile.
+
+## 2. Files changed in this increment
+
+- tools/nobitex_network.py
+- tools/nobitex_adapter.py
+- tools/nobitex_anti_entropy.py
+- tools/nobitex_feed_bridge.py
+- tools/nobitex_feed_runtime.py
+- tests/test_nobitex_network.py
+- tests/test_nobitex_adapter_lifecycle.py
+- tests/test_nobitex_feed_bridge.py
+- tests/test_nobitex_feed_runtime.py
+- .github/workflows/core-market-data-tests.yml
+- .github/workflows/nobitex-live-probe.yml
+
+## 3. Validation gates
+
+Pending current-branch GitHub Actions:
+1. Network route unit tests: direct bypass, fixed proxy parity, env resolution, malformed URL rejection and credential redaction.
+2. Bridge anti-entropy tests: stale REST, equal/same, newer/same, equal/different and newer/different.
+3. Runtime integration test: REST anti-entropy mismatch revokes trust while the WebSocket has no publications.
+4. Bounded SDK error queue regression tests.
+5. Existing core, adapter, lifecycle and runtime regression suites.
+6. Live public REST/WS probe using the pinned Centrifuge SDK.
+
+A green unit workflow validates deterministic behavior only. A green live REST/WS probe validates current public endpoint compatibility only; it does not prove a long quiet-market soak or production reliability.
+
+## 4. Known limitations
+
+- No canonical monotonic receive timestamp has yet been persisted.
+- `max_age_ms` remains a compatibility no-op in StreamIntegrityMonitor.
+- No immutable whole-runtime configuration schema exists yet.
+- No transitive dependency lockfile or clean package installation test exists.
+- No 10-minute quiet-market live soak or E6 sustained soak has been completed.
+- No durable incident sink, alerting or operator runbook is complete.
+
+## 5. Next work
+
+After this increment's CI passes:
+1. Add UTC + monotonic receive-time provenance end-to-end.
+2. Remove deprecated max_age_ms and migrate callers.
+3. Introduce immutable runtime configuration validation.
+4. Create dependency lock and clean-install workflow.
+5. Execute 10-minute quiet-market live soak and longer sustained recovery tests.
