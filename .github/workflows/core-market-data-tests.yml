@@ -12,6 +12,7 @@ on:
       - "tools/nobitex_feed_bridge.py"
       - "tools/nobitex_feed_runtime.py"
       - "tools/nobitex_network.py"
+      - "tools/nobitex_anti_entropy.py"
       - "tests/test_bitpin_adapter.py"
       - "tests/test_nobitex_feed_bridge.py"
       - "tests/test_nobitex_feed_runtime.py"
