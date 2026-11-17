@@ -132,6 +132,49 @@ class NobitexFeedBridge:
             self._snapshot = candidate
         return accepted
 
+    def reconcile_anti_entropy(self, rest_snapshot, received_timestamp_ms):
+        """Compare a periodic REST snapshot with the latest trusted full book.
+
+        Older REST observations never roll the book backward. Equal-time content
+        conflicts and newer divergent books revoke trust and require a new epoch.
+        A newer REST timestamp with identical content is safely persisted as a
+        verified state observation.
+        """
+        if rest_snapshot.source != "rest":
+            raise ValueError("anti-entropy snapshot must originate from REST")
+        if rest_snapshot.symbol != self.symbol:
+            raise ValueError("Nobitex symbol mismatch during anti-entropy")
+        if self.lifecycle.state != FeedState.LIVE_TRUSTED or self._snapshot is None:
+            raise RuntimeError("anti-entropy requires a trusted installed snapshot")
+
+        candidate = self._canonical(rest_snapshot)
+        current = self._snapshot
+        if candidate.timestamp_ms < current.timestamp_ms:
+            return "stale_rest"
+        if candidate.timestamp_ms == current.timestamp_ms:
+            if self._same_book(candidate, current):
+                return "consistent"
+            self.pipeline.begin_resync()
+            self._snapshot = None
+            raise OrderBookValidationError(
+                "anti-entropy found different books with equal timestamps"
+            )
+        if not self._same_book(candidate, current):
+            self.pipeline.begin_resync()
+            self._snapshot = None
+            raise OrderBookValidationError(
+                "anti-entropy found a newer REST book missing from WebSocket state"
+            )
+
+        accepted = self.pipeline.accept_update(candidate, received_timestamp_ms)
+        if not accepted:
+            self._snapshot = None
+            raise OrderBookValidationError(
+                "anti-entropy REST observation failed pipeline integrity"
+            )
+        self._snapshot = candidate
+        return "advanced_same_book"
+
     def bootstrap(self, rest_snapshot, first_publication, received_timestamp_ms):
         """Reconcile REST and first full WS publication, then establish trust."""
         if rest_snapshot.source != "rest":
