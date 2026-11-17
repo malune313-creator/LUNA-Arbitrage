@@ -187,7 +187,7 @@ async def run_probe():
             max_backoff_seconds=0.5,
             publication_timeout_seconds=PUBLICATION_TIMEOUT_SECONDS,
         )
-        runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_age_ms=180_000)
+        runtime.bridge.pipeline.integrity = StreamIntegrityMonitor(max_future_skew_ms=180_000)
         task = asyncio.create_task(runtime.run(), name="nobitex-live-tcp-recovery")
         deadline = time.monotonic() + RECOVERY_DEADLINE_SECONDS
         try:
