@@ -27,7 +27,10 @@ class FeedPipeline:
             raise TypeError("integrity must be a StreamIntegrityMonitor")
         self._snapshot_timestamp_ms = None
 
-    def install_snapshot(self, snapshot, received_timestamp_ms, reconciliation_passed):
+    def install_snapshot(
+        self, snapshot, received_timestamp_ms, reconciliation_passed,
+        received_monotonic_ns=None,
+    ):
         """Validate the REST baseline and open the trust gate after reconciliation.
 
         The caller must already have completed connect/subscribe transitions and
@@ -55,6 +58,7 @@ class FeedPipeline:
                 snapshot,
                 received_timestamp_ms,
                 connection_epoch=self.lifecycle.connection_epoch,
+                received_monotonic_ns=received_monotonic_ns,
             )
             if not persisted:
                 raise ValueError("snapshot persistence/idempotency conflict")
@@ -66,7 +70,7 @@ class FeedPipeline:
                 self.lifecycle.degrade(f"snapshot_rejected:{type(exc).__name__}")
             raise
 
-    def accept_update(self, book, received_timestamp_ms):
+    def accept_update(self, book, received_timestamp_ms, received_monotonic_ns=None):
         """Persist an integrity-accepted WebSocket book; degrade on any trust break."""
         if not self.lifecycle.may_publish_trusted:
             raise InvalidFeedTransition("feed is not LIVE_TRUSTED")
@@ -88,6 +92,7 @@ class FeedPipeline:
                 book,
                 received_timestamp_ms,
                 connection_epoch=self.lifecycle.connection_epoch,
+                received_monotonic_ns=received_monotonic_ns,
             )
             if not persisted:
                 self.lifecycle.degrade("storage_idempotency_conflict")
