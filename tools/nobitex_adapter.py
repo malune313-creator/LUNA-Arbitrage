@@ -12,6 +12,7 @@ from typing import AsyncIterator, Optional, Tuple
 from centrifuge import Client, ClientEventHandler, SubscriptionEventHandler
 
 from nobitex_orderbook_integrity import validate_order_book
+from tools.nobitex_network import NobitexNetworkRoute
 
 
 REST_BASE = "https://apiv2.nobitex.ir"
@@ -139,11 +140,22 @@ class _SubscriptionEvents(SubscriptionEventHandler):
 class NobitexAdapter:
     """Public, read-only spot market-data adapter for Nobitex."""
 
-    def __init__(self, timeout_seconds=20, queue_maxsize=DEFAULT_PUBLICATION_QUEUE_MAXSIZE):
+    def __init__(
+        self,
+        timeout_seconds=20,
+        queue_maxsize=DEFAULT_PUBLICATION_QUEUE_MAXSIZE,
+        route=None,
+    ):
         if isinstance(queue_maxsize, bool) or not isinstance(queue_maxsize, int) or queue_maxsize < 1:
             raise ValueError("queue_maxsize must be a positive integer")
-        self.timeout_seconds = timeout_seconds
+        if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        self.timeout_seconds = float(timeout_seconds)
         self.queue_maxsize = queue_maxsize
+        self.route = route or NobitexNetworkRoute(mode="direct")
+        if not isinstance(self.route, NobitexNetworkRoute):
+            raise TypeError("route must be a NobitexNetworkRoute")
+        self._rest_opener = self.route.build_rest_opener()
 
     def get_orderbook(self, symbol="BTCIRT"):
         symbol = symbol.upper()
@@ -155,7 +167,7 @@ class NobitexAdapter:
                 "User-Agent": "ReadOnly-Nobitex-Adapter/1.0",
             },
         )
-        with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
+        with self._rest_opener.open(request, timeout=self.timeout_seconds) as response:
             if response.status != 200:
                 raise RuntimeError(f"Nobitex REST returned HTTP {response.status}")
             payload = json.loads(response.read().decode("utf-8"))
@@ -177,6 +189,7 @@ class NobitexAdapter:
             WEBSOCKET_URL,
             events=_ClientEvents(errors),
             use_protobuf=False,
+            proxy=self.route.centrifuge_proxy,
         )
         subscription_events = _SubscriptionEvents(symbol, queue, errors)
         subscription = client.new_subscription(
