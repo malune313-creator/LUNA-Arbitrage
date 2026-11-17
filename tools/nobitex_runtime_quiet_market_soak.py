@@ -63,6 +63,9 @@ class PublicationSuppressionAdapter:
                 emit("FIRST_PUBLICATION_SUPPRESSED", symbol=symbol)
             # Deliberately do not yield: the runtime receives no WS book updates.
             # SDK ping/pong and transport supervision continue inside the client.
+        if False:
+            # Keep this method an async generator while forwarding no updates.
+            yield None
 
 
 async def run_soak():
