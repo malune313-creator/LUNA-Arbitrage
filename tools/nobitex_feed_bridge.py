@@ -188,7 +188,9 @@ class NobitexFeedBridge:
                 "anti-entropy found a newer REST book missing from WebSocket state"
             )
 
-        accepted = self.pipeline.accept_update(candidate, received_timestamp_ms)
+        accepted = self.pipeline.accept_update(
+            candidate, received_timestamp_ms, received_monotonic_ns
+        )
         if not accepted:
             self._snapshot = None
             raise OrderBookValidationError(
