@@ -1,6 +1,6 @@
 # LUNA — Connectivity Workstream: 14-Stage Status
 
-Review date: 2026-11-14
+Review date: 2026-11-17
 Approved scope: independent Public and Authenticated read-only data paths for Nobitex, Bitpin, and Ramzinex only; authenticated market-data capability must be verified per venue.
 
 ## Current verified baseline
@@ -336,3 +336,22 @@ The 91-test result above is the historical result for the earlier runtime increm
 - This is a controlled local proxy process-loss/restart simulation, not proof of every production proxy supervisor, container/host crash, DNS resolver failure, ISP/NAT or remote exchange outage.
 - Authoritative DNS failure, queue-pressure recovery, sustained E6 soak, quantified recovery SLOs and full deployment behavior remain unverified.
 - CON-001 and CON-005 remain IN PROGRESS. The Nobitex work package and Phase 1 remain open.
+
+
+## Live Nobitex transient DNS-failure recovery — 2026-11-17
+
+### Fault model and scope
+- Added `tools/nobitex_runtime_dns_recovery_probe.py` and `.github/workflows/nobitex-dns-recovery.yml`.
+- The public read-only probe injects one transient `socket.gaierror(EAI_AGAIN)` at the local HTTP CONNECT proxy's upstream name-resolution boundary for `ws.nobitex.ir:443`. TLS remains end-to-end; the proxy does not intercept exchange payloads.
+- After the one injected resolver error, the proxy uses normal upstream resolution. The actual Nobitex runtime must retry, obtain a fresh REST snapshot, establish a new WS tunnel/subscription, reconcile a real publication and return to `LIVE_TRUSTED`.
+
+### Diagnosis and verification
+- First run failed before testing recovery because the probe's CONNECT parser used incorrectly escaped CRLF byte literals. The proxy waited for the wrong delimiter and the runtime exhausted retries. The source was corrected to parse `b"\\r\\n\\r\\n"`; the injected failure now returns an explicit HTTP 502 CONNECT response.
+- Workflow: https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/43869984796 — **SUCCESS**.
+- Commit: `744b49bd01e11a096402a680637cedf4e4eec21d`.
+- Inspected job logs show one injected `EAI_AGAIN` for `ws.nobitex.ir`, a subsequent successful CONNECT tunnel, a second runtime stream attempt and tunnel, then `LIVE_TRUSTED` at `connection_epoch=2`, one reconnect, one persisted canonical event, `success=true` and exit code 0.
+- Evidence: **E5 — controlled transient DNS-resolution failure at the local proxy upstream resolver boundary, followed by live runtime/bridge/pipeline recovery**.
+
+### Scope limitation and remaining gate
+- This is not an authoritative DNS-server outage, host operating-system resolver failure, DNS cache poisoning/expiry test, or proof of all DNS/network failure modes. The injected exception occurs at the probe's local proxy resolver boundary.
+- Queue-pressure/overflow recovery, sustained E6 soak, quantified operational SLOs and production proxy/container supervision remain unverified. CON-001 and CON-005 remain IN PROGRESS; Phase 1 and the Nobitex work package are not complete.
