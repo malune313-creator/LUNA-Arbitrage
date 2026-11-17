@@ -155,7 +155,11 @@ class NobitexFeedRuntime:
             try:
                 async for update in iterator:
                     try:
-                        publications.put_nowait(update)
+                        publications.put_nowait((
+                            update,
+                            self.clock_ms(),
+                            self.clock_monotonic_ns(),
+                        ))
                     except asyncio.QueueFull:
                         raise QueueOverflowError(
                             "runtime publication buffer overflow; snapshot resync required"
@@ -230,11 +234,11 @@ class NobitexFeedRuntime:
             )
 
             while True:
-                update = await self._next_publication(
+                update, received_ms, received_monotonic_ns = await self._next_publication(
                     publications, reader_done, reader_errors, failure_event
                 )
                 self.bridge.on_publication(
-                    update, self.clock_ms(), self.clock_monotonic_ns()
+                    update, received_ms, received_monotonic_ns
                 )
         finally:
             stop_anti_entropy.set()
