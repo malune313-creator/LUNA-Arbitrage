@@ -56,8 +56,9 @@ class NobitexFeedBridgeTests(unittest.TestCase):
         self.assertTrue(result["trusted"])
         self.assertTrue(result["first_publication_persisted"])
         self.assertEqual(self.bridge.lifecycle.state, FeedState.LIVE_TRUSTED)
-        self.assertEqual(len(self.store.events), 1)
-        self.assertEqual(self.store.events[0]["venue"], "nobitex")
+        self.assertEqual(len(self.store.events), 2)
+        self.assertEqual(self.store.events[0]["payload"]["source"], "rest")
+        self.assertEqual(self.store.events[1]["venue"], "nobitex")
 
     def test_equal_timestamp_identical_book_is_reconciled_without_duplicate_write(self):
         result = self.bridge.bootstrap(
@@ -67,7 +68,8 @@ class NobitexFeedBridgeTests(unittest.TestCase):
         )
         self.assertTrue(result["trusted"])
         self.assertFalse(result["first_publication_persisted"])
-        self.assertEqual(self.store.events, [])
+        self.assertEqual(len(self.store.events), 1)
+        self.assertEqual(self.store.events[0]["payload"]["source"], "rest")
 
     def test_older_first_publication_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "older than REST"):
