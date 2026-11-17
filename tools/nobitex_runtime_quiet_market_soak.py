@@ -39,8 +39,8 @@ def emit(stage, **fields):
 
 def book_fingerprint(snapshot):
     return (
-        tuple((level.price, level.quantity) for level in snapshot.bids),
-        tuple((level.price, level.quantity) for level in snapshot.asks),
+        tuple((str(level[0]), str(level[1])) for level in snapshot.bids),
+        tuple((str(level[0]), str(level[1])) for level in snapshot.asks),
     )
 
 
