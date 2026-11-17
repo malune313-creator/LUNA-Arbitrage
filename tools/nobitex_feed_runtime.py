@@ -183,6 +183,18 @@ class NobitexFeedRuntime:
                 snapshot_a, snapshot_b, self.clock_ms()
             )
 
+            # Only publications already buffered when Snapshot B completed are
+            # eligible for older-than-baseline discard. New arrivals after this
+            # boundary must be strictly newer or the live stream is resynchronized.
+            buffered_count = publications.qsize()
+            for _ in range(buffered_count):
+                update = publications.get_nowait()
+                self.bridge.reconcile_buffered_publication(
+                    update, self.clock_ms(), allow_older=True
+                )
+            if reader_errors:
+                raise reader_errors[0]
+
             checker = NobitexAntiEntropy(
                 self.adapter,
                 self.bridge,
