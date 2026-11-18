@@ -36,9 +36,9 @@ jobs:
         run: python -m pip install -r requirements-nobitex.txt
       - name: Run deterministic soak-wrapper regression
         env:
-          PYTHONPATH: .
+          PYTHONPATH: .:tools
         run: python -m unittest tests.test_nobitex_live_publication_soak -v
       - name: Run ten-minute sustained live-publication soak
         env:
-          PYTHONPATH: .
+          PYTHONPATH: .:tools
         run: python tools/nobitex_runtime_live_publication_soak.py
