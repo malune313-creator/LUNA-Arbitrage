@@ -157,7 +157,7 @@ Do not call any of the following in this work package:
 
 ### 5.1 Connection
 
-- Production WebSocket: `wss://ws.nobitex.ir/connection/websocket`
+- Production WebSocket: `wss://wss.nobitex.ir/connection/websocket` (latest official API-news announcement; the older `ws.nobitex.ir` address is reported disabled)
 - Test WebSocket: `wss://testnetws.nobitex.ir/connection/websocket`
 - Protocol: Centrifugo-based.
 - Obtain JWT from `GET /auth/ws/token/` using API Key READ authentication.
@@ -202,6 +202,8 @@ Official connection documentation states:
 - Up to 450 channels per client connection.
 - Direct clients must reply to server ping with empty pong within 20 seconds; official Centrifugo SDKs manage ping/pong.
 - `delta: fossil` is supported when using official SDKs; do not enable it in a custom client unless Fossil decoding/recovery is implemented.
+
+Important endpoint correction: the official Nobitex API News channel announced that `wss://wss.nobitex.ir/connection/websocket` is the new WebSocket address and that the previous address is disabled. The legacy documentation/source code still references `wss://ws.nobitex.ir/connection/websocket`; treat the current adapter constant as stale and update it only in a dedicated code package after a controlled endpoint smoke test.
 
 The reviewed docs do not establish a private event replay guarantee, a durable cursor contract, or an exchange-level monotonic sequence for private account events. Therefore:
 - Do not treat transport offsets as exchange sequence IDs.
