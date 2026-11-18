@@ -121,9 +121,9 @@ See docs/NOBITEX_ENGINEERING_INCREMENT_01.md for source files, evidence levels a
 | ID | Priority | Issue | Required next action |
 |---|---|---|---|
 | NOB-ENG-007 | Resolved | Shared fixed REST/WS route and all five controlled live fault probes pass | Retain regression coverage; no further action for this defect |
-| NOB-ENG-008 | High | Anti-entropy implementation exists but current CI/soak evidence is pending | Pass mismatch tests and run quiet-market live soak |
-| NOB-ENG-009 | High | Ten-minute publication-suppressed soak has not passed. BTCIRT changed during suppression; GRVTIRT had empty bids; PNUTIRT changed during suppression; latest run 44133500616 found no two-sided IRT candidate unchanged for 120 seconds (10 candidates sampled) | Do not weaken integrity checks. Evaluate a separate sustained live-publication soak as a distinct test, and/or expand candidate discovery to another quote-currency group while comparing turnover only within the same quote currency |
-| NOB-ENG-010 | Medium | UTC and monotonic receive clocks now persist in event payload; validation pending | Pass ingestion/pipeline tests and controlled clock-skew test |
+| NOB-ENG-008 | High | Anti-entropy implementation and deterministic mismatch/quiet-market runtime tests exist; sustained live-publication REST reconciliation passed once | Expand mismatch regression matrix and retain repeated live evidence |
+| NOB-ENG-009 | High | Publication-suppressed ten-minute soak remains unproven: live IRT books changed during the stability preflight. Separate sustained live-publication soak passed in run 44313200221 | Keep quiet-market/suppressed validation distinct; do not weaken integrity checks; if retained, discover stable candidates across quote currencies without mixing turnover units |
+| NOB-ENG-010 | Medium | UTC and monotonic receive clocks persist; deterministic future-skew and receive-clock tests exist; controlled wall-clock jump under live load remains open | Add explicit wall-clock-jump/monotonic-age regression and validate receive-time provenance under reconnect/queue pressure |
 | NOB-ENG-011 | Medium | Version-pinned dependency file added: centrifuge-python 0.7.0, protobuf 7.36.2, websockets 17.4; hash-locked requirements and clean package install remain open | Add hashes/platform-aware lock and clean install/package test |
 | NOB-ENG-013 | Medium | Runtime configuration is spread across constructor defaults | Implement immutable config schema and startup validation |
 | NOB-ENG-014 | Medium | No clean install/package manifest or complete deployment runbook | Create reproducible package, dependency lock, runbook and rollback procedure |
@@ -187,3 +187,31 @@ Deterministic wrapper regression tests cover unchanged forwarding of every updat
 Workflow run `44313048999` failed in its deterministic wrapper-test step before the ten-minute network soak started. The traceback showed `tools/nobitex_adapter.py` importing the sibling module `nobitex_orderbook_integrity` as a top-level module, while the new workflow exposed only the repository root on `PYTHONPATH`. This is a test-runner import-path/configuration defect, not a Nobitex REST/WS failure and not evidence about live feed behavior.
 
 Correction: the workflow now sets `PYTHONPATH=.:tools` for both the deterministic test and the live soak. The workflow must be rerun and its new result inspected; validation remains pending.
+
+
+## 2I. Sustained live-publication soak passed (2026-11-18)
+
+Workflow run `44313200221` completed successfully on commit `0177056bda14611a9257d9bfa7036a7a53bf3e96`.
+
+Observed evidence from the job log:
+- Runtime remained `LIVE_TRUSTED` for 600.66 seconds after bootstrap.
+- One WebSocket stream attempt; no reconnect.
+- 1,126 validated WebSocket full-book publications were forwarded and 1,126 canonical events were persisted.
+- 11/11 REST calls succeeded; zero REST failures.
+- Nine successful periodic anti-entropy checks (60-second interval).
+- Runtime task remained alive at completion.
+- The three deterministic wrapper regression tests passed before the live soak.
+
+Interpretation: one successful ten-minute sustained live-publication integration run for BTCIRT, under the tested GitHub Actions network and market conditions. This is positive evidence for sustained REST/WS reconciliation and persistence, but not a production SLO, repeated-run reliability claim, quiet-market certification, or long-duration resilience result.
+
+NOB-ENG-009 remains OPEN specifically for the separate publication-suppressed/quiet-market live diagnostic. The successful sustained live-publication soak does not close that requirement.
+
+## 2J. Updated validation and next actions (2026-11-18)
+
+- Sustained live-publication soak: `PASS` (one 10-minute run; metrics above).
+- Wrapper deterministic regression: `PASS` (3 tests).
+- Existing runtime regression includes anti-entropy divergence fail-closed, quiet-market persistence, queue overflow forcing a fresh connection epoch, reconnect budget exhaustion and reconnect recovery.
+- Existing integrity regression includes future-dated timestamp rejection, timestamp regression, duplicates and sequence-gap policy.
+- Remaining high-value validation: controlled wall-clock jump while monotonic receive-age remains stable; queue-pressure burst/overflow at adapter boundary; repeat the ten-minute soak to assess run-to-run stability; expand anti-entropy mismatch matrix.
+- Publication-suppressed soak remains distinct and unresolved.
+- No private API, account operations, order placement or trading was added. `main` remains untouched.
