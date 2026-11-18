@@ -180,3 +180,10 @@ Deterministic wrapper regression tests cover unchanged forwarding of every updat
 3. Continue NOB-ENG-008 anti-entropy mismatch regression coverage, then NOB-ENG-010 clock-skew/receive-time validation.
 4. Address NOB-ENG-011 through NOB-ENG-014: hash-locked dependencies, clean install/package, immutable runtime configuration, deployment and rollback runbooks.
 5. Proceed to measured optimization, integration soak and release gates only after the preceding evidence is reviewed.
+
+
+## 2H. First sustained live-publication workflow attempt — import-path failure (2026-11-18)
+
+Workflow run `44313048999` failed in its deterministic wrapper-test step before the ten-minute network soak started. The traceback showed `tools/nobitex_adapter.py` importing the sibling module `nobitex_orderbook_integrity` as a top-level module, while the new workflow exposed only the repository root on `PYTHONPATH`. This is a test-runner import-path/configuration defect, not a Nobitex REST/WS failure and not evidence about live feed behavior.
+
+Correction: the workflow now sets `PYTHONPATH=.:tools` for both the deterministic test and the live soak. The workflow must be rerun and its new result inspected; validation remains pending.
