@@ -152,3 +152,31 @@ The latest workflow completed with `failure`. The 120-second market-stability pr
 Interpretation: this does not demonstrate a transport failure or an anti-entropy implementation defect. It demonstrates that the selected live IRT market set did not provide a sufficiently stable book for a publication-suppressed test window. The test correctly refused to suppress updates against a changing book. NOB-ENG-009 remains OPEN. Do not label this run as a soak pass, and do not relax order-book equality, freshness, or trust-revocation rules to obtain a green workflow.
 
 Next investigation: assess a separate ten-minute live-publication soak in which WS book updates are forwarded normally and REST anti-entropy is checked against the evolving local book. This validates sustained transport/feed operation, not quiet-market behavior. If retaining the publication-suppressed test, expand market discovery to other quote-currency groups only with turnover comparisons isolated per quote currency; do not compare raw RLS and USDT turnover values.
+
+
+## 2F. Separate sustained live-publication soak added (2026-11-18)
+
+A distinct workflow and probe have been added:
+- `tools/nobitex_runtime_live_publication_soak.py`
+- `.github/workflows/nobitex-live-publication-soak.yml`
+- `tests/test_nobitex_live_publication_soak.py`
+
+Test contract:
+- Uses the fixed, liquid `BTCIRT` public market; it does not require a 120-second unchanged-book preflight.
+- Performs the normal two-snapshot REST + WebSocket bootstrap.
+- Forwards every validated WebSocket publication unchanged to the runtime; no publication suppression or mutation.
+- Runs for ten minutes with 60-second REST anti-entropy checks and requires at least eight successful checks.
+- Requires one WebSocket stream attempt, at least one forwarded publication, zero REST failures, a live runtime task, persisted canonical events, and uninterrupted `LIVE_TRUSTED` state.
+- Remains public/read-only. No private API, account access, order placement or trading is introduced.
+
+This is intentionally a separate test from the publication-suppressed diagnostic. A pass would support sustained live feed/REST reconciliation under the observed market activity; it would not prove quiet-market tolerance, a production SLO, or long-term availability. The original publication-suppressed workflow and its fail-closed behavior remain unchanged.
+
+Deterministic wrapper regression tests cover unchanged forwarding of every update, accurate REST counters, and propagation of stream failures. The live workflow is triggered by the new branch commits; its result must be inspected before this work can be marked validated.
+
+## 2G. Engineering sequence update
+
+1. Await and inspect the new sustained live-publication soak workflow; diagnose any REST/WS reconciliation mismatch from the logs without weakening integrity checks.
+2. Keep NOB-ENG-009 open until the publication-suppressed diagnostic is either supported by a valid stable market window or formally classified as unsuitable for a live-changing book. Do not substitute a sustained live-publication pass for quiet-market evidence.
+3. Continue NOB-ENG-008 anti-entropy mismatch regression coverage, then NOB-ENG-010 clock-skew/receive-time validation.
+4. Address NOB-ENG-011 through NOB-ENG-014: hash-locked dependencies, clean install/package, immutable runtime configuration, deployment and rollback runbooks.
+5. Proceed to measured optimization, integration soak and release gates only after the preceding evidence is reviewed.
