@@ -1,0 +1,44 @@
+name: Nobitex Ten-Minute Sustained Live-Publication Soak
+
+on:
+  push:
+    branches:
+      - test/nobitex-live-connectivity
+    paths:
+      - "requirements-nobitex.txt"
+      - "tools/nobitex_runtime_live_publication_soak.py"
+      - "tools/nobitex_adapter.py"
+      - "tools/nobitex_feed_runtime.py"
+      - "tools/nobitex_feed_bridge.py"
+      - "tools/nobitex_anti_entropy.py"
+      - "core_market_data/**"
+      - "tests/test_nobitex_live_publication_soak.py"
+      - ".github/workflows/nobitex-live-publication-soak.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sustained-live-publication-soak:
+    name: Ten-minute public REST/WS live-publication soak
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned public WebSocket SDK
+        run: python -m pip install -r requirements-nobitex.txt
+      - name: Run deterministic soak-wrapper regression
+        env:
+          PYTHONPATH: .
+        run: python -m unittest tests.test_nobitex_live_publication_soak -v
+      - name: Run ten-minute sustained live-publication soak
+        env:
+          PYTHONPATH: .
+        run: python tools/nobitex_runtime_live_publication_soak.py
