@@ -1,6 +1,7 @@
 # NOB-01 — Nobitex Endpoint & Channel Contract Registry
 
-- Review date: 2026-11-18
+- Review date: 2026-11-19
+- Official source snapshot: `nobitex/docs-api@master` tree `d5330f026fda422f4f7c4ac3b8f1c8e9be3ee681`
 - Scope: Nobitex only; public market data and private account data (READ-only)
 - Working branch: `test/nobitex-live-connectivity`
 - Status: `IMPLEMENTED BUT NOT VALIDATED` (official-doc inventory drafted; not contract-tested)
@@ -31,9 +32,9 @@ Base URL shown in official examples: `https://apiv2.nobitex.ir`.
 |---|---|---|---|---:|---|---|
 | PUB-OB3 | GET | `/v3/orderbook/:symbol` | None | 300/min | PARTIAL | Specific market or `all`; response schema/timestamp semantics need field-level extraction. |
 | PUB-DEPTH | GET | `/v2/depth/:symbol` | None | 300/min | PARTIAL | Depth-chart data; distinct from v3 orderbook. |
-| PUB-TRADES | GET | `/v2/trades/:symbol` | None | 60/min | PARTIAL | Up to 20 latest trades; `all` unsupported. |
+| PUB-TRADES | GET | `/v2/trades/:symbol` | None | 60/min | PARTIAL | Official example returns `status` and `trades[]` with `time` (Unix ms), `price`, `volume`, `type`; exact sample shows 20 latest; `all` unsupported. |
 | PUB-STATS | GET | `/market/stats` | None | 20/min | PARTIAL | Optional `srcCurrency`, `dstCurrency`; both omitted returns all markets. Global Binance stats are deprecated. |
-| PUB-OHLC | GET | `/market/udf/history` | None | 60/min | PARTIAL | UDF format; max 500 candles/request; 1/5/15/30-minute candles documented for last 7 days; paging via `page`. |
+| PUB-OHLC | GET | `/market/udf/history` | None | Not stated in the source section | PARTIAL | UDF arrays `s,t,o,h,l,c,v`; `from`/`to` are Unix seconds; `countback` takes precedence over `from`; max 500 candles/request; `page` supports paging; supported resolutions include 1/5/15/30m, 60/180/240/360/720m and D/2D/3D. |
 
 Official references:
 - https://apidocs.nobitex.ir/market_data/اطلاعات-بازار
@@ -50,11 +51,11 @@ Base URL: `https://apiv2.nobitex.ir`. API Key permission must be exactly `READ`.
 | ID | Method | Path | Published limit | Status | Notes |
 |---|---|---|---:|---|---|
 | PRIV-PROFILE | GET | `/users/profile` | Not stated | PARTIAL | Use only if required for `websocketAuthParam`; minimize response and discard unrelated PII. |
-| PRIV-WALLETS | POST | `/users/wallets/list` | 20/min | PARTIAL | Read-only despite POST; exact allowlist required. |
+| PRIV-WALLETS | GET | `/users/wallets/list` | 20 per 2 minutes | PARTIAL | Read-only GET; response `wallets[]` includes currency, balance, blockedBalance and activeBalance. Avoid using depositAddress/depositInfo fields; they are not required for this project. |
 | PRIV-BALANCE | POST | `/users/wallets/balance` | 60/2min | PARTIAL | Read-only despite POST; one currency wallet balance. |
 | PRIV-ORDER-STATUS | POST | `/market/orders/status` | 300/min | PARTIAL | Lookup by `id` or `clientOrderId`; id takes precedence; clientOrderId search limited to open statuses. |
 | PRIV-ORDERS | GET | `/market/orders/list` | 30/min | PARTIAL | Default page size 100; max 1000; do not combine `page` and `fromId`. |
-| PRIV-TRADES | GET | `/market/trades/list` | 30/min | PARTIAL | Spot trade history for last 180 days; default page size 30; max 500; max page 100; src/dst filters must be paired. |
+| PRIV-TRADES | GET | `/market/trades/list` | 30/min | PARTIAL | Current docs-api master describes last 3 days; response `trades[]` + `hasNext`; fields include id, orderId, market, timestamp (ISO-8601), type, price, amount, total, fee. src/dst filters must be paired. Retention/page-size claims from older research require re-verification. |
 | PRIV-WS-TOKEN | GET | `/auth/ws/token/` | Numeric limit not stated | PARTIAL | Requires READ; JWT valid 1200 seconds; token distinct from websocketAuthParam. |
 | PRIV-TX-HISTORY | GET | `/users/transactions-history` | 60/hour | BLOCKED-OPTIONAL | Not initial P0; requires separate scope approval and field-level review. |
 
@@ -77,7 +78,7 @@ Official references:
 |---|---|---|---|---|
 | WS-PUB-OB | `public:orderbook-{MARKET_SYMBOL}` | Public | Publishes only on book changes; seed from REST v3 before subscribing; uppercase symbols. | VERIFIED-DOC |
 | WS-PRIV-ORDERS | `private:orders#{websocketAuthParam}` | JWT + websocketAuthParam | User order events. | PARTIAL |
-| WS-PRIV-TRADES | `private:trades#{websocketAuthParam}` | JWT + websocketAuthParam | User trade events; use `time`, not deprecated `timestamp`. | PARTIAL |
+| WS-PRIV-TRADES | `private:trades#{websocketAuthParam}` | JWT + websocketAuthParam | User trade events; message schema in current official docs uses ISO-8601 `timestamp`; do not rename it to `time` without a separately verified newer contract. | PARTIAL |
 
 The WebSocket overview also lists public trades, OHLC and market-status channels; exact channel names and payload contracts must be extracted before implementation.
 
@@ -90,7 +91,7 @@ Current official connection page lists:
 - Official Centrifugo SDK manages ping/pong.
 - Fossil delta is documented with official SDKs; do not enable it with a non-SDK client unless Fossil decoding/recovery is implemented.
 
-Hostname discrepancy: an earlier API-news notice recorded in project research was interpreted as announcing `wss://wss.nobitex.ir/connection/websocket`, while the currently accessible official connection page lists `wss://ws.nobitex.ir/connection/websocket`. Do not change the production constant based on stale code or this discrepancy alone. Re-check the latest official announcement and perform a controlled unauthenticated connection smoke test before accepting the hostname.
+Hostname discrepancy: the current official `nobitex/docs-api` master source (`source/includes/_websocket.md`, blob `f0275ec0cee4d7f5c79027aa20c6b75951a7b8cc`) explicitly lists `wss://ws.nobitex.ir/connection/websocket`, matching the adapter. An earlier API-news notice recorded in project research was interpreted as announcing `wss://wss.nobitex.ir/connection/websocket`. The docs-api source alone does not prove that no later operational announcement superseded it. Keep code unchanged until the latest API-news notice is checked and a controlled unauthenticated smoke test succeeds.
 
 Official references:
 - https://apidocs.nobitex.ir/websocket/وب-سوکت
@@ -124,6 +125,80 @@ Source inspection on the working branch found:
 - Full public endpoint inventory and private/public response schemas are not yet contract-tested.
 
 These are source-inspection findings only. No tests were run and no code was changed while drafting this registry.
+
+## 7A. Corrections from source-level extraction (2026-11-19)
+
+The previous draft contained contract inaccuracies. The official source files now inspected directly are:
+- `source/includes/_market_data.md` blob `e5245cf0c29b166b31283d09277b223fed2869fc`
+- `source/includes/_market_trade.md` blob `d441aa3c5dd1fc57135de14f589b9f4d8d781931`
+- `source/includes/_user_data.md` blob `060b3e84a7e743bd6066d2314992108e0a22bcd1`
+- `source/includes/_websocket.md` blob `f0275ec0cee4d7f5c79027aa20c6b75951a7b8cc`
+
+Corrections:
+1. `/users/wallets/list` is documented as GET, not POST; limit is 20 requests per 2 minutes.
+2. `/users/wallets/balance` is documented as POST and returns `balance` as a string; source recommends fixed-precision arithmetic.
+3. The private trades REST section in current docs-api master describes the last 3 days, not the 180-day retention in the previous draft. Treat retention as unresolved until newer API docs establish it.
+4. Private trade WebSocket example uses `timestamp` as an ISO-8601 string. Previous draft's `time` statement was incorrect for this channel.
+5. Profile response contains extensive PII and bank details. It must not be stored or logged. Extract only `websocketAuthParam` in-memory if strictly required; profile method presentation is inconsistent (curl/contract says GET while an HTTPie example says POST), so contract-test or obtain clarification before enabling this call.
+6. The docs-api master WebSocket page confirms `wss://ws.nobitex.ir/connection/websocket`; the separate API-news hostname discrepancy remains an operational verification item.
+7. The old docs-api examples use legacy `Authorization: Token` examples. They are not authority for the new API-key authentication flow. New API-key signing must be implemented only against the dedicated current API-key guide; never mix legacy token auth and API-key signing.
+
+## 7B. Additional field-level schemas extracted
+
+### PUB-OB3
+- Success envelope: `status="ok"`.
+- `lastUpdate`: integer Unix milliseconds.
+- `lastTradePrice`: string monetary value.
+- `asks`, `bids`: arrays of `[price_string, amount_string]` tuples.
+- `/all` returns a market-keyed map; validate each market independently.
+
+### PUB-TRADES
+- Success envelope: `status="ok"`; `trades` array.
+- Each trade: `time` integer Unix milliseconds, `price` string, `volume` string, `type` (`buy`/`sell`).
+
+### PUB-STATS
+- Success envelope: `status="ok"`; `stats` keyed by market.
+- Monetary/volume fields are strings; `isClosed` boolean; `dayChange` string.
+- Do not consume deprecated `global` Binance data.
+
+### PUB-OHLC
+- Response is UDF shape: `s`, `t[]`, `o[]`, `h[]`, `l[]`, `c[]`, `v[]`.
+- `t[]` is Unix seconds; OHLCV numeric arrays are documented as numbers. Convert to Decimal from their original JSON token/string representation where feasible; never perform financial arithmetic in binary float.
+- `s` may be `ok`, `no_data`, or `error`; handle each explicitly.
+
+### PRIV-WALLETS
+- Success envelope: `status="ok"`; `wallets[]`.
+- `balance`, `blockedBalance`, `activeBalance` are monetary strings in examples; optional integer fiat-conversion fields exist.
+- Do not ingest/store address and deposit metadata for this project.
+
+### PRIV-BALANCE
+- Request body: `{ "currency": "<currency>" }`.
+- Response: `status="ok"`, `balance` string.
+
+### PRIV-ORDERS
+- Success envelope: `status="ok"`; `orders[]`.
+- Important fields include `id`, `type`, `execution`, `status`, `srcCurrency`, `dstCurrency`, `price`, `amount`, `matchedAmount`, `averagePrice`, `fee`, `created_at`, `clientOrderId`.
+- Status filters include `all`, `open`, `done`, `close`; legacy `active`/`undone` are not supported.
+- Default page size 100; max 1000; `page` and `fromId` cannot be combined; `fromId` mode supports `pageSize`.
+
+### PRIV-ORDER-STATUS
+- Read-only POST body requires at least one of `id` or `clientOrderId`; `id` takes precedence.
+- Response envelope `status="ok"`, object `order`.
+- `clientOrderId` is documented as experimental and only searches open/active/inactive orders.
+
+### PRIV-TRADES
+- Success envelope: `status="ok"`; `trades[]`; `hasNext` boolean.
+- Trade fields include `id`, `orderId`, `market`, ISO-8601 `timestamp`, `type`, `price`, `amount`, `total`, `fee`.
+- Both `srcCurrency` and `dstCurrency` filters must be provided together or both omitted.
+
+### WS-PRIV-ORDERS
+- Message includes `orderId`, `eventTime` (Unix ms), `lastFillTime` (Unix ms, nullable), `status`, `side`, `orderType`, `marketType`, `amount`, `filledAmount`, `avgFilledPrice`, `fee`, and nullable last-trade fields.
+- Monetary fields are strings in examples. Validate nullable fields and enums strictly.
+
+### WS-PRIV-TRADES
+- Message includes `id`, `orderId`, `srcCurrency`, `dstCurrency`, ISO-8601 `timestamp`, `type`, `price`, `amount`, `total`, `fee`.
+- Use `id` for deduplication only after verifying uniqueness/scope semantics; do not assume replay ordering.
+
 
 ## 8. NOB-01 acceptance criteria
 
