@@ -20,6 +20,7 @@ on:
       - "tests/test_nobitex_adapter.py"
       - "tests/test_nobitex_adapter_lifecycle.py"
       - "tests/test_nobitex_network.py"
+      - "tests/test_nobitex_anti_entropy.py"
       - "tests/test_core_market_data*.py"
       - ".github/workflows/core-market-data-tests.yml"
   workflow_dispatch:
@@ -52,3 +53,4 @@ jobs:
           PYTHONPATH=tools:. python -m unittest discover -s tests -p 'test_nobitex_adapter.py' -v
           PYTHONPATH=tools:. python -m unittest discover -s tests -p 'test_nobitex_adapter_lifecycle.py' -v
           PYTHONPATH=tools:. python -m unittest discover -s tests -p 'test_nobitex_network.py' -v
+          PYTHONPATH=tools:. python -m unittest discover -s tests -p 'test_nobitex_anti_entropy.py' -v
