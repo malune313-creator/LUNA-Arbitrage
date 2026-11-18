@@ -1,6 +1,6 @@
 # LUNA — Nobitex Public Connectivity: 14-Stage Active Status
 
-- Review date: 2026-11-17
+- Review date: 2026-11-18
 - Active branch: test/nobitex-live-connectivity
 - Approved scope: Nobitex public market-data only, REST + WebSocket, one fixed route.
 - Excluded: Bitpin, Ramzinex, authenticated/private routes, account operations and trading/write operations.
@@ -17,8 +17,8 @@
 | 6 | Modeling | COMPLETE — v0.1 | Bootstrap ordering, lifecycle, failure transitions, anti-entropy and task ownership modeled |
 | 7 | Architecture Design | COMPLETE — PROPOSAL v0.1 | Module boundaries, interfaces, task ownership, network topology and observability designed |
 | 8 | Engineering | IN PROGRESS | Increment 02 route, anti-entropy, bounded error signaling, dual receive clocks, strict live ordering and atomic bootstrap trust gate implemented |
-| 9 | Validation | PARTIAL — LIVE FAULT MATRIX PASS | Deterministic CI: 129 passed on run 44104230294. All five controlled live fault scenarios now pass through the explicit fixed proxy: connect delay, local transient DNS injection, half-open stream, proxy process loss and three consecutive TCP cuts. Full current-branch deterministic suite and sustained soak remain pending |
-| 10 | Problem Diagnosis & Resolution | IN PROGRESS | Probe route bypass was corrected; four scenarios pass. TCP recovery still stops with OrderBookValidationError before completing all three cuts. A cause-chain diagnostic was added to the TCP probe; rerun pending |
+| 9 | Validation | PARTIAL — LIVE FAULT MATRIX PASS | Core CI: 129 passed (run 44132408183); full Nobitex live-probe suite: 138 passed (run 44132448728). All five controlled live fault scenarios pass (runs 44132421989, 44132430587, 44132441742, 44132457291, 44132475516). Ten-minute publication-suppressed soak has not passed (run 44133500616) |
+| 10 | Problem Diagnosis & Resolution | IN PROGRESS | Earlier TCP and proxy-process recovery defects are resolved and all five controlled fault scenarios pass. Current open diagnosis is inability to find a 120-second unchanged two-sided IRT order book for the publication-suppressed soak; do not weaken fail-closed behavior |
 | 11 | Integration & System Testing | PARTIAL | Shared fixed route is exercised by all five live fault probes; current core and full live-probe suites pass. Anti-entropy/quiet-market soak and sustained integration remain open |
 | 12 | Optimization | NOT STARTED | Requires measured throughput, latency, queue, memory and recovery benchmarks |
 | 13 | Completion & Release | NOT STARTED | Requires pinned dependencies, clean install, green CI, runbooks, release candidate and rollback |
@@ -92,7 +92,7 @@ The first soak run (44132212661) established LIVE_TRUSTED, then failed closed at
 
 The second attempt (44132819564) exposed a market-selection defect: public 24-hour statistics ranked GRVTIRT at zero IRT quote turnover, but its REST order book had an empty bids array. The runtime correctly rejected it before bootstrap with `OrderBookValidationError: bids must be a non-empty array`.
 
-The selector now validates each low-turnover candidate against the real REST order-book endpoint and requires both bid and ask sides before selecting a symbol. The third run (44132937676) is the current validation attempt. Until that run completes successfully, NOB-ENG-009 remains open.
+The selector now validates each low-turnover candidate against the real REST order-book endpoint and requires both bid and ask sides before selecting a symbol. The fourth run (44133500616) used a 120-second preflight across ten valid two-sided IRT candidates. Candidate books changed at different samples; the final remaining candidate METISIRT changed at sample 12. No candidate remained stable for the full 120 seconds, so the soak stopped before the ten-minute phase. This is a failed soak attempt and a valid fail-closed observation; NOB-ENG-009 remains open.
 
 The test is explicitly named a publication-suppressed soak: the real WebSocket transport/SDK heartbeat remains active, but the probe locally consumes and suppresses every book publication. It does not claim that the exchange itself emitted no updates.
 
@@ -122,7 +122,7 @@ See docs/NOBITEX_ENGINEERING_INCREMENT_01.md for source files, evidence levels a
 |---|---|---|---|
 | NOB-ENG-007 | Resolved | Shared fixed REST/WS route and all five controlled live fault probes pass | Retain regression coverage; no further action for this defect |
 | NOB-ENG-008 | High | Anti-entropy implementation exists but current CI/soak evidence is pending | Pass mismatch tests and run quiet-market live soak |
-| NOB-ENG-009 | High | Ten-minute publication-suppressed soak has not passed. BTCIRT failed closed on REST/WS book mismatch; GRVTIRT was rejected before bootstrap because bids were empty | Select the lowest-turnover open IRT market only after validating a two-sided REST order book; rerun and record at least eight successful anti-entropy checks over ten minutes |
+| NOB-ENG-009 | High | Ten-minute publication-suppressed soak has not passed. BTCIRT changed during suppression; GRVTIRT had empty bids; PNUTIRT changed during suppression; latest run 44133500616 found no two-sided IRT candidate unchanged for 120 seconds (10 candidates sampled) | Do not weaken integrity checks. Evaluate a separate sustained live-publication soak as a distinct test, and/or expand candidate discovery to another quote-currency group while comparing turnover only within the same quote currency |
 | NOB-ENG-010 | Medium | UTC and monotonic receive clocks now persist in event payload; validation pending | Pass ingestion/pipeline tests and controlled clock-skew test |
 | NOB-ENG-011 | Medium | Version-pinned dependency file added: centrifuge-python 0.7.0, protobuf 7.36.2, websockets 17.4; hash-locked requirements and clean package install remain open | Add hashes/platform-aware lock and clean install/package test |
 | NOB-ENG-013 | Medium | Runtime configuration is spread across constructor defaults | Implement immutable config schema and startup validation |
@@ -132,7 +132,7 @@ See docs/NOBITEX_ENGINEERING_INCREMENT_01.md for source files, evidence levels a
 ## 5. Work sequencing
 
 The active engineering sequence is:
-1. Complete NOB-ENG-009: validated low-turnover publication-suppressed 10-minute soak.
+1. Continue NOB-ENG-009 diagnosis without weakening fail-closed semantics; evaluate whether publication-suppressed soak is operationally meaningful on a live exchange, and keep it distinct from a sustained live-publication soak.
 2. NOB-ENG-008: anti-entropy snapshot consistency and mismatch regression tests.
 3. NOB-ENG-010: time provenance/clock-skew tests.
 4. NOB-ENG-011 through NOB-ENG-014: hash-locked dependencies, clean packaging and immutable configuration.
@@ -143,3 +143,12 @@ Do not add a Feed Hub, multi-exchange adapters or trading functionality unless t
 ## 6. Release gate
 
 The current workstream is **not production-ready**. Release requires all high-priority issues closed, full integration tests, a 10-minute quiet-market live soak, longer E6 soak against approved SLOs, pinned dependencies, clean install, observability, operational runbooks and explicit release approval.
+
+
+## 2E. Latest soak result — run 44133500616 (2026-11-17)
+
+The latest workflow completed with `failure`. The 120-second market-stability preflight validated ten two-sided IRT order books. Candidate books changed at samples 1–3; one candidate remained unchanged through sample 11, but METISIRT changed at sample 12. Zero candidates remained, and the script exited before starting the ten-minute publication-suppressed phase with `No valid low-turnover IRT market remained unchanged for 120 seconds`.
+
+Interpretation: this does not demonstrate a transport failure or an anti-entropy implementation defect. It demonstrates that the selected live IRT market set did not provide a sufficiently stable book for a publication-suppressed test window. The test correctly refused to suppress updates against a changing book. NOB-ENG-009 remains OPEN. Do not label this run as a soak pass, and do not relax order-book equality, freshness, or trust-revocation rules to obtain a green workflow.
+
+Next investigation: assess a separate ten-minute live-publication soak in which WS book updates are forwarded normally and REST anti-entropy is checked against the evolving local book. This validates sustained transport/feed operation, not quiet-market behavior. If retaining the publication-suppressed test, expand market discovery to other quote-currency groups only with turnover comparisons isolated per quote currency; do not compare raw RLS and USDT turnover values.
