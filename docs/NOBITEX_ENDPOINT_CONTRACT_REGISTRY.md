@@ -77,21 +77,24 @@ Official references:
 | ID | Channel pattern | Auth | Documented behavior | Status |
 |---|---|---|---|---|
 | WS-PUB-OB | `public:orderbook-{MARKET_SYMBOL}` | Public | Publishes only on book changes; seed from REST v3 before subscribing; uppercase symbols. | VERIFIED-DOC |
+| WS-PUB-CANDLE | `public:candle-{MARKET_SYMBOL}-{RESOLUTION}` | Public | Periodic OHLC candle updates (approximately every 10 seconds); documented resolutions match UDF list. | VERIFIED-DOC |
+| WS-PUB-TRADES | `public:trades-{MARKET_SYMBOL}` | Public | Trade event fields: `price` string, `time` Unix ms, `type` buy/sell, `volume` string. | VERIFIED-DOC |
+| WS-PUB-STATS | `public:market-stats-{MARKET_SYMBOL}` / `public:market-stats-all` | Public | 24-hour market statistics; monetary fields are strings, `isClosed` boolean, `dayChange` documented numeric. | VERIFIED-DOC |
 | WS-PRIV-ORDERS | `private:orders#{websocketAuthParam}` | JWT + websocketAuthParam | User order events. | PARTIAL |
 | WS-PRIV-TRADES | `private:trades#{websocketAuthParam}` | JWT + websocketAuthParam | User trade events; message schema in current official docs uses ISO-8601 `timestamp`; do not rename it to `time` without a separately verified newer contract. | PARTIAL |
 
 The WebSocket overview also lists public trades, OHLC and market-status channels; exact channel names and payload contracts must be extracted before implementation.
 
 Current official connection page lists:
-- Main: `wss://ws.nobitex.ir/connection/websocket`
-- Testnet: `wss://testnetws.nobitex.ir/connection/websocket`
-- Authenticated connection cap: 100 per user per node.
-- Channel cap: 450 per connected client.
-- Empty ping `{}`; raw clients must answer empty pong within 20 seconds.
+- Main URL in the legacy docs-api source: `wss://ws.nobitex.ir/connection/websocket`; however, the official Nobitex API News channel subsequently announced `wss://wss.nobitex.ir/connection/websocket` as the new address and explicitly stated the old address is disabled. **Operational target: `wss://wss.nobitex.ir/connection/websocket`**, subject to controlled smoke validation.
+- Testnet URL in the docs-api source: `wss://testnetws.nobitex.ir/connection/websocket`; production hostname change does not establish a testnet hostname change.
+- The current docs-api source says maximum 100 simultaneous connections per IP (not 100 per user per node).
+- Channel cap: 450 per connected client; official API News reports increase from 300 to 450.
+- Empty ping `{}`; docs-api source says a raw client must answer with empty pong within 25 seconds (not 20 seconds).
 - Official Centrifugo SDK manages ping/pong.
 - Fossil delta is documented with official SDKs; do not enable it with a non-SDK client unless Fossil decoding/recovery is implemented.
 
-Hostname discrepancy: the current official `nobitex/docs-api` master source (`source/includes/_websocket.md`, blob `f0275ec0cee4d7f5c79027aa20c6b75951a7b8cc`) explicitly lists `wss://ws.nobitex.ir/connection/websocket`, matching the adapter. An earlier API-news notice recorded in project research was interpreted as announcing `wss://wss.nobitex.ir/connection/websocket`. The docs-api source alone does not prove that no later operational announcement superseded it. Keep code unchanged until the latest API-news notice is checked and a controlled unauthenticated smoke test succeeds.
+Hostname resolution: the official Nobitex API News channel explicitly announces `wss://wss.nobitex.ir/connection/websocket` as the new production address and says the previous address is disabled. This supersedes the stale `ws.nobitex.ir` value in the docs-api source. The repository adapter still requires a dedicated change and controlled unauthenticated smoke test; this documentation correction does not itself validate network reachability.
 
 Official references:
 - https://apidocs.nobitex.ir/websocket/وب-سوکت
@@ -231,3 +234,18 @@ NOB-01 is not complete until:
 - Hostname resolution smoke test: `NOT RUN`
 - Private API live validation: `NOT RUN`
 - Code changes in this package: none
+
+
+## 7C. Transport and channel inventory correction (2026-11-19)
+
+Fresh source-level review of the current official docs-api master and the official Nobitex API News channel found these corrections to the previous registry text:
+
+1. The official API News channel explicitly announced the production WebSocket URL as `wss://wss.nobitex.ir/connection/websocket` and stated the previous hostname is disabled. The docs-api source still contains the legacy `wss://ws.nobitex.ir/connection/websocket`; operational configuration must follow the newer official announcement, but a controlled smoke test remains NOT RUN.
+2. The docs-api connection section states a maximum of 100 simultaneous connections per IP (not 100 per user per node).
+3. The docs-api connection section states that raw clients must answer the empty `{}` ping with an empty `{}` pong within 25 seconds (not 20 seconds).
+4. Official API News states the per-connection channel cap increased from 300 to 450. The docs source also shows 450.
+5. Additional documented public channels are now included in the inventory: `public:candle-{MARKET_SYMBOL}-{RESOLUTION}`, `public:trades-{MARKET_SYMBOL}`, `public:market-stats-{MARKET_SYMBOL}`, and `public:market-stats-all`.
+6. Public candle events use `t` (Unix seconds) and `o/h/l/c/v` numeric JSON values in the example; preserve original JSON numeric lexemes before Decimal conversion where the parser permits it. Public trade events use `time` (Unix milliseconds), `price` and `volume` monetary strings, and `type` buy/sell. Public market-stats events include string monetary values, boolean `isClosed`, and numeric `dayChange` in the docs table.
+7. The private trade channel uses ISO-8601 `timestamp` in the currently inspected source example and field table; do not apply the public trade channel's `time` field to private trades.
+
+Sources: current official docs-api master files `source/includes/_websocket.md` and `source/includes/_market_data.md`; official Nobitex API News channel https://t.me/s/NobitexAPINews (production hostname change and 450-channel update). These corrections are documentation evidence only; no live endpoint test was run.
