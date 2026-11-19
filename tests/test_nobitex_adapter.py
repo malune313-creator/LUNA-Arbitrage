@@ -2,7 +2,15 @@ import asyncio
 import unittest
 from types import SimpleNamespace
 
-from nobitex_adapter import normalize_order_book, OrderBookUpdate, QueueOverflowError, _SubscriptionEvents, NobitexAdapter
+from nobitex_adapter import normalize_order_book, OrderBookUpdate, QueueOverflowError, _SubscriptionEvents, NobitexAdapter, WEBSOCKET_URL
+
+
+class NobitexAdapterEndpointContractTests(unittest.TestCase):
+    def test_production_websocket_hostname_matches_current_announcement(self):
+        self.assertEqual(
+            WEBSOCKET_URL,
+            "wss://wss.nobitex.ir/connection/websocket",
+        )
 
 
 class NobitexAdapterNormalizationTests(unittest.TestCase):
