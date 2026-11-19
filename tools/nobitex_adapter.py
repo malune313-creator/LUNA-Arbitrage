@@ -16,7 +16,7 @@ from tools.nobitex_network import NobitexNetworkRoute
 
 
 REST_BASE = "https://apiv2.nobitex.ir"
-WEBSOCKET_URL = "wss://ws.nobitex.ir/connection/websocket"
+WEBSOCKET_URL = "wss://wss.nobitex.ir/connection/websocket"
 DEFAULT_PUBLICATION_QUEUE_MAXSIZE = 1000
 
 
