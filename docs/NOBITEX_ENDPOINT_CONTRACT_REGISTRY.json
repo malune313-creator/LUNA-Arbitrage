@@ -1,0 +1,456 @@
+{
+  "registry_id": "NOBITEX_CONNECTIVITY_CONTRACTS",
+  "schema_version": "0.1.0",
+  "review_date": "2026-11-19",
+  "status": "IMPLEMENTED BUT NOT VALIDATED",
+  "repository_branch": "test/nobitex-live-connectivity",
+  "exchange": "Nobitex",
+  "scope": {
+    "public_market_data": true,
+    "private_account_data": true,
+    "private_permission_required": "READ",
+    "read_only": true
+  },
+  "safety_policy": {
+    "allowlist_rule": "Exact HTTP method + exact path + validated query/body schema; deny by default.",
+    "forbidden": [
+      "order creation",
+      "order amendment",
+      "order cancellation",
+      "deposit",
+      "withdrawal",
+      "address generation",
+      "bank/card/account mutation",
+      "API-key management",
+      "unlisted methods or paths"
+    ],
+    "secrets_policy": "Never place credentials, signatures, JWTs, websocketAuthParam, or PII in source, fixtures, logs, telemetry, or chat.",
+    "numeric_policy": "Preserve monetary values as source strings or Decimal; never use binary float for financial arithmetic."
+  },
+  "transport": {
+    "rest_base": "https://apiv2.nobitex.ir",
+    "websocket_production": "wss://wss.nobitex.ir/connection/websocket",
+    "websocket_production_evidence": "Official API News announcement recorded in companion Markdown registry; docs-api master still contains legacy ws.nobitex.ir hostname. Smoke validation NOT RUN.",
+    "websocket_testnet": "wss://testnetws.nobitex.ir/connection/websocket",
+    "centrifugo": {
+      "max_connections_per_ip": 100,
+      "max_channels_per_connection": 450,
+      "ping_payload": {},
+      "pong_payload": {},
+      "pong_deadline_seconds": 25,
+      "offset_semantics": "Transport metadata only; not a proven exchange sequence or replay cursor."
+    }
+  },
+  "endpoints": [
+    {
+      "id": "PUB-OB3",
+      "method": "GET",
+      "path": "/v3/orderbook/:symbol",
+      "auth": "none",
+      "rate_limit": "300/min",
+      "status": "PARTIAL",
+      "request": {
+        "path": {
+          "symbol": "market symbol or all"
+        }
+      },
+      "response": {
+        "status": "ok",
+        "asks": "array<[price:string,amount:string]>",
+        "bids": "array<[price:string,amount:string]>",
+        "lastTradePrice": "string",
+        "lastUpdate": "integer Unix milliseconds"
+      },
+      "notes": [
+        "Validate each market independently for /all.",
+        "No exchange sequence/replay guarantee established."
+      ]
+    },
+    {
+      "id": "PUB-DEPTH",
+      "method": "GET",
+      "path": "/v2/depth/:symbol",
+      "auth": "none",
+      "rate_limit": "300/min",
+      "status": "PARTIAL",
+      "request": {
+        "path": {
+          "symbol": "market symbol"
+        }
+      },
+      "response": "Distinct depth-chart schema; field-level schema not yet extracted."
+    },
+    {
+      "id": "PUB-TRADES",
+      "method": "GET",
+      "path": "/v2/trades/:symbol",
+      "auth": "none",
+      "rate_limit": "60/min",
+      "status": "PARTIAL",
+      "request": {
+        "path": {
+          "symbol": "market symbol"
+        }
+      },
+      "response": {
+        "status": "ok",
+        "trades": [
+          {
+            "time": "integer Unix milliseconds",
+            "price": "string",
+            "volume": "string",
+            "type": "buy|sell"
+          }
+        ]
+      },
+      "notes": [
+        "Documented sample returns up to 20 recent trades.",
+        "No all-market path established."
+      ]
+    },
+    {
+      "id": "PUB-STATS",
+      "method": "GET",
+      "path": "/market/stats",
+      "auth": "none",
+      "rate_limit": "20/min",
+      "status": "PARTIAL",
+      "request": {
+        "query": {
+          "srcCurrency": "optional",
+          "dstCurrency": "optional; pair with srcCurrency"
+        }
+      },
+      "response": {
+        "status": "ok",
+        "stats": "market-keyed object; monetary fields strings; isClosed boolean; dayChange REST string"
+      },
+      "notes": [
+        "Do not consume deprecated global Binance data."
+      ]
+    },
+    {
+      "id": "PUB-OHLC",
+      "method": "GET",
+      "path": "/market/udf/history",
+      "auth": "none",
+      "rate_limit": "not_published",
+      "status": "PARTIAL",
+      "request": {
+        "query": {
+          "symbol": "required",
+          "resolution": "documented interval",
+          "from": "Unix seconds",
+          "to": "Unix seconds",
+          "countback": "optional; precedence over from",
+          "page": "optional"
+        }
+      },
+      "response": {
+        "s": "ok|no_data|error",
+        "t": "array of Unix seconds",
+        "o": "array of numeric JSON values",
+        "h": "array of numeric JSON values",
+        "l": "array of numeric JSON values",
+        "c": "array of numeric JSON values",
+        "v": "array of numeric JSON values"
+      },
+      "notes": [
+        "Maximum 500 candles per request.",
+        "Preserve original JSON numeric lexemes for Decimal conversion where possible."
+      ]
+    },
+    {
+      "id": "PRIV-PROFILE",
+      "method": "GET",
+      "path": "/users/profile",
+      "auth": "private_api_key",
+      "permission": "READ",
+      "rate_limit": "not_published",
+      "status": "BLOCKED",
+      "request": {},
+      "response": "Contains extensive PII and websocketAuthParam.",
+      "notes": [
+        "Docs curl and endpoint declaration say GET, but HTTPie example says POST.",
+        "Do not call until method ambiguity is resolved and need is justified.",
+        "If later approved, extract websocketAuthParam in-memory only; discard all unrelated fields."
+      ]
+    },
+    {
+      "id": "PRIV-WALLETS",
+      "method": "GET",
+      "path": "/users/wallets/list",
+      "auth": "private_api_key",
+      "permission": "READ",
+      "rate_limit": "20/2min",
+      "status": "PARTIAL",
+      "request": {
+        "query": {
+          "type": "optional; default spot"
+        }
+      },
+      "response": {
+        "status": "ok",
+        "wallets": [
+          {
+            "currency": "string",
+            "balance": "string",
+            "blockedBalance": "string",
+            "activeBalance": "string"
+          }
+        ]
+      },
+      "notes": [
+        "Ignore address/deposit metadata and unrelated fields."
+      ]
+    },
+    {
+      "id": "PRIV-BALANCE",
+      "method": "POST",
+      "path": "/users/wallets/balance",
+      "auth": "private_api_key",
+      "permission": "READ",
+      "rate_limit": "60/2min",
+      "status": "PARTIAL",
+      "request": {
+        "body": {
+          "currency": "string; required"
+        }
+      },
+      "response": {
+        "status": "ok",
+        "balance": "string"
+      },
+      "notes": [
+        "Semantically read-only despite POST; permit only this exact method/path/body schema."
+      ]
+    },
+    {
+      "id": "PRIV-ORDER-STATUS",
+      "method": "POST",
+      "path": "/market/orders/status",
+      "auth": "private_api_key",
+      "permission": "READ",
+      "rate_limit": "300/min",
+      "status": "PARTIAL",
+      "request": {
+        "body": {
+          "id": "optional integer",
+          "clientOrderId": "optional string; experimental"
+        }
+      },
+      "response": {
+        "status": "ok",
+        "order": "order object"
+      },
+      "notes": [
+        "At least one identifier required; id takes precedence.",
+        "clientOrderId search limited to open/active/inactive orders."
+      ]
+    },
+    {
+      "id": "PRIV-ORDERS",
+      "method": "GET",
+      "path": "/market/orders/list",
+      "auth": "private_api_key",
+      "permission": "READ",
+      "rate_limit": "30/min",
+      "status": "PARTIAL",
+      "request": {
+        "query": {
+          "status": "all|open|done|close",
+          "type": "optional buy|sell",
+          "execution": "optional limit|market|stop_limit|stop_market",
+          "tradeType": "optional spot|margin",
+          "srcCurrency": "optional",
+          "dstCurrency": "optional",
+          "details": "optional integer",
+          "fromId": "optional integer",
+          "page": "optional; cannot combine with fromId",
+          "pageSize": "optional with fromId"
+        }
+      },
+      "response": {
+        "status": "ok",
+        "orders": "array of order objects"
+      },
+      "notes": [
+        "Default page size 100; max 1000.",
+        "Legacy active/undone status filters are unsupported.",
+        "matchedAmount is required to reason about partial fills; status Done means fully executed."
+      ]
+    },
+    {
+      "id": "PRIV-TRADES",
+      "method": "GET",
+      "path": "/market/trades/list",
+      "auth": "private_api_key",
+      "permission": "READ",
+      "rate_limit": "30/min",
+      "status": "PARTIAL",
+      "request": {
+        "query": {
+          "srcCurrency": "optional; paired with dstCurrency",
+          "dstCurrency": "optional; paired with srcCurrency",
+          "fromId": "optional integer"
+        }
+      },
+      "response": {
+        "status": "ok",
+        "trades": [
+          {
+            "id": "integer",
+            "orderId": "integer",
+            "market": "string",
+            "timestamp": "ISO-8601 string",
+            "type": "buy|sell",
+            "price": "monetary string",
+            "amount": "monetary string",
+            "total": "monetary string",
+            "fee": "monetary string"
+          }
+        ],
+        "hasNext": "boolean"
+      },
+      "notes": [
+        "Official current docs describe last 3 days; retention beyond this is not established.",
+        "Default page size 30."
+      ]
+    },
+    {
+      "id": "PRIV-WS-TOKEN",
+      "method": "GET",
+      "path": "/auth/ws/token/",
+      "auth": "private_api_key",
+      "permission": "READ",
+      "rate_limit": "not_published",
+      "status": "PARTIAL",
+      "request": {},
+      "response": {
+        "status": "ok",
+        "token": "JWT string"
+      },
+      "notes": [
+        "Token expiry reported as 1200 seconds in official documentation research; validate during implementation."
+      ]
+    }
+  ],
+  "channels": [
+    {
+      "id": "WS-PUB-OB",
+      "pattern": "public:orderbook-{MARKET_SYMBOL}",
+      "auth": "none",
+      "status": "PARTIAL",
+      "payload": {
+        "asks": "array<[price:string,amount:string]>",
+        "bids": "array<[price:string,amount:string]>",
+        "lastTradePrice": "string",
+        "lastUpdate": "integer Unix milliseconds"
+      },
+      "bootstrap": "REST v3 snapshot before WS updates; reconciliation required."
+    },
+    {
+      "id": "WS-PUB-CANDLE",
+      "pattern": "public:candle-{MARKET_SYMBOL}-{RESOLUTION}",
+      "auth": "none",
+      "status": "PARTIAL",
+      "payload": "OHLC fields; numeric JSON values; event time t in Unix seconds.",
+      "notes": [
+        "Periodic updates approximately every 10 seconds; exact delivery semantics not guaranteed."
+      ]
+    },
+    {
+      "id": "WS-PUB-TRADES",
+      "pattern": "public:trades-{MARKET_SYMBOL}",
+      "auth": "none",
+      "status": "PARTIAL",
+      "payload": {
+        "price": "string",
+        "time": "integer Unix milliseconds",
+        "type": "buy|sell",
+        "volume": "string"
+      }
+    },
+    {
+      "id": "WS-PUB-STATS",
+      "pattern": "public:market-stats-{MARKET_SYMBOL} or public:market-stats-all",
+      "auth": "none",
+      "status": "PARTIAL",
+      "payload": "Market statistics; monetary fields strings, isClosed boolean; dayChange type differs across REST and WS documentation."
+    },
+    {
+      "id": "WS-PRIV-ORDERS",
+      "pattern": "private:orders#{websocketAuthParam}",
+      "auth": "JWT + websocketAuthParam",
+      "permission": "READ",
+      "status": "PARTIAL",
+      "payload": {
+        "orderId": "integer",
+        "eventTime": "integer Unix milliseconds",
+        "lastFillTime": "nullable integer Unix milliseconds",
+        "status": "string",
+        "side": "string",
+        "orderType": "string",
+        "marketType": "string",
+        "amount": "string",
+        "filledAmount": "string",
+        "avgFilledPrice": "string",
+        "fee": "string"
+      }
+    },
+    {
+      "id": "WS-PRIV-TRADES",
+      "pattern": "private:trades#{websocketAuthParam}",
+      "auth": "JWT + websocketAuthParam",
+      "permission": "READ",
+      "status": "PARTIAL",
+      "payload": {
+        "id": "integer",
+        "orderId": "integer",
+        "srcCurrency": "string",
+        "dstCurrency": "string",
+        "timestamp": "ISO-8601 string",
+        "type": "buy|sell",
+        "price": "string",
+        "amount": "string",
+        "total": "string",
+        "fee": "string"
+      }
+    }
+  ],
+  "unresolved": [
+    "Current API-key signing guide and exact canonical signing bytes/headers must be re-verified before signer implementation.",
+    "Profile method conflict (GET vs POST); blocked from use.",
+    "Public depth response schema still incomplete.",
+    "OHLC JSON numeric precision preservation requires parser-level verification.",
+    "WS hostname announcement supersedes stale docs-api hostname but production reachability smoke test is NOT RUN.",
+    "No private balance WebSocket channel documented; use controlled REST polling if approved.",
+    "No exchange sequence/replay guarantee established; REST reconciliation required."
+  ],
+  "official_sources": [
+    {
+      "repository": "nobitex/docs-api",
+      "ref": "master",
+      "path": "source/includes/_user_data.md",
+      "blob_sha": "060b3e84a7e743bd6066d2314992108e0a22bcd1"
+    },
+    {
+      "repository": "nobitex/docs-api",
+      "ref": "master",
+      "path": "source/includes/_websocket.md",
+      "blob_sha": "f0275ec0cee4d7f5c79027aa20c6b75951a7b8cc"
+    },
+    {
+      "repository": "nobitex/docs-api",
+      "ref": "master",
+      "path": "source/includes/_market_trade.md",
+      "blob_sha": "d441aa3c5dd1fc57135de14f589b9f4d8d781931"
+    }
+  ],
+  "validation": {
+    "contract_tests": "NOT RUN",
+    "live_smoke_tests": "NOT RUN",
+    "private_api_tests": "NOT RUN",
+    "code_changes": "none"
+  }
+}
