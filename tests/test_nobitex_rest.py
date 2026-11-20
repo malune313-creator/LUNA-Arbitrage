@@ -1,5 +1,4 @@
 import json
-from contextlib import contextmanager
 from decimal import Decimal
 import pytest
 from luna.nobitex_rest import NobitexRestClient, NobitexRestConfig, NobitexRestError

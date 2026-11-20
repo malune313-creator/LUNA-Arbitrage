@@ -57,7 +57,7 @@ class RecurrenceTracker:
     ) -> tuple[bool, str]:
         if not route_id or not snapshot_fingerprint:
             return False, "IDENTITY_MISSING"
-        if route_id in admission._unreconciled_routes:  # noqa: SLF001 - shared gate state
+        if admission.is_route_unreconciled(route_id):
             return False, "ROUTE_UNRECONCILED"
         h = self._history.get(route_id)
         if h is None:

@@ -1,5 +1,4 @@
 from decimal import Decimal as D
-from luna.cycle_pricing import MarketSpec
 from luna.cycles import ArbitrageCycle, ConversionEdge, find_cycles
 from luna.liquidity import LiquidityPolicy
 from luna.market_constraints import MarketConstraints

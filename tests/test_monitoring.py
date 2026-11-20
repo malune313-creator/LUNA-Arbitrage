@@ -1,7 +1,6 @@
 import json
 from decimal import Decimal as D
 
-from luna.controls import RunControls
 from luna.cycle_state import CycleState, PaperCycleStore
 from luna.monitoring import build_snapshot
 from luna.paper_runner import Decision, PaperReport, OriginSummary

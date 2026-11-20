@@ -63,5 +63,8 @@ class OpportunityAdmission:
     def reconcile(self, route_id: str) -> None:
         self._unreconciled_routes.discard(route_id)
 
+    def is_route_unreconciled(self, route_id: str) -> bool:
+        return route_id in self._unreconciled_routes
+
     def is_active(self, opportunity: OpportunityInstance) -> bool:
         return opportunity.opportunity_id in self._active
