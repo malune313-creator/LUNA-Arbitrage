@@ -18,6 +18,7 @@ After a cycle completes, the funds sit in a hub asset (IRR or USDT). If a new pe
 Under the two-hub policy, every market touches IRR or USDT, so consecutive non-hub assets are not allowed. A closed simple cycle therefore has at most 4 legs (2 hubs, each visited once). A closed chain of 4-leg links gives totals of 4, 8, 12, and so on. A total of 10 legs needs either an open walk (a path that does not close per link, with holdings tracked across links) or a third hub. Choosing between these is a design decision. Do not implement either before approval.
 
 ## Open questions
-- Is a third hub (for example BTC) present in the Nobitex market list? Needs the real market list.
+- Third hub: RESOLVED FOR NOW. The official docs snapshot (nobitex/docs-api @ d5330f0, `source/includes/_symbols.md`) lists quote assets IRT and USDT only (for example BTCIRT, USDTIRT, BTCUSDT). No BTC/ETH-quoted market appears. The base model therefore stays two-hub. Re-check against the live market list before release, because the live endpoint was not reachable from this sandbox.
+- Structural note: USDTIRT exists in the snapshot, so a 3-leg triangle IRR→USDT→X→IRR is structurally possible. The observed minimum of 4 legs must come from profitability or liquidity, which needs measurement on recorded data, not from market structure.
 - Open walk versus closed links: which one is accepted?
 - Is there a minimum profit per link, separate from the per-chain minimum?
