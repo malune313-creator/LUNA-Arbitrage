@@ -40,3 +40,16 @@ def test_constraints_gate_rejects_quantity_step_mismatch():
     rules["BTCIRT"] = MarketConstraints(Decimal("0.01"), Decimal("0.3"), Decimal("0.001"), Decimal("0.01"))
     with pytest.raises(ValueError, match="quantity step"):
         evaluate_cycle_with_constraints(cycle, Decimal("10"), markets, books, rules, **args())
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="D5: pricing does not produce quantity-step-aligned legs; realistic prices are rejected by the gate instead of being rounded. Pending design approval.",
+)
+def test_realistic_prices_are_not_rejected_for_step_alignment():
+    cycle, markets, books, rules = setup()
+    books["BTCIRT"] = OrderBook("BTCIRT", (Level(Decimal("9.3333"), Decimal("100")),), (Level(Decimal("10.1234"), Decimal("100")),), 9900, 9900)
+    books["BTCUSDT"] = OrderBook("BTCUSDT", (Level(Decimal("1.0007"), Decimal("100")),), (Level(Decimal("1.0011"), Decimal("100")),), 9900, 9900)
+    books["USDTIRT"] = OrderBook("USDTIRT", (Level(Decimal("9.1111"), Decimal("1000")),), (Level(Decimal("9.2222"), Decimal("1000")),), 9900, 9900)
+    rules = {name: MarketConstraints(Decimal("0.0001"), Decimal("0.001"), Decimal("0.001"), Decimal("0.01")) for name in markets}
+    evaluate_cycle_with_constraints(cycle, Decimal("10"), markets, books, rules, **args())
