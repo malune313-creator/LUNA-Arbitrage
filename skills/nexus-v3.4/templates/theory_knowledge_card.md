@@ -1,0 +1,23 @@
+# Theory / Method Knowledge Card
+
+- Name:
+- Category: explanatory theory / decision framework / creative heuristic / engineering method / management practice / measurement method
+- Origin / author:
+- Primary references:
+- Purpose:
+- Applicable problem types:
+- Core assumptions:
+- Procedure / tools:
+- Inputs:
+- Outputs:
+- When to use:
+- When not to use:
+- Common misuse:
+- Known limitations:
+- Compatible methods:
+- Potential conflicts:
+- Domain adaptations:
+- Example application:
+- Validation criteria:
+- Evidence quality:
+- Review date:

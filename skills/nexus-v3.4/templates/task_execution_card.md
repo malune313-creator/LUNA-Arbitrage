@@ -1,0 +1,22 @@
+# Task Execution Card
+
+- Task ID:
+- WBS ID:
+- Title:
+- Owner:
+- Status: Not Started / Ready / In Progress / Blocked / In Review / Accepted / Rework
+- Objective:
+- Expected output:
+- Definition of Done:
+- Acceptance criteria:
+- Required inputs:
+- Predecessors:
+- Downstream dependents:
+- Planned start / finish:
+- Actual start / finish:
+- Effort estimate / actual:
+- Estimate confidence:
+- Risks / blockers:
+- Evidence / artifacts:
+- Reviewer / approver:
+- Next action:

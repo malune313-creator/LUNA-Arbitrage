@@ -1,0 +1,21 @@
+# Decision Contract
+
+- Decision ID / title:
+- Decision to be supported:
+- Desired outcome / success measure:
+- Decision owner / authority:
+- Stakeholders affected:
+- Scope / system boundary:
+- Jurisdiction(s) / geography:
+- Time horizon / freshness requirement:
+- Explicit exclusions:
+- Consequence of error (low / medium / high / critical):
+- Reversibility / switching cost:
+- Deadline / resource constraints:
+- Key assumptions:
+- Critical unknowns:
+- Minimum evidence required:
+- Acceptable residual uncertainty / risk:
+- What finding could change the decision?
+- Selected research depth (D0–D4) and rationale:
+- Next decision gate:
