@@ -1,0 +1,196 @@
+"""Opportunity discovery: policy → edges → bounded cycles → depth-aware pricing → ranking → selection.
+
+Deterministic and paper-only. Pure function over supplied market data; it does not
+fetch, does not reserve capital and does not execute. Fail-closed: any cycle whose
+legs cannot be priced on trusted data is rejected with a machine-readable code.
+
+Inputs are the validated market metadata, order books and constraints. Freshness is
+enforced here when `now_ms` and `max_book_age_ms` are supplied; otherwise the caller
+must have validated freshness upstream (market_data_validation).
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping, Iterable
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from luna.cycle_pricing import MarketSpec
+from luna.cycles import ArbitrageCycle, find_cycles
+from luna.graph_builder import build_conversion_edges
+from luna.market_constraints import MarketConstraints
+from luna.market_policy import DEFAULT_HUBS, apply_market_policy
+from luna.orderbook import OrderBook, BookStatus
+from luna.selection import Candidate, rank, select_non_overlapping
+from luna.stepped_pricing import price_cycle_stepped
+
+ZERO = Decimal("0")
+
+
+@dataclass(frozen=True, slots=True)
+class DiscoveryConfig:
+    min_legs: int = 3
+    max_legs: int = 5
+    capital_grid: tuple[Decimal, ...] = (Decimal("100"), Decimal("1000"), Decimal("10000"))
+    hubs: frozenset[str] = DEFAULT_HUBS
+
+    def __post_init__(self) -> None:
+        if not (3 <= self.min_legs <= self.max_legs <= 5):
+            raise ValueError("require 3 <= min_legs <= max_legs <= 5")
+        if not self.capital_grid:
+            raise ValueError("capital_grid must not be empty")
+        for amount in self.capital_grid:
+            if not amount.is_finite() or amount <= ZERO:
+                raise ValueError("capital_grid amounts must be finite and positive")
+        if len(set(self.capital_grid)) != len(self.capital_grid):
+            raise ValueError("capital_grid must not contain duplicates")
+        if not self.hubs:
+            raise ValueError("hubs must not be empty")
+        object.__setattr__(self, "capital_grid", tuple(sorted(self.capital_grid)))
+
+
+@dataclass(frozen=True, slots=True)
+class PricedRoute:
+    route_id: str
+    origin: str
+    assets: tuple[str, ...]
+    hop_count: int
+    markets: frozenset[str]
+    best_amount: Decimal
+    final_amount: Decimal
+    net_profit: Decimal
+    capacity: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class Rejection:
+    route_id: str
+    origin: str
+    code: str
+    detail: str
+
+
+@dataclass(frozen=True, slots=True)
+class DiscoveryResult:
+    policy_rejected_markets: tuple[str, ...]
+    cycles_considered: int
+    priced: tuple[PricedRoute, ...]
+    rejections: tuple[Rejection, ...]
+    ranked: tuple[Candidate, ...]
+    selected: tuple[Candidate, ...]
+    diagnostics: Mapping[str, int] = field(default_factory=dict)
+
+
+def _classify(message: str) -> str:
+    text = message.lower()
+    if "not valid" in text:
+        return "MARKET_UNTRUSTED"
+    if "insufficient" in text:
+        return "INSUFFICIENT_DEPTH"
+    if "minimum" in text:
+        return "BELOW_MARKET_MINIMUM"
+    if "missing" in text or "mismatch" in text or "direction" in text:
+        return "INVALID_ROUTE"
+    return "INVALID_ROUTE"
+
+
+def _stale_markets(cycle: ArbitrageCycle, books: Mapping[str, OrderBook], now_ms: int, max_age_ms: int) -> list[str]:
+    stale = []
+    for edge in cycle.edges:
+        book = books.get(edge.market)
+        if book is not None and now_ms - book.received_timestamp_ms > max_age_ms:
+            stale.append(edge.market)
+    return stale
+
+
+def _price_route(
+    cycle: ArbitrageCycle,
+    grid: tuple[Decimal, ...],
+    markets: Mapping[str, MarketSpec],
+    books: Mapping[str, OrderBook],
+    constraints: Mapping[str, MarketConstraints],
+) -> tuple[PricedRoute | None, str | None, str]:
+    feasible: list[tuple[Decimal, Decimal, Decimal]] = []  # (net_profit, amount, final)
+    first_error: str | None = None
+    for amount in grid:
+        try:
+            quote = price_cycle_stepped(cycle, amount, markets, books, constraints, accounting_asset=cycle.origin)
+        except ValueError as exc:
+            if first_error is None:
+                first_error = str(exc)
+            continue
+        feasible.append((quote.quote.net_profit, amount, quote.quote.final_amount))
+    if not feasible:
+        return None, _classify(first_error or "no feasible amount"), first_error or "no feasible amount"
+    best_profit, best_amount, best_final = max(feasible, key=lambda t: (t[0], -t[1]))
+    if best_profit <= ZERO:
+        return None, "NEGATIVE_NET_PROFIT", f"best tested net profit {best_profit}"
+    route = PricedRoute(
+        route_id=cycle.route_id,
+        origin=cycle.origin,
+        assets=cycle.assets,
+        hop_count=len(cycle.edges),
+        markets=frozenset(e.market for e in cycle.edges),
+        best_amount=best_amount,
+        final_amount=best_final,
+        net_profit=best_profit,
+        capacity=max(amount for _, amount, _ in feasible),
+    )
+    return route, None, ""
+
+
+def discover(
+    markets: Mapping[str, MarketSpec],
+    books: Mapping[str, OrderBook],
+    constraints: Mapping[str, MarketConstraints],
+    config: DiscoveryConfig = DiscoveryConfig(),
+    *,
+    now_ms: int | None = None,
+    max_book_age_ms: int | None = None,
+) -> DiscoveryResult:
+    if (now_ms is None) != (max_book_age_ms is None):
+        raise ValueError("now_ms and max_book_age_ms must be supplied together")
+
+    policy = apply_market_policy(markets.values(), config.hubs)
+    permitted = {m.symbol: m for m in policy.permitted}
+    edges = build_conversion_edges(policy.permitted)
+    cycles = find_cycles(edges, min_legs=config.min_legs, max_legs=config.max_legs)
+
+    priced: list[PricedRoute] = []
+    rejections: list[Rejection] = []
+    for cycle in cycles:
+        if now_ms is not None:
+            stale = _stale_markets(cycle, books, now_ms, max_book_age_ms)
+            if stale:
+                rejections.append(Rejection(cycle.route_id, cycle.origin, "STALE_ORDERBOOK", ",".join(stale)))
+                continue
+        non_valid = [e.market for e in cycle.edges if e.market in books and books[e.market].status is not BookStatus.VALID]
+        if non_valid:
+            rejections.append(Rejection(cycle.route_id, cycle.origin, "MARKET_UNTRUSTED", ",".join(non_valid)))
+            continue
+        route, code, detail = _price_route(cycle, config.capital_grid, permitted, books, constraints)
+        if route is None:
+            rejections.append(Rejection(cycle.route_id, cycle.origin, code or "INVALID_ROUTE", detail))
+        else:
+            priced.append(route)
+
+    candidates = [
+        Candidate(r.route_id, r.net_profit, r.capacity, r.hop_count, r.markets) for r in priced
+    ]
+    ranked = rank(candidates)
+    selected = select_non_overlapping(ranked)
+    diagnostics = {
+        "policy_rejected_markets": len(policy.rejected),
+        "cycles": len(cycles),
+        "priced": len(priced),
+        "rejected": len(rejections),
+        "selected": len(selected),
+    }
+    return DiscoveryResult(
+        policy_rejected_markets=tuple(sorted(m.symbol for m in policy.rejected)),
+        cycles_considered=len(cycles),
+        priced=tuple(sorted(priced, key=lambda r: r.route_id)),
+        rejections=tuple(sorted(rejections, key=lambda r: (r.route_id, r.code))),
+        ranked=ranked,
+        selected=selected,
+        diagnostics=diagnostics,
+    )
