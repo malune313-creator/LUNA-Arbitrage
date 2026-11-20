@@ -4,8 +4,8 @@ Every item here is not established by a live or recorded source. Nothing below m
 
 | ID | Input or claim | Current handling | What would verify it |
 |---|---|---|---|
-| D3 | Trading fee schedule | Break-even fee module reports thresholds only; no profit is claimed at any fee | Official fee confirmation from Nobitex, or account fee data |
-| I6 | IRT/IRR naming and conversion ratio | Names kept as in market symbols; no ratio is applied | Official statement of the ratio; market list with asset codes |
+| D3 | Trading fee schedule | Break-even fee module reports thresholds only; no profit is claimed at any fee. Research 2026-11-20: the official Nobitex fee page could not be fetched; search results were third-party sites only (not used as facts) | Official fee confirmation from Nobitex, or account fee data |
+| I6 | IRT/IRR naming and conversion ratio | Names kept as in market symbols; no ratio is applied. Research 2026-11-20: no official ratio statement found in docs-api; the snapshot's quote assets are IRT and USDT only | Official statement of the ratio; market list with asset codes |
 | M-1 | Live market list | Documentary snapshot only (`_symbols.md`) | Live GET of the market list from an allowed network |
 | M-2 | USDT/IRR direct market (`USDTIRR`) | Present in the snapshot, assumed usable | Live listing and order book |
 | M-3 | Minimum cycle length of 4 legs (user observation) | Not assumed in code; discovery prices 3 to 5 legs | Replay on recorded books counting profitable 3-leg and 4-leg cycles |
@@ -14,5 +14,5 @@ Every item here is not established by a live or recorded source. Nothing below m
 | M-6 | Clock offset with the exchange | Not measured | Server time comparison over many samples |
 | M-7 | Order-book depth per leg (D4) | Not implemented; only pricing failures are reported | Per-leg depth gate, then replay |
 | M-8 | REST rate limits (300/min book, 60/min trades) and backOff body | From docs only | Observed responses under load |
-| M-9 | WebSocket feed (I3) | Not implemented in this branch | Port and test against recorded frames |
+| M-9 | WebSocket feed (I3) | Not implemented. Documented spec recorded in docs/NOBITEX_WEBSOCKET_SPEC.md; frame envelope and fossil delta unverified | One recorded frame session from an allowed network, then offline tests |
 | M-10 | Profitability of any route | No claim. All results are synthetic | Replay on recorded data with snapshot date |
