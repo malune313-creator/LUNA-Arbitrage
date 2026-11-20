@@ -1,0 +1,18 @@
+# UNVERIFIED inputs and claims
+
+Every item here is not established by a live or recorded source. Nothing below may be presented as a market fact. Snapshot date for documentary sources: 2026-11-20 (nobitex/docs-api @ d5330f0).
+
+| ID | Input or claim | Current handling | What would verify it |
+|---|---|---|---|
+| D3 | Trading fee schedule | Break-even fee module reports thresholds only; no profit is claimed at any fee | Official fee confirmation from Nobitex, or account fee data |
+| I6 | IRT/IRR naming and conversion ratio | Names kept as in market symbols; no ratio is applied | Official statement of the ratio; market list with asset codes |
+| M-1 | Live market list | Documentary snapshot only (`_symbols.md`) | Live GET of the market list from an allowed network |
+| M-2 | USDT/IRR direct market (`USDTIRR`) | Present in the snapshot, assumed usable | Live listing and order book |
+| M-3 | Minimum cycle length of 4 legs (user observation) | Not assumed in code; discovery prices 3 to 5 legs | Replay on recorded books counting profitable 3-leg and 4-leg cycles |
+| M-4 | Ten-leg routes | Not built. Under two hubs, simple cycles are at most 4 legs | Third hub in the live list, or an approved chaining design |
+| M-5 | Book freshness thresholds | Values in tests are synthetic | Measured latency and update rates on recorded data |
+| M-6 | Clock offset with the exchange | Not measured | Server time comparison over many samples |
+| M-7 | Order-book depth per leg (D4) | Not implemented; only pricing failures are reported | Per-leg depth gate, then replay |
+| M-8 | REST rate limits (300/min book, 60/min trades) and backOff body | From docs only | Observed responses under load |
+| M-9 | WebSocket feed (I3) | Not implemented in this branch | Port and test against recorded frames |
+| M-10 | Profitability of any route | No claim. All results are synthetic | Replay on recorded data with snapshot date |
