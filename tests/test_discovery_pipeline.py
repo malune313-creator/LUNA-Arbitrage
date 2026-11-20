@@ -41,3 +41,13 @@ def test_gate_denies_every_session_decision_and_records_audit(tmp_path):
     assert not any(d.accepted for d in report.decisions)
     assert report.reject_reasons.get("KILL_SWITCH", 0) == len(result.selected_cycles)
     assert read_audit(tmp_path / "a.jsonl")[-1]["rule"] == "KILL_SWITCH"
+
+def test_thin_leg_depth_rejects_in_paper_session():
+    b = {s: type(v)(v.symbol, v.bids, v.asks, NOW, NOW, v.status) for s, v in books().items()}
+    result = discover(markets(), b, constraints(), now_ms=NOW, max_book_age_ms=500)
+    permitted = {s: m for s, m in markets().items() if s != "BTCBNB"}
+    report = run_paper_session(list(result.selected_cycles), permitted, b, constraints(),
+                               initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ,
+                               now_ms=NOW, min_leg_depth_ratio=D("1000000"))
+    assert not any(d.accepted for d in report.decisions)
+    assert report.reject_reasons.get("THIN_LEG_DEPTH", 0) == len(result.selected_cycles)

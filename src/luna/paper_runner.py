@@ -16,6 +16,7 @@ from luna.market_constraints import MarketConstraints
 from luna.market_data_validation import BookFreshnessPolicy, validate_book_freshness
 from luna.orderbook import OrderBook
 from luna.stepped_pricing import price_cycle_stepped
+from luna.leg_depth import leg_depth_ratios, thin_legs
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +73,7 @@ def run_paper_session(
     liquidity_policy: LiquidityPolicy,
     now_ms: int,
     controls=None,
+    min_leg_depth_ratio: Decimal | None = None,
 ) -> PaperReport:
     decisions: list[Decision] = []
     residual_totals: dict[str, Decimal] = {}
@@ -105,6 +107,11 @@ def run_paper_session(
         if stepped.quote.net_profit <= 0:
             decisions.append(Decision(cycle.route_id, origin, False, "UNPROFITABLE", stepped.quote, stepped.residuals))
             continue
+        if min_leg_depth_ratio is not None:
+            ratios = leg_depth_ratios(stepped.quote, markets, cycle_books)
+            if thin_legs(ratios, min_leg_depth_ratio):
+                decisions.append(Decision(cycle.route_id, origin, False, "THIN_LEG_DEPTH", stepped.quote, stepped.residuals))
+                continue
         if controls is not None:
             gate = controls.gate(cycle.route_id, allocated_capital=amount, net_profit=stepped.quote.net_profit)
             if not gate.allowed:
