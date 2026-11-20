@@ -156,7 +156,7 @@ def discover(
 
     policy = apply_market_policy(markets.values(), config.hubs)
     permitted = {m.symbol: m for m in policy.permitted}
-    edges = build_conversion_edges(policy.permitted)
+    edges = build_conversion_edges(policy.permitted, hubs=config.hubs)
     cycles = tuple(
         c for c in find_cycles(edges, min_legs=config.min_legs, max_legs=config.max_legs)
         if c.origin in config.origins
