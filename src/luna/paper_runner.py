@@ -71,6 +71,7 @@ def run_paper_session(
     freshness_policy: BookFreshnessPolicy,
     liquidity_policy: LiquidityPolicy,
     now_ms: int,
+    controls=None,
 ) -> PaperReport:
     decisions: list[Decision] = []
     residual_totals: dict[str, Decimal] = {}
@@ -103,8 +104,13 @@ def run_paper_session(
             residual_totals[asset] = residual_totals.get(asset, Decimal("0")) + qty
         if stepped.quote.net_profit <= 0:
             decisions.append(Decision(cycle.route_id, origin, False, "UNPROFITABLE", stepped.quote, stepped.residuals))
-        else:
-            decisions.append(Decision(cycle.route_id, origin, True, "ACCEPTED", stepped.quote, stepped.residuals))
+            continue
+        if controls is not None:
+            gate = controls.gate(cycle.route_id, allocated_capital=amount, net_profit=stepped.quote.net_profit)
+            if not gate.allowed:
+                decisions.append(Decision(cycle.route_id, origin, False, gate.rule, stepped.quote, stepped.residuals))
+                continue
+        decisions.append(Decision(cycle.route_id, origin, True, "ACCEPTED", stepped.quote, stepped.residuals))
 
     reject_reasons: dict[str, int] = {}
     for d in decisions:
