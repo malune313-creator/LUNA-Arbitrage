@@ -1,0 +1,142 @@
+"""Offline paper-trading session: admit, price, decide and report per origin.
+
+Paper only. No orders, no credentials. Every decision carries a reason code.
+Profit is grouped by origin anchor so IRR and USDT are never mixed.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import Decimal
+from typing import Mapping, Sequence
+
+from luna.cycle_pricing import CycleQuote, MarketSpec
+from luna.cycles import ArbitrageCycle
+from luna.liquidity import LiquidityPolicy, validate_liquidity
+from luna.market_constraints import MarketConstraints
+from luna.market_data_validation import BookFreshnessPolicy, validate_book_freshness
+from luna.orderbook import OrderBook
+from luna.stepped_pricing import price_cycle_stepped
+
+
+@dataclass(frozen=True, slots=True)
+class Decision:
+    route_id: str
+    origin: str
+    accepted: bool
+    reason: str
+    quote: CycleQuote | None = None
+    residuals: Mapping[str, Decimal] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class OriginSummary:
+    origin: str
+    candidates: int
+    accepted: int
+    net_profit: Decimal
+    mean_roi: Decimal | None
+    best_roi: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
+class PaperReport:
+    decisions: tuple[Decision, ...]
+    by_origin: tuple[OriginSummary, ...]
+    reject_reasons: Mapping[str, int]
+    residuals: Mapping[str, Decimal]
+
+    def to_markdown(self) -> str:
+        lines = [
+            "| Origin | Candidates | Accepted | Net P&L | Mean ROI | Best ROI |",
+            "|---|---|---|---|---|---|",
+        ]
+        for s in self.by_origin:
+            mean = "-" if s.mean_roi is None else f"{(s.mean_roi * 100):.4f}%"
+            best = "-" if s.best_roi is None else f"{(s.best_roi * 100):.4f}%"
+            lines.append(f"| {s.origin} | {s.candidates} | {s.accepted} | {s.net_profit} | {mean} | {best} |")
+        lines.append("")
+        lines.append("Reject reasons: " + ", ".join(f"{k}={v}" for k, v in sorted(self.reject_reasons.items())) if self.reject_reasons else "Reject reasons: none")
+        lines.append("Residual inventory (not profit): " + (", ".join(f"{k}={v}" for k, v in sorted(self.residuals.items())) or "none"))
+        lines.append("Simulated, fee assumption UNVERIFIED unless configured from an official source.")
+        return "\n".join(lines)
+
+
+def run_paper_session(
+    cycles: Sequence[ArbitrageCycle],
+    markets: Mapping[str, MarketSpec],
+    books: Mapping[str, OrderBook],
+    constraints: Mapping[str, MarketConstraints],
+    *,
+    initial_amounts: Mapping[str, Decimal],
+    freshness_policy: BookFreshnessPolicy,
+    liquidity_policy: LiquidityPolicy,
+    now_ms: int,
+) -> PaperReport:
+    decisions: list[Decision] = []
+    residual_totals: dict[str, Decimal] = {}
+
+    for cycle in cycles:
+        origin = cycle.origin
+        amount = initial_amounts.get(origin)
+        if amount is None:
+            decisions.append(Decision(cycle.route_id, origin, False, "NO_INITIAL_AMOUNT"))
+            continue
+        required = {e.market for e in cycle.edges}
+        if not required <= books.keys() or not required <= constraints.keys():
+            decisions.append(Decision(cycle.route_id, origin, False, "MISSING_BOOK_OR_CONSTRAINTS"))
+            continue
+        cycle_books = {m: books[m] for m in sorted(required)}
+        fresh = validate_book_freshness(cycle_books, freshness_policy, now_ms=now_ms)
+        if not fresh.accepted:
+            decisions.append(Decision(cycle.route_id, origin, False, "STALE_OR_SKEWED"))
+            continue
+        liq = validate_liquidity(cycle_books, liquidity_policy)
+        if not liq.accepted:
+            decisions.append(Decision(cycle.route_id, origin, False, "ILLIQUID"))
+            continue
+        try:
+            stepped = price_cycle_stepped(cycle, amount, markets, cycle_books, constraints)
+        except ValueError as exc:
+            decisions.append(Decision(cycle.route_id, origin, False, _reason(str(exc))))
+            continue
+        for asset, qty in stepped.residuals.items():
+            residual_totals[asset] = residual_totals.get(asset, Decimal("0")) + qty
+        if stepped.quote.net_profit <= 0:
+            decisions.append(Decision(cycle.route_id, origin, False, "UNPROFITABLE", stepped.quote, stepped.residuals))
+        else:
+            decisions.append(Decision(cycle.route_id, origin, True, "ACCEPTED", stepped.quote, stepped.residuals))
+
+    reject_reasons: dict[str, int] = {}
+    for d in decisions:
+        if not d.accepted:
+            reject_reasons[d.reason] = reject_reasons.get(d.reason, 0) + 1
+
+    summaries = []
+    for origin in sorted({d.origin for d in decisions}):
+        group = [d for d in decisions if d.origin == origin]
+        acc = [d for d in group if d.accepted and d.quote is not None]
+        rois = [d.quote.roi for d in acc]
+        summaries.append(OriginSummary(
+            origin=origin,
+            candidates=len(group),
+            accepted=len(acc),
+            net_profit=sum((d.quote.net_profit for d in acc), Decimal("0")),
+            mean_roi=(sum(rois, Decimal("0")) / len(rois)) if rois else None,
+            best_roi=max(rois) if rois else None,
+        ))
+    return PaperReport(tuple(decisions), tuple(summaries), reject_reasons, dict(sorted(residual_totals.items())))
+
+
+def _reason(message: str) -> str:
+    text = message.lower()
+    if "depth" in text:
+        return "INSUFFICIENT_DEPTH"
+    if "minimum" in text or "notional" in text:
+        return "BELOW_MINIMUM"
+    if "not valid" in text:
+        return "INVALID_BOOK"
+    if "direction" in text:
+        return "DIRECTION_MISMATCH"
+    if "non-positive" in text:
+        return "NON_POSITIVE_OUTPUT"
+    return "PRICING_REJECTED"
