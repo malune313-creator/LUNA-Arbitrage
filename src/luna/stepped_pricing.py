@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_DOWN
-from typing import Mapping
+from typing import Callable, Mapping
 
 from luna.conversion import buy_base_with_quote, sell_base_for_quote
 from luna.cycle_pricing import CycleQuote, LegQuote, MarketSpec
@@ -50,7 +50,13 @@ def price_cycle_stepped(
     constraints: Mapping[str, MarketConstraints],
     *,
     accounting_asset: str | None = None,
+    book_for_leg: Callable[[int, str], OrderBook] | None = None,
 ) -> SteppedQuote:
+    """Price a cycle leg by leg.
+
+    book_for_leg(leg_index, market) optionally supplies the book seen when a
+    leg is sent (used by execution evaluation). When omitted, `books` is used.
+    """
     if not initial_amount.is_finite() or initial_amount <= 0:
         raise ValueError("initial_amount must be finite and positive")
     if accounting_asset is None:
@@ -62,10 +68,10 @@ def price_cycle_stepped(
     residuals: dict[str, Decimal] = {}
     legs: list[LegQuote] = []
 
-    for edge in cycle.edges:
+    for leg_index, edge in enumerate(cycle.edges):
         try:
             market = markets[edge.market]
-            book = books[edge.market]
+            book = book_for_leg(leg_index, edge.market) if book_for_leg is not None else books[edge.market]
             rule = constraints[edge.market]
         except KeyError as exc:
             raise ValueError(f"missing market metadata, book or constraints: {edge.market}") from exc

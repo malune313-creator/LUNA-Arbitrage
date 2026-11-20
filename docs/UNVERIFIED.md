@@ -16,3 +16,7 @@ Every item here is not established by a live or recorded source. Nothing below m
 | M-8 | REST rate limits (300/min book, 60/min trades) and backOff body | From docs only | Observed responses under load |
 | M-9 | WebSocket feed (I3) | Not implemented. Documented spec recorded in docs/NOBITEX_WEBSOCKET_SPEC.md; frame envelope and fossil delta unverified | One recorded frame session from an allowed network, then offline tests |
 | M-10 | Profitability of any route | No claim. All results are synthetic | Replay on recorded data with snapshot date |
+| M-11 | Execution latency per leg (`required_latency_ms`) | Operator input only; no measured value in repo | Measured round-trip time from the paper host to the exchange, over many samples |
+| M-12 | Unwind model (single direct market, residue counted as zero) | Conservative design choice, not market data | Replay of real failure cases; compare with actual unwind results |
+| M-13 | Slippage cap and unwind-loss ratio thresholds | Operator inputs; no default | Distribution of measured values on recorded data before choosing a cap |
+| M-14 | Partial fill and queue behavior | Not modeled; all legs assumed fully filled | Recorded execution fills in a live or test environment |

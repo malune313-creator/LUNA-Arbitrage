@@ -74,7 +74,10 @@ def run_paper_session(
     now_ms: int,
     controls=None,
     min_leg_depth_ratio: Decimal | None = None,
+    execution_check=None,
 ) -> PaperReport:
+    """execution_check(cycle, amount) -> reject reason string, or None to accept.
+    Opt-in: when None, behavior is unchanged."""
     decisions: list[Decision] = []
     residual_totals: dict[str, Decimal] = {}
 
@@ -111,6 +114,11 @@ def run_paper_session(
             ratios = leg_depth_ratios(stepped.quote, markets, cycle_books)
             if thin_legs(ratios, min_leg_depth_ratio):
                 decisions.append(Decision(cycle.route_id, origin, False, "THIN_LEG_DEPTH", stepped.quote, stepped.residuals))
+                continue
+        if execution_check is not None:
+            exec_reason = execution_check(cycle, amount)
+            if exec_reason is not None:
+                decisions.append(Decision(cycle.route_id, origin, False, exec_reason, stepped.quote, stepped.residuals))
                 continue
         if controls is not None:
             gate = controls.gate(cycle.route_id, allocated_capital=amount, net_profit=stepped.quote.net_profit)
