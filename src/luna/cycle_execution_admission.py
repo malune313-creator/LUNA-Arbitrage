@@ -11,7 +11,7 @@ from luna.market_data_validation import BookFreshnessPolicy
 from luna.orderbook import OrderBook
 from luna.slippage import ExecutionSide, SlippagePolicy, estimate_slippage, validate_slippage
 
-def evaluate_cycle_for_paper_execution(cycle: ArbitrageCycle, initial_amount: Decimal, markets: Mapping[str, MarketSpec], books: Mapping[str, OrderBook], constraints: Mapping[str, MarketConstraints], *, freshness_policy: BookFreshnessPolicy, liquidity_policy: LiquidityPolicy, slippage_policy: SlippagePolicy, now_ms: int, accounting_asset: str = "IRR") -> CycleQuote:
+def evaluate_cycle_for_paper_execution(cycle: ArbitrageCycle, initial_amount: Decimal, markets: Mapping[str, MarketSpec], books: Mapping[str, OrderBook], constraints: Mapping[str, MarketConstraints], *, freshness_policy: BookFreshnessPolicy, liquidity_policy: LiquidityPolicy, slippage_policy: SlippagePolicy, now_ms: int, accounting_asset: str | None = None) -> CycleQuote:
     """Apply data, liquidity, order constraints and visible-book impact gates."""
     quote = evaluate_cycle_with_constraints(cycle, initial_amount, markets, books, constraints, freshness_policy=freshness_policy, liquidity_policy=liquidity_policy, now_ms=now_ms, accounting_asset=accounting_asset)
     for leg in quote.legs:

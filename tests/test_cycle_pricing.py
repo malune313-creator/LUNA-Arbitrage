@@ -54,10 +54,16 @@ def test_cycle_pricing_rejects_insufficient_depth():
         price_cycle(cycle, Decimal("100"), markets, books)
 
 
-def test_cycle_pricing_rejects_wrong_start_currency():
+def test_cycle_pricing_rejects_explicit_accounting_mismatch():
     cycle, markets, books = setup_cycle()
-    with pytest.raises(ValueError, match="must start"):
+    with pytest.raises(ValueError, match="must equal"):
         price_cycle(cycle, Decimal("100"), markets, books, accounting_asset="TOMAN")
+
+
+def test_cycle_pricing_defaults_to_cycle_origin():
+    cycle, markets, books = setup_cycle()
+    quote = price_cycle(cycle, Decimal("100"), markets, books)
+    assert quote.start_asset == cycle.origin
 
 
 def test_cycle_pricing_rejects_invalid_fee_rate():

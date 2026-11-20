@@ -13,9 +13,22 @@ def test_finds_triangle_and_deterministic_order():
     edges = [edge("IRR", "BTC"), edge("BTC", "USDT"), edge("USDT", "IRR")]
     forward = find_cycles(edges)
     reverse_input = find_cycles(reversed(edges))
-    assert len(forward) == 1
+    # One loop, three origin-anchored candidates (IRR, BTC, USDT).
+    assert len(forward) == 3
     assert forward == reverse_input
-    assert forward[0].assets == ("BTC", "USDT", "IRR", "BTC") or set(forward[0].assets) == {"BTC", "USDT", "IRR"}
+    assert {c.origin for c in forward} == {"IRR", "BTC", "USDT"}
+
+
+def test_irr_origin_and_usdt_origin_are_distinct_candidates():
+    # The four-leg example from the master prompt: IRR -> BTC -> USDT -> DOGE -> IRR.
+    edges = [
+        edge("IRR", "BTC"), edge("BTC", "USDT"),
+        edge("USDT", "DOGE"), edge("DOGE", "IRR"),
+    ]
+    origins = {c.origin: c for c in find_cycles(edges)}
+    assert "IRR" in origins and "USDT" in origins
+    assert origins["IRR"].assets == ("IRR", "BTC", "USDT", "DOGE", "IRR")
+    assert origins["IRR"].route_id != origins["USDT"].route_id
 
 
 def test_finds_three_four_and_five_leg_cycles():
@@ -51,4 +64,6 @@ def test_both_directions_are_found_when_edges_exist():
         edge("A", "C"), edge("C", "B"), edge("B", "A"),
     ]
     cycles = find_cycles(edges)
-    assert len(cycles) == 2
+    # Same loops, one candidate per origin: 2 loops x 3 anchors = 6 routes.
+    assert len(cycles) == 6
+    assert {c.origin for c in cycles} == {"A", "B", "C"}

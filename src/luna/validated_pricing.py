@@ -7,7 +7,7 @@ from luna.cycles import ArbitrageCycle
 from luna.market_data_validation import BookFreshnessPolicy, validate_book_freshness
 from luna.orderbook import OrderBook
 
-def price_cycle_with_freshness(cycle: ArbitrageCycle, initial_amount: Decimal, markets: Mapping[str, MarketSpec], books: Mapping[str, OrderBook], *, freshness_policy: BookFreshnessPolicy, now_ms: int, accounting_asset: str = "IRR") -> CycleQuote:
+def price_cycle_with_freshness(cycle: ArbitrageCycle, initial_amount: Decimal, markets: Mapping[str, MarketSpec], books: Mapping[str, OrderBook], *, freshness_policy: BookFreshnessPolicy, now_ms: int, accounting_asset: str | None = None) -> CycleQuote:
     """Reject stale/unsynchronized cycle books before conversion pricing."""
     required = {edge.market for edge in cycle.edges}
     missing = sorted(required - books.keys())

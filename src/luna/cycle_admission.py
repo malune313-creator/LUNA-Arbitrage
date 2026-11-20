@@ -8,7 +8,7 @@ from luna.liquidity import LiquidityPolicy, validate_liquidity
 from luna.market_data_validation import BookFreshnessPolicy, validate_book_freshness
 from luna.orderbook import OrderBook
 
-def evaluate_cycle(cycle: ArbitrageCycle, initial_amount: Decimal, markets: Mapping[str, MarketSpec], books: Mapping[str, OrderBook], *, freshness_policy: BookFreshnessPolicy, liquidity_policy: LiquidityPolicy, now_ms: int, accounting_asset: str = "IRR") -> CycleQuote:
+def evaluate_cycle(cycle: ArbitrageCycle, initial_amount: Decimal, markets: Mapping[str, MarketSpec], books: Mapping[str, OrderBook], *, freshness_policy: BookFreshnessPolicy, liquidity_policy: LiquidityPolicy, now_ms: int, accounting_asset: str | None = None) -> CycleQuote:
     """Admit only fresh, sufficiently liquid books, then depth-price the cycle."""
     required = {edge.market for edge in cycle.edges}
     missing = sorted(required - books.keys())

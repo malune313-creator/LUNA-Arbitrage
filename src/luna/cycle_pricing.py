@@ -64,7 +64,7 @@ def price_cycle(
     markets: Mapping[str, MarketSpec],
     books: Mapping[str, OrderBook],
     *,
-    accounting_asset: str = "IRR",
+    accounting_asset: str | None = None,
 ) -> CycleQuote:
     """Price every leg sequentially; reject unknown semantics or incomplete depth.
 
@@ -74,10 +74,10 @@ def price_cycle(
     """
     if not initial_amount.is_finite() or initial_amount <= 0:
         raise ValueError("initial_amount must be finite and positive")
-    if cycle.edges[0].source_asset != accounting_asset:
-        raise ValueError("cycle must start in the configured accounting asset")
-    if cycle.edges[-1].target_asset != accounting_asset:
-        raise ValueError("cycle must close in the configured accounting asset")
+    if accounting_asset is None:
+        accounting_asset = cycle.origin
+    if cycle.origin != accounting_asset:
+        raise ValueError("cycle origin must equal the configured accounting asset")
 
     amount = initial_amount
     quotes: list[LegQuote] = []

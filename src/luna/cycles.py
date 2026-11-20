@@ -48,14 +48,21 @@ class ArbitrageCycle:
         )
 
     @property
+    def origin(self) -> str:
+        """Anchor asset this cycle starts and must close in (e.g. IRR or USDT)."""
+        return self.edges[0].source_asset
+
+    @property
     def route_id(self) -> str:
-        """Stable identity for a route, independent of its starting rotation."""
-        tokens = tuple(
+        """Stable identity for a route anchored at its origin.
+
+        Rotations are NOT collapsed: the same loop starting at IRR and at USDT
+        are distinct candidates with different accounting currencies.
+        """
+        return "|".join(
             f"{edge.source_asset}>{edge.target_asset}@{edge.market}"
             for edge in self.edges
         )
-        rotations = tuple(tokens[i:] + tokens[:i] for i in range(len(tokens)))
-        return "|".join(min(rotations))
 
 
 def find_cycles(
@@ -67,6 +74,8 @@ def find_cycles(
     """Find deterministic simple directed cycles with a hard five-leg ceiling.
 
     Both directions are discoverable when represented by directed input edges.
+    Each origin asset yields its own candidate: a loop found from IRR and from
+    USDT is returned twice, once per origin.
     Route discovery does not decide profitability; every candidate must later
     be priced against fresh order-book depth, fees, rounding and risk limits.
     """

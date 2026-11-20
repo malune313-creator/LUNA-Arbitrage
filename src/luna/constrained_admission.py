@@ -10,7 +10,7 @@ from luna.market_constraints import MarketConstraints
 from luna.market_data_validation import BookFreshnessPolicy
 from luna.orderbook import OrderBook
 
-def evaluate_cycle_with_constraints(cycle: ArbitrageCycle, initial_amount: Decimal, markets: Mapping[str, MarketSpec], books: Mapping[str, OrderBook], constraints: Mapping[str, MarketConstraints], *, freshness_policy: BookFreshnessPolicy, liquidity_policy: LiquidityPolicy, now_ms: int, accounting_asset: str = "IRR") -> CycleQuote:
+def evaluate_cycle_with_constraints(cycle: ArbitrageCycle, initial_amount: Decimal, markets: Mapping[str, MarketSpec], books: Mapping[str, OrderBook], constraints: Mapping[str, MarketConstraints], *, freshness_policy: BookFreshnessPolicy, liquidity_policy: LiquidityPolicy, now_ms: int, accounting_asset: str | None = None) -> CycleQuote:
     """Require explicit constraints for every market and validate actual leg size.
 
     This is a market-order feasibility gate: price_tick is intentionally not
