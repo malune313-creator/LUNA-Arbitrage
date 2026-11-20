@@ -58,3 +58,64 @@ def test_rest_adapter_enforces_request_budget_before_network():
     with pytest.raises(RequestBudgetExceeded):
         client.fetch_orderbook("ETHIRT")
     assert len(calls)==1
+
+
+# I7: TooManyRequests handling with backOff and a single bounded retry.
+import io
+from urllib.error import HTTPError
+
+import luna.nobitex_rest as rest_mod
+from luna.nobitex_rest import NobitexRateLimited
+
+def _limited(backoff=1):
+    return FakeResponse({"status": "failed", "code": "TooManyRequests", "message": "slow down", "backOff": backoff, "limit": 300})
+
+def test_rate_limit_body_retries_once_after_backoff(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(rest_mod.time, "sleep", lambda s: sleeps.append(s))
+    responses = iter([_limited(2), FakeResponse(payload())])
+    client = NobitexRestClient(NobitexRestConfig(max_backoff_seconds=30), opener=lambda req, timeout: next(responses), clock_ms=lambda: 1)
+    book = client.fetch_orderbook("BTCIRT")
+    assert sleeps == [2.0] and book.bids[0].price == Decimal("100")
+
+def test_backoff_above_policy_raises_without_retry(monkeypatch):
+    monkeypatch.setattr(rest_mod.time, "sleep", lambda s: (_ for _ in ()).throw(AssertionError("must not sleep")))
+    calls = []
+    def opener(req, timeout):
+        calls.append(1)
+        return _limited(120)
+    client = NobitexRestClient(NobitexRestConfig(max_backoff_seconds=30), opener=opener, clock_ms=lambda: 1)
+    with pytest.raises(NobitexRateLimited) as info:
+        client.fetch_orderbook("BTCIRT")
+    assert info.value.backoff_seconds == 120 and len(calls) == 1
+
+def test_second_rate_limit_is_not_retried_again(monkeypatch):
+    monkeypatch.setattr(rest_mod.time, "sleep", lambda s: None)
+    calls = []
+    def opener(req, timeout):
+        calls.append(1)
+        return _limited(1)
+    client = NobitexRestClient(NobitexRestConfig(max_backoff_seconds=30), opener=opener, clock_ms=lambda: 1)
+    with pytest.raises(NobitexRateLimited):
+        client.fetch_orderbook("BTCIRT")
+    assert len(calls) == 2
+
+def test_http_429_with_body_maps_to_rate_limited(monkeypatch):
+    monkeypatch.setattr(rest_mod.time, "sleep", lambda s: None)
+    def opener(req, timeout):
+        body = json.dumps({"code": "TooManyRequests", "backOff": 0}).encode()
+        raise HTTPError(req.full_url, 429, "Too Many Requests", {}, io.BytesIO(body))
+    client = NobitexRestClient(NobitexRestConfig(), opener=opener, clock_ms=lambda: 1)
+    with pytest.raises(NobitexRateLimited):
+        client.fetch_orderbook("BTCIRT")
+
+@pytest.mark.parametrize("bad", ["NaN", "-1", "abc"])
+def test_invalid_backoff_is_rejected(bad):
+    body = {"status": "failed", "code": "TooManyRequests", "backOff": bad}
+    client = NobitexRestClient(NobitexRestConfig(), opener=lambda req, timeout: FakeResponse(body), clock_ms=lambda: 1)
+    with pytest.raises(NobitexRestError):
+        client.fetch_orderbook("BTCIRT")
+
+def test_max_backoff_must_be_non_negative():
+    with pytest.raises(ValueError):
+        NobitexRestConfig(max_backoff_seconds=-1)

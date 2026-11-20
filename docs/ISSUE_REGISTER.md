@@ -11,11 +11,11 @@ Date: 2026-11-20
 | D5 | high | realistic prices rejected for step misalignment | pricing did not round legs to quantity_step | MITIGATED in mvp/paper-pipeline (stepped pricing); legacy gate still xfail | stepped_pricing floors legs, residuals separate | test_stepped_pricing.py, test_pipeline_integration.py |
 | D6 | low | fee model output-only | single fee mode | OPEN | fail closed on other modes | pricing tests |
 | I1 | medium | archive/replay has no real data | no ingestion run yet | OPEN | record public snapshots (after Q1) | pending |
-| I2 | medium | restart mid-cycle not tested | missing recovery test | OPEN | restart test on SQLite store | pending |
+| I2 | medium | restart mid-cycle not tested | missing recovery test | CLOSED | tests/test_restart_recovery.py: cycle state, idempotent replay, portfolio reservation survive reopen | done |
 | I3 | medium | WebSocket adapter not in rebuild-v2 | branch split | OPEN | port from connectivity branch after review | pending |
 | I4 | low | repo CI on main is red (no src/pyproject) | incomplete sync | OPEN | sync reviewed source to main | CI |
 | I5 | low | README test count from another branch | docs drift | OPEN | update README after merge | n/a |
 | I6 | medium | currency naming IRT (toman, market symbols) vs IRR in code; rial/toman ratio unconfirmed | naming drift | OPEN | unify to IRT in config; confirm ratio from docs before any conversion | pending |
-| I7 | medium | REST adapter does not handle TooManyRequests body or backOff | adapter error mapping | OPEN | parse backOff; retry only after wait | pending |
+| I7 | medium | REST adapter does not handle TooManyRequests body or backOff | adapter error mapping | CLOSED | NobitexRateLimited; one bounded retry when backOff <= max_backoff_seconds; 429 with body mapped | done |
 
-Open blocking items: D3 (exchange fee confirmation), D4, I3, I4, I6, I7. Q1 docs and ToS are read (docs/research/NOBITEX_PROTOCOL.md).
+Open blocking items: D3 (exchange fee confirmation), D4, I3, I4, I6. (I2 and I7 closed; R1 hub policy enforced in graph_builder.) Q1 docs and ToS are read (docs/research/NOBITEX_PROTOCOL.md).
