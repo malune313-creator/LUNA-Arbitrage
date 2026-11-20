@@ -54,3 +54,14 @@ Gates: liveness (received within 30 s), cross-rate quarantine at 5% over 3 conse
 Quarantine removes the RDNT artifact. The remaining top routes rely on PROVE and JUP, whose cross-rate deviations are about 1.6% and 2.8%. Those are below the 5% threshold but above the 1% warning level. Whether they are real is UNVERIFIED. They must pass execution evaluation (latency, unwind, slippage) and replay before any claim.
 
 Earlier freshness design (content age 60 s) was rejected: it would have emptied the results at 3 of 4 tested snapshots because of the quiet hub.
+
+## Replay through execution evaluation (REPLAYED, fee 0.1% UNVERIFIED, constraints placeholder)
+
+Command: `python3 -m luna.replay <recording> --indices 15,30,45,59 --fee 0.001 --top 20`. Each of the top 20 gated routes per snapshot is evaluated across the whole recording with latency 0, 5 s, 10 s. Result: 80 routes, 79 ACCEPTED, 1 INFEASIBLE_AT_REQUIRED_LATENCY; worst unwind loss 0.3% to 1.9% of the amount.
+
+Reading these results:
+- Latency does not change any profit. The first leg is priced at t0 by convention. The other legs of the top routes use JUPIRT, JUPUSDT, USDTIRT and PROVEUSDT, which changed content 6, 1, 2 and 4 times in 334 s. The lookup was checked: a 5 s delay does select the next snapshot's book (PROVEIRT ask changed from 388110 to 384370 at +5 s).
+- Acceptance here means "these quotes did not move within the test window". It is not evidence of executability. Quiet quotes are exactly what a stale or thin market looks like, and liveness does not detect them.
+- The content-age guard would catch them, but a 334 s recording cannot evaluate it (warm-up). A longer recording is required.
+
+Status: not a profit claim. The replay pipeline works end to end; the evidence it produces is insufficient for any decision. Required before any claim: recordings of several hours, the content-age guard evaluated on them, exchange rules (fee, step, minimum) from an official source, and a measured latency (M-11).
