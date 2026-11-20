@@ -5,7 +5,7 @@ Module: `src/luna/discovery.py`. Tests: `tests/test_discovery.py`.
 ## Pipeline
 1. Hub policy (`market_policy.apply_market_policy`): keep markets with at least one hub side (IRR or USDT). Intermediate/intermediate markets are dropped and listed in `policy_rejected_markets`.
 2. Edges (`graph_builder.build_conversion_edges`) from permitted markets only.
-3. Cycles (`cycles.find_cycles`) with `min_legs` to `max_legs`, both within 3..5. Origin-anchored, so each rotation is its own candidate.
+3. Cycles (`cycles.find_cycles`) with `min_legs` to `max_legs`, both within 3..5. Origin-anchored, so each rotation is its own candidate. Only hub origins (IRR, USDT) are kept, because the paper runner's accounting asset must be a hub.
 4. Freshness (optional, when `now_ms` and `max_book_age_ms` are given): any leg with a stale book rejects the cycle (`STALE_ORDERBOOK`).
 5. Book status: any leg whose status is not VALID rejects the cycle (`MARKET_UNTRUSTED`).
 6. Depth-aware pricing (`stepped_pricing.price_cycle_stepped`) on a deterministic capital grid. Best tested amount = highest net profit; ties go to the smaller amount. Capacity = largest feasible grid amount.
@@ -18,5 +18,6 @@ Module: `src/luna/discovery.py`. Tests: `tests/test_discovery.py`.
 - Freshness is enforced only when the caller supplies `now_ms`. Otherwise the caller must validate upstream.
 - Error classification maps pricing `ValueError` messages to codes. This is a stopgap; typed exceptions in pricing would be cleaner.
 - Capital conflicts across the IRT and USDT portfolios are not handled here. Portfolio Controller is not built.
-- Not wired into `run_paper_session` or `graph_builder`. Wiring changes behaviour and needs approval (gap R1).
+- Wired: `graph_builder` enforces the hub policy (R1 closed). `DiscoveryResult.selected_cycles` feeds `run_paper_session` directly (tested in `tests/test_discovery_pipeline.py`).
+- No recorded Nobitex order-book data exists in this repo or its branches, so replay on real data is not possible yet.
 - Synthetic books only. No claim about real-market profitability.

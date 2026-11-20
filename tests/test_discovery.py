@@ -97,7 +97,12 @@ def test_now_and_age_must_be_supplied_together():
 @pytest.mark.parametrize("kwargs", [
     {"min_legs": 2}, {"max_legs": 6}, {"min_legs": 5, "max_legs": 4},
     {"capital_grid": ()}, {"capital_grid": (D("0"),)}, {"capital_grid": (D("1"), D("1"))}, {"hubs": frozenset()},
+    {"origins": frozenset()}, {"origins": frozenset({"BTC"})},
 ])
 def test_config_validation(kwargs):
     with pytest.raises(ValueError):
         DiscoveryConfig(**kwargs)
+
+def test_only_hub_origins_are_selected():
+    result = discover(markets(), books(), constraints())
+    assert result.selected and all(c.origin in {"IRR", "USDT"} for c in result.selected_cycles)

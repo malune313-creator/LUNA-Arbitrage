@@ -32,6 +32,7 @@ class DiscoveryConfig:
     max_legs: int = 5
     capital_grid: tuple[Decimal, ...] = (Decimal("100"), Decimal("1000"), Decimal("10000"))
     hubs: frozenset[str] = DEFAULT_HUBS
+    origins: frozenset[str] = DEFAULT_HUBS
 
     def __post_init__(self) -> None:
         if not (3 <= self.min_legs <= self.max_legs <= 5):
@@ -45,6 +46,8 @@ class DiscoveryConfig:
             raise ValueError("capital_grid must not contain duplicates")
         if not self.hubs:
             raise ValueError("hubs must not be empty")
+        if not self.origins or not self.origins <= self.hubs:
+            raise ValueError("origins must be a non-empty subset of hubs")
         object.__setattr__(self, "capital_grid", tuple(sorted(self.capital_grid)))
 
 
@@ -77,6 +80,7 @@ class DiscoveryResult:
     rejections: tuple[Rejection, ...]
     ranked: tuple[Candidate, ...]
     selected: tuple[Candidate, ...]
+    selected_cycles: tuple[ArbitrageCycle, ...]
     diagnostics: Mapping[str, int] = field(default_factory=dict)
 
 
@@ -153,7 +157,10 @@ def discover(
     policy = apply_market_policy(markets.values(), config.hubs)
     permitted = {m.symbol: m for m in policy.permitted}
     edges = build_conversion_edges(policy.permitted)
-    cycles = find_cycles(edges, min_legs=config.min_legs, max_legs=config.max_legs)
+    cycles = tuple(
+        c for c in find_cycles(edges, min_legs=config.min_legs, max_legs=config.max_legs)
+        if c.origin in config.origins
+    )
 
     priced: list[PricedRoute] = []
     rejections: list[Rejection] = []
@@ -178,6 +185,8 @@ def discover(
     ]
     ranked = rank(candidates)
     selected = select_non_overlapping(ranked)
+    cycles_by_id = {c.route_id: c for c in cycles}
+    selected_cycles = tuple(cycles_by_id[c.route_id] for c in selected)
     diagnostics = {
         "policy_rejected_markets": len(policy.rejected),
         "cycles": len(cycles),
@@ -192,5 +201,6 @@ def discover(
         rejections=tuple(sorted(rejections, key=lambda r: (r.route_id, r.code))),
         ranked=ranked,
         selected=selected,
+        selected_cycles=selected_cycles,
         diagnostics=diagnostics,
     )
