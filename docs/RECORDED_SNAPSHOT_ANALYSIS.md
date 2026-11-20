@@ -40,3 +40,17 @@ No profit claim is made. All profits below are upper bounds at stated assumption
 2. Replace `lastUpdate`-based freshness with content-change age.
 3. Use the persistence metric from `execution_eval` over these snapshots, with the 5 s cadence. A route that never changes has no meaningful half-life.
 4. Decide the hub default (I6) before any further discovery run. Requires approval.
+
+## Gated re-run (data-quality gates, opt-in)
+
+Gates: liveness (received within 30 s), cross-rate quarantine at 5% over 3 consecutive observations. The content-age guard is disabled (`None`) because this recording is 334 s long, shorter than any useful guard, and the hub USDTIRT is quiet most of the time (changed 3 times; median unchanged ~115 s).
+
+| snapshot | unfiltered priced (fee 0.1%) | gated priced | quarantined | top route (gated) |
+|---|---|---|---|---|
+| 15 | 408 | 182 | 2 (RDNT pair) | PROVE route, ~162 IRT on 10,000 |
+| 45 | 510 | 286 | 2 | PROVE route, ~257 IRT on 10,000 |
+| 59 | 539 | 313 | 2 | PROVE route, ~273 IRT on 10,000 |
+
+Quarantine removes the RDNT artifact. The remaining top routes rely on PROVE and JUP, whose cross-rate deviations are about 1.6% and 2.8%. Those are below the 5% threshold but above the 1% warning level. Whether they are real is UNVERIFIED. They must pass execution evaluation (latency, unwind, slippage) and replay before any claim.
+
+Earlier freshness design (content age 60 s) was rejected: it would have emptied the results at 3 of 4 tested snapshots because of the quiet hub.

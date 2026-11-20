@@ -20,3 +20,5 @@ Every item here is not established by a live or recorded source. Nothing below m
 | M-12 | Unwind model (single direct market, residue counted as zero) | Conservative design choice, not market data | Replay of real failure cases; compare with actual unwind results |
 | M-13 | Slippage cap and unwind-loss ratio thresholds | Operator inputs; no default | Distribution of measured values on recorded data before choosing a cap |
 | M-14 | Partial fill and queue behavior | Not modeled; all legs assumed fully filled | Recorded execution fills in a live or test environment |
+| M-15 | Liveness window (30 s) and cross-rate quarantine threshold (5%, 3 observations) | Operator inputs; 1% would quarantine normal-looking markets (13 assets on recorded data) | Review on longer recordings; compare with replayed outcomes |
+| M-16 | Content-age guard (disabled by default) | Cannot be evaluated on a 334 s recording; needs warm-up on live data | Enable after a live warm-up period and measure how often quiet hubs are rejected |
