@@ -46,7 +46,9 @@ Status: research record. Facts marked VERIFIED come from the official docs text.
 ## 7. Naming mismatch (VERIFIED, design impact)
 - Market symbols use `IRT` (toman). Options use `rls` (rial) for `minOrders`. Our code uses `IRR`.
 - 1 toman = 10 rial is the usual convention, but the ratio must be confirmed from docs before use.
-- [USER-STATED 2026-11-21] Example given by the operator: 1000 IRT = 10000 IRR. Not yet confirmed from an official Nobitex source. Recorded for reference only; the code performs no IRT/IRR conversion. Until confirmed, use `IRT` as the market symbol and never convert between IRT and IRR.
+- [OPERATOR-CONFIRMED 2026-11-21] 1000 IRT = 10000 IRR (1 toman = 10 rial). Accepted by the operator as the working ratio; not yet confirmed from an official Nobitex source.
+- Current use: none in decisions. Rial-denominated `minOrders` are parsed by `nobitex_options.py` but no paper-path code consumes them. The code performs no IRT/IRR conversion.
+- If a rial minimum is ever used, add conversion with this explicit ratio, a test, and a source note at that time. Until confirmed, use `IRT` as the market symbol and never convert between IRT and IRR.
 
 ## 8. What this changes in the project
 - D3 (fee): still open. The public docs cannot close it. Requires account-level confirmation from the exchange or accepted UNVERIFIED assumption.
