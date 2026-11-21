@@ -1,7 +1,7 @@
 # NEXUS audit trail — LUNA paper pipeline (2026-11-21)
 
 Method: NEXUS v4.2 governance layer; operating method is the v4.1 methodology preserved in `skills/nexus-v4.2/references/nexus_v4_1_full_methodology.md`.
-Branch: `mvp/paper-pipeline`. Test status at this record: 274 passed, 1 xfailed (D5). This document changes no behavior.
+Branch: `mvp/paper-pipeline`. Test status at this record: 275 passed, 1 xfailed (D5). This document changes no behavior.
 
 ## 1. Decision contract
 
@@ -45,7 +45,7 @@ Branch: `mvp/paper-pipeline`. Test status at this record: 274 passed, 1 xfailed 
 | E4 | Replay of 80 routes at indices 15/30/45/59: 79 ACCEPTED; latency changes profit on 32 of 80 routes (example: PUMP→USDT→JUP route: 92.48 at 0 ms, 88.46 at 5 s, 92.48 at 10 s). One route (PROVE>USDT>KAITO) is infeasible at 5 s. The non-monotonic 0/5/10 s pattern is an OPEN question, not a finding. Acceptance still means quiet quotes, not executability. | REPLAYED | `replay.py`, fee 0.001 UNVERIFIED |
 | E5 | Public docs publish no fee schedule and no symbol constraints | SOURCE-CHECKED | `docs/api-verification.md`, `docs/research/NOBITEX_PROTOCOL.md` |
 | E6 | WebSocket endpoint and subscribe message | DOCUMENTED | `docs/NOBITEX_WEBSOCKET_SPEC.md`; frame envelope UNVERIFIED |
-| E7 | Test suite: 274 passed, 1 strict xfail | TESTED (synthetic fixtures) | `pytest`; proves code paths, not market profit |
+| E7 | Test suite: 275 passed, 1 strict xfail | TESTED (synthetic fixtures) | `pytest`; proves code paths, not market profit |
 | E8 | Profitability of any route | NOT ESTABLISHED | Blocked by E5-type gaps and a short recording |
 
 ## 5. Decision and cancellation log
@@ -59,7 +59,7 @@ Branch: `mvp/paper-pipeline`. Test status at this record: 274 passed, 1 xfailed 
 - D-07 (deferred): chaining; recommendation is not to build until a 4-leg replay shows value.
 - D-08 (cancelled): live mode for v1.
 - D-09 (repo): NEXUS packages reduced to v4.2 only. v3.4 removed from the working tree; it remains in git history.
-- D-10 (done, user-directed): pipeline leg limit set to 4 (`DiscoveryConfig.max_legs` default and bound). Two-hub policy: a simple cycle has at most 4 legs; the measured maximum in tests is 4. `find_cycles` keeps its generic bound of 5 for graph utilities. Regression test added (274 passed, 1 xfail).
+- D-10 (done, user-directed): pipeline leg limit set to 4 (`DiscoveryConfig.max_legs` default and bound). Two-hub policy: a simple cycle has at most 4 legs; the measured maximum in tests is 4. `find_cycles` keeps its generic bound of 5 for graph utilities. Regression test added (275 passed, 1 xfail).
 - D-11 (decided): S4 kept opt-in; default-on requires a stateful feed object (see NEXT_STAGE_PLAN S4).
 
 ## Ownership boundary (set by user, 2026-11-21)

@@ -1,6 +1,6 @@
 # LUNA — project understanding (NEXUS v4.2 first-call record, 2026-11-21)
 
-Labels: **[CODE]** read from the repo; **[TEST]** from the suite (274 passed, 1 strict xfail); **[DATA]** from the single recording; **[DOC]** from Nobitex public docs in `docs/`; **[WEB-2ndary]** from a secondary web source, not verified; **[UNVERIFIED]** not established.
+Labels: **[CODE]** read from the repo; **[TEST]** from the suite (275 passed, 1 strict xfail); **[DATA]** from the single recording; **[DOC]** from Nobitex public docs in `docs/`; **[WEB-2ndary]** from a secondary web source, not verified; **[UNVERIFIED]** not established.
 
 ## 1. What the project is
 - Deterministic, paper-only arbitrage research on Nobitex spot, with IRT and USDT as anchor hubs. No keys, no orders, no withdrawals. No LLM in trade decisions. Decimal arithmetic. [CODE] `README.md`, `docs/14_STEP_PROJECT_STATUS.md`.
@@ -14,7 +14,7 @@ Labels: **[CODE]** read from the repo; **[TEST]** from the suite (274 passed, 1 
 - **Admission and execution realism:** `constrained_admission.py`, `cycle_admission.py`, `cycle_execution_admission.py`, `execution_eval.py`, `recurrence.py`, `opportunities.py`. [CODE]
 - **Paper runtime:** `paper_runner.py` (session), `portfolio.py` (SQLite ledger), `risk.py`, `risk_controls.py` (kill switch, halts, audit), `settlement.py`, `cycle_state.py`, `accounting.py`, `controls.py`, `monitoring.py`. [CODE]
 - **Analysis:** `replay.py` (recording → gated discovery → execution evaluation, labels RECORDED → REPLAYED). [CODE]
-- **Tests:** 44 files, 274 passing. Almost all use synthetic fixtures or mocked transports. [TEST]
+- **Tests:** 44 files, 275 passing. Almost all use synthetic fixtures or mocked transports. [TEST]
 
 ## 3. Data actually observed
 - One recording (28.8 MB / 27.5 MiB, `ceb88283-nobitex_books.jsonl`), not in the repo. [DATA]

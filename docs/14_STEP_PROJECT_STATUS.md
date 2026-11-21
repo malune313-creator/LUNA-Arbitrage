@@ -9,7 +9,7 @@ LUNA is a deterministic, event-driven, single-exchange Nobitex Spot triangular a
 ## Current verified baseline
 
 - Local reviewed package: `LUNA_engineering_increment_1_6_reviewed.zip` (66 cleaned files).
-- Offline test suite on `mvp/paper-pipeline` (verified 2026-11-21): **274 passed, 1 strict xfail** (D5, pending design approval). The earlier 152-test result belongs to increment 1.6 and is kept as history only.
+- Offline test suite on `mvp/paper-pipeline` (verified 2026-11-21): **275 passed, 1 strict xfail** (D5, pending design approval). The earlier 152-test result belongs to increment 1.6 and is kept as history only.
 - Compile check: `PYTHONPATH=src python -m compileall -q src tests` passed.
 - Tests use deterministic fixtures/mocked HTTP, WebSocket, and stream transports.
 - Live Nobitex endpoint compatibility, long-duration feed stability, real archive coverage, and empirical strategy profitability are not established.
