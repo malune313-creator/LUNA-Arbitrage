@@ -87,3 +87,34 @@ Branch: `mvp/paper-pipeline`. Test status at this record: 273 passed, 1 xfailed 
 ## 7. Next decision gate
 
 Approve or reject D-04, D-05, D-06, R7 wiring, and the recorder run. Until then, LUNA's status is: paper pipeline complete on synthetic and one recorded snapshot; no profit claim; no live connectivity.
+
+## 8. NEXUS v4.2 compliance check (2026-11-21)
+
+Checked against v4.2 §2.9 (VoI), §2.13 (audit trail), §2.14 (AIO output), §9 (verification).
+
+| Requirement | Status | Evidence / gap |
+|---|---|---|
+| Decision contract (§2.2) | Present | §1 |
+| Research plan and stop record (§2.8) | Present | §2 |
+| Module activation register (§2.6–2.7) | Present | §3 |
+| Evidence/claim ledger with source and date (§2.13) | Partial | §4 cites sources; web sources lack access dates; the Al Jazeera date conflict (2025 vs 2026 URL) is recorded in PROJECT_UNDERSTANDING.md |
+| Decision and cancellation log (§2.10) | Present | §5 |
+| Open questions and residual risk register (§2.13) | Present | §6 |
+| VoI for each pending decision (§2.9) | **Missing** | Added below |
+| Independent verification before acceptance (§9) | **Not done** | No verifier pass has been run on this audit trail or on the NEXT_STAGE_PLAN. Pending. |
+| AIO completion statement (§2.14) | **Missing** | Added below |
+
+### VoI for pending decisions (§2.9, qualitative)
+- **S3 (hub default IRT):** decision value HIGH. Without it, IRT-only routes are dropped in the default path. Reversible in code. Action: investigate and approve with the regression-first condition.
+- **S4 (default-on gates):** decision value MEDIUM. A stateful design is needed first; default-on now would be fail-open for quarantine. Action: keep opt-in until the design is approved.
+- **D5 (step alignment):** decision value MEDIUM. Affects which realistic prices are accepted. Action: two written options, then a choice.
+- **Merge to `main` (I4):** decision value LOW for research, HIGH for CI credibility. Action: after S3 and D5, by PR.
+- **Recorder run (S1):** decision value HIGH. Only source of measured latency, persistence, and cadence. Action: user runs it.
+
+### AIO completion statement (§2.14)
+- Researched: public Nobitex docs; one 60-snapshot recording; cross-rate and granularity analysis; replay on 4 indices; regulatory context from one secondary source.
+- Not researched: official fee schedule, official symbol constraints, Nobitex ToS on automated access, Iranian legal status for automated arbitrage (legal review is for the user), live latency.
+- Stopped because: the remaining items need external data or user approval. Stop type: BLOCKED-UNVERIFIED for fee and constraints; PAUSED-RESOURCE-LIMITED for live latency (sandbox blocked).
+- Cancelled or deferred: chaining (trigger: S2 shows 4-leg value); live mode (cancelled for v1).
+- Residual risk: §6. Reopen triggers: a recording from S1, an official fee/constraints source, a Nobitex ToS change, or an approval.
+- Next decision: approve or reject S3, D5 design, and I4 merge; deliver S1 recording.
