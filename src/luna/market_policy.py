@@ -23,6 +23,15 @@ class PolicyResult:
     rejected: tuple[MarketSpec, ...]
 
 
+MULTIPLIER_PREFIXES = ("1K_", "1M_")
+
+
+def is_multiplier_denominated(symbol: str) -> bool:
+    """Symbols quoted per 1,000 or 1,000,000 units (e.g. 1K_SHIB). Excluded until the scale of
+    price, quantity and fee is verified (S7): a scale mismatch would misprice every leg."""
+    return symbol.startswith(MULTIPLIER_PREFIXES)
+
+
 def is_permitted_market(market: MarketSpec, hubs: Collection[str] = DEFAULT_HUBS) -> bool:
     """A market is permitted when at least one side is a hub asset.
 

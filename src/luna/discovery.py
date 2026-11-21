@@ -18,7 +18,7 @@ from luna.cycle_pricing import MarketSpec
 from luna.cycles import ArbitrageCycle, find_cycles
 from luna.graph_builder import build_conversion_edges
 from luna.market_constraints import MarketConstraints
-from luna.market_policy import DEFAULT_HUBS, apply_market_policy
+from luna.market_policy import DEFAULT_HUBS, apply_market_policy, is_multiplier_denominated
 from luna.orderbook import OrderBook, BookStatus
 from luna.selection import Candidate, merge_by_return, rank, select_non_overlapping
 from luna.stepped_pricing import price_cycle_stepped
@@ -270,8 +270,11 @@ def discover(
         raise ValueError("now_ms and max_book_age_ms must be supplied together")
 
     policy = apply_market_policy(markets.values(), config.hubs)
-    permitted = {m.symbol: m for m in policy.permitted}
-    edges = build_conversion_edges(policy.permitted, hubs=config.hubs)
+    # Denomination exclusion (R-3): 1K_/1M_ markets are not priced until their scale is verified (S7).
+    kept_markets = tuple(m for m in policy.permitted if not is_multiplier_denominated(m.symbol))
+    denominated = tuple(m.symbol for m in policy.permitted if is_multiplier_denominated(m.symbol))
+    permitted = {m.symbol: m for m in kept_markets}
+    edges = build_conversion_edges(kept_markets, hubs=config.hubs)
     cycles = tuple(
         find_cycles(edges, min_legs=config.min_legs, max_legs=config.max_legs, starts=config.origins)
     )
@@ -324,14 +327,14 @@ def discover(
     cycles_by_id = {c.route_id: c for c in cycles}
     selected_cycles = tuple(cycles_by_id[c.route_id] for c in selected)
     diagnostics = {
-        "policy_rejected_markets": len(policy.rejected),
+        "policy_rejected_markets": len(policy.rejected) + len(denominated),
         "cycles": len(cycles),
         "priced": len(priced),
         "rejected": len(rejections),
         "selected": len(selected),
     }
     return DiscoveryResult(
-        policy_rejected_markets=tuple(sorted(m.symbol for m in policy.rejected)),
+        policy_rejected_markets=tuple(sorted([m.symbol for m in policy.rejected] + list(denominated))),
         cycles_considered=len(cycles),
         priced=tuple(sorted(priced, key=lambda r: r.route_id)),
         rejections=tuple(sorted(rejections, key=lambda r: (r.route_id, r.code))),

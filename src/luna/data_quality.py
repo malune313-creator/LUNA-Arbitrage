@@ -26,7 +26,8 @@ from decimal import Decimal
 from typing import Mapping
 
 from luna.cycle_pricing import MarketSpec
-from luna.orderbook import OrderBook
+from luna.market_policy import is_multiplier_denominated
+from luna.orderbook import BookStatus, OrderBook
 
 HUB_QUOTES = ("IRT", "USDT")
 REF_HUB = "USDTIRT"
@@ -79,6 +80,40 @@ class ContentChangeTracker:
         if observed_for < max_unchanged_ms:
             return False
         return age <= max_unchanged_ms
+
+
+class PriceJumpMonitor:
+    """Hold a market after a sudden mid move between consecutive valid observations (R-3).
+
+    A move larger than max_jump sets a hold of `hold` observations; the market is excluded while held.
+    The new level becomes the reference after the jump, so a persistent move is admitted after the hold.
+    Fail closed: no reference yet -> no hold, but the warm-up of the feed gate still applies.
+    """
+
+    def __init__(self, max_jump: Decimal, hold: int) -> None:
+        if not (Decimal("0") < max_jump < Decimal("1")):
+            raise ValueError("max_jump must be in (0, 1)")
+        if hold < 1:
+            raise ValueError("hold must be at least 1")
+        self.max_jump = max_jump
+        self.hold = hold
+        self.last: dict[str, Decimal] = {}
+        self.remaining: dict[str, int] = {}
+
+    def observe(self, books: Mapping[str, OrderBook]) -> None:
+        for symbol, book in books.items():
+            mid = _mid(book)
+            if mid is None or book.status is not BookStatus.VALID or mid <= 0:
+                continue
+            prev = self.last.get(symbol)
+            if prev is not None and abs(mid / prev - Decimal("1")) > self.max_jump:
+                self.remaining[symbol] = self.hold
+            elif self.remaining.get(symbol, 0) > 0:
+                self.remaining[symbol] -= 1
+            self.last[symbol] = mid
+
+    def held(self) -> frozenset[str]:
+        return frozenset(s for s, n in self.remaining.items() if n > 0)
 
 
 @dataclass
@@ -171,11 +206,19 @@ class MarketFeedGate:
     consecutive: int = 3
     tracker: ContentChangeTracker = field(default_factory=ContentChangeTracker)
     monitor: CrossRateMonitor = field(default_factory=CrossRateMonitor)
+    max_jump: Decimal = Decimal("0.05")
+    jump_hold: int = 3
+    jumps: PriceJumpMonitor | None = None
+
+    def __post_init__(self) -> None:
+        if self.jumps is None:
+            self.jumps = PriceJumpMonitor(self.max_jump, self.jump_hold)
 
     def observe(self, books: Mapping[str, OrderBook], now_ms: int) -> None:
         for book in books.values():
             self.tracker.observe(book, now_ms)
         self.monitor.observe(books)
+        self.jumps.observe(books)  # type: ignore[union-attr]
 
     def admit(self, markets: Mapping[str, MarketSpec], books: Mapping[str, OrderBook], now_ms: int):
         # Fail closed warm-up: every non-hub asset needs `consecutive` cross-rate observations.
@@ -187,6 +230,18 @@ class MarketFeedGate:
                 if asset not in HUB_QUOTES and len(self.monitor.history.get(asset, ())) < self.consecutive:
                     warm[sym] = f"CROSS_RATE_UNCONFIRMED:{asset}"
                     break
+        # Price-jump hold (R-3) and denomination exclusion (1K_/1M_ until verified, S7).
+        held = self.jumps.held()  # type: ignore[union-attr]
+        denominated = {s for s in markets if is_multiplier_denominated(s)}
+        pre = {}
+        for sym in markets:
+            if sym in warm:
+                continue
+            if sym in denominated:
+                pre[sym] = "DENOMINATION_UNVERIFIED"
+            elif sym in held:
+                pre[sym] = "PRICE_JUMP_HOLD"
+        warm = {**warm, **pre}
         open_markets = {s: m for s, m in markets.items() if s not in warm}
         kept, kept_books, report = filter_for_discovery(
             open_markets, books, self.tracker, self.monitor,
