@@ -35,17 +35,14 @@ def test_constraints_gate_rejects_minimum_notional():
     with pytest.raises(ValueError, match="notional below"):
         evaluate_cycle_with_constraints(cycle, Decimal("10"), markets, books, rules, **args())
 
-def test_constraints_gate_rejects_quantity_step_mismatch():
+def test_constraints_gate_floors_legs_to_quantity_step_and_keeps_them_aligned():
     cycle, markets, books, rules = setup()
     rules["BTCIRT"] = MarketConstraints(Decimal("0.01"), Decimal("0.3"), Decimal("0.001"), Decimal("0.01"))
-    with pytest.raises(ValueError, match="quantity step"):
-        evaluate_cycle_with_constraints(cycle, Decimal("10"), markets, books, rules, **args())
+    result = evaluate_cycle_with_constraints(cycle, Decimal("10"), markets, books, rules, **args())
+    buy = result.legs[0]
+    assert buy.gross_output % Decimal("0.3") == Decimal("0")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="D5: pricing does not produce quantity-step-aligned legs; realistic prices are rejected by the gate instead of being rounded. Pending design approval.",
-)
 def test_realistic_prices_are_not_rejected_for_step_alignment():
     cycle, markets, books, rules = setup()
     books["BTCIRT"] = OrderBook("BTCIRT", (Level(Decimal("9.3333"), Decimal("100")),), (Level(Decimal("10.1234"), Decimal("100")),), 9900, 9900)
