@@ -41,7 +41,9 @@ td.num, th.num { text-align:right; }
 .badge { display:inline-block; padding:1px 8px; border-radius:999px; border:1px solid var(--line); font-size:12px; }
 .warn { color:var(--warn); } .bad { color:var(--bad); }
 .note { color:var(--muted); font-size:13px; }
-.scroll { overflow-x:auto; }
+.scroll { display:block; width:100%; max-width:100%; min-width:0; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+main, .card { min-width:0; max-width:100%; box-sizing:border-box; }
+.note, .big { overflow-wrap:anywhere; }
 </style></head>
 <body><main>
 <h1>LUNA MVP <span id="mode" class="badge">PAPER ONLY</span></h1>
