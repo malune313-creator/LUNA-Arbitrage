@@ -1,0 +1,24 @@
+# Adaptive Deliverable Record — NEXUS v4.1
+
+- **Deliverable ID / title:**
+- **Version / baseline:**
+- **Purpose / decision enabled:**
+- **Intended consumer:**
+- **Owner / reviewer / approver:**
+- **Linked outcomes / needs / requirements:**
+- **Source evidence IDs:**
+- **Assumptions / limitations / unknowns:**
+- **Chosen representation and why:** report / model / code + tests / data / experiment / specification / process / plan / runbook / other
+- **Required contents / interfaces:**
+- **Acceptance criteria:**
+- **Verification method / environment:**
+- **Verification evidence IDs / results:**
+- **Acceptance decision / approver / date:**
+- **Work state:**
+- **Implementation state:**
+- **Verification state:**
+- **Integration state:**
+- **Acceptance state:**
+- **Operational state (if applicable):**
+- **Downstream consumer / dependencies:**
+- **Change history / supersedes:**

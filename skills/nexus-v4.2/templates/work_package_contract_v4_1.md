@@ -1,0 +1,28 @@
+# Work Package Contract — NEXUS v4.1
+
+- **Work package ID / parent ID:**
+- **Title / purpose:**
+- **Linked outcome / requirement IDs:**
+- **Current state and target state:**
+- **Scope included:**
+- **Explicit exclusions:**
+- **Inputs / source evidence:**
+- **Assumptions / hypotheses / unknowns:**
+- **Tasks / expected outputs:**
+- **Dependencies / interface contracts:**
+- **Resources / constraints:**
+- **Owner / reviewer / decision authority:**
+- **Risks / failure modes / fallback:**
+- **Deliverable type, format, and version:**
+- **Acceptance criteria (measurable):**
+- **Verification method / environment / baseline:**
+- **Evidence to retain / evidence IDs:**
+- **Estimate basis / confidence:**
+- **Work state:** Not Started / Ready / In Progress / Blocked / In Review / Rework Required / Deferred / Cancelled
+- **Implementation state:** Not Planned / Planned / Partially Implemented / Implemented / Unknown-Not Inspected
+- **Verification state:** Not Planned / Not Run / Passed / Failed / Inconclusive / Not Applicable
+- **Integration state:** Not Assessed / Not Integrated / In Progress / Integrated / Integration Failed / Not Applicable
+- **Acceptance state:** Not Submitted / Pending Review / Accepted / Conditionally Accepted / Rejected / Not Applicable
+- **Operational state:** Not Assessed / Not Ready / Ready for Controlled Pilot / Operationally Validated / Not Applicable
+- **Exit condition:**
+- **Change / decision references:**

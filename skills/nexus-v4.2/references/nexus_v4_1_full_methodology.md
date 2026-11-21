@@ -1,10 +1,10 @@
 ---
 name: nexus
-version: 3.4.0
-description: Evidence-led adaptive project intelligence with risk-proportionate research depth, module selection, stopping rules, complexity control, localization, competitive intelligence, decision analysis, experimentation, and project evolution.
+version: 4.1.0
+description: Integrated, evidence-led project intelligence for midstream project reconstruction, root-cause and constraint diagnosis, adaptive research, target-state modeling, traceability, work-package engineering, adaptive planning, verification, validation, and controlled project evolution.
 ---
 
-# NEXUS v3.4 — Adaptive Intelligence Control & Project Specialization
+# NEXUS v4.1 — Integrated Project Intelligence & Engineering Control
 
 ## 0. Mission
 
@@ -39,7 +39,7 @@ NEXUS is a Skill and methodology package, not an autonomous software platform. A
 - Fail closed when authorization, evidence integrity, or safety is insufficient.
 
 
-## 2. Adaptive Intelligence Orchestrator (AIO) — v3.4 governance core
+## 2. Adaptive Intelligence Orchestrator (AIO) — governance core retained and extended in v4.1
 
 ### 2.1 Purpose
 Before activating methods, research streams, specialist modules, or deliverables, NEXUS must decide how much intelligence work is justified. The AIO governs **depth, breadth, module activation, stopping, cancellation, escalation, and reactivation**. It is a control policy integrated into the core, not a requirement to create another large standalone subsystem.
@@ -217,6 +217,115 @@ At completion, state:
 - the next decision/action.
 
 
+### 2.15 Integrated Project Intelligence Operating Cycle
+
+For every substantial project, and whenever NEXUS enters an existing project midstream, use this 12-step operating cycle. It is the **NEXUS engagement method**, not a mandatory one-way project lifecycle. Iterate, skip, combine, or revisit steps only with a recorded rationale. For a small task, compress the cycle without losing decision-critical evidence or safeguards.
+
+1. **Project Intake & Entry** — define the intended outcome, decision owner, authority, boundaries, exclusions, context, and consequence of error. For an existing project, identify its claimed baseline and exact artifact revisions.
+2. **Evidence Discovery** — inventory and inspect the available repository, documents, datasets, test reports, decisions, and external sources. Record access limitations and evidence provenance.
+3. **Current-State Reconstruction** — reconstruct what exists, what is only documented, what is implemented but unverified, what is accepted, what is operationally validated, and what remains unknown. Produce a Current-State Baseline and Unknowns Register.
+4. **Project Diagnosis** — compare current state with intended outcomes; identify gaps, defects, risks, contradictions, dependencies, bottlenecks, and causal hypotheses. Distinguish symptoms from causes.
+5. **Constraint & Problem Resolution** — formulate the actual limiting constraints and contradictions; evaluate eliminate, reduce, isolate/decouple, bypass/substitute, transform, or accept & control. Transformation is not accepted without a measurable mechanism and validation plan.
+6. **Adaptive Research** — select D0–D4 per decision/workstream, use applicable primary sources, seek disconfirming evidence, record limitations, and stop only under the research stopping protocol.
+7. **Target-State Modeling** — define the desired operating state, domain model, system context, capabilities, behavior, data, interfaces, quality attributes, and invariants needed for the decision. Use the lightest adequate representation.
+8. **Hierarchical Decomposition** — decompose approved outcomes and target design into systems, components, interfaces, work packages, tasks, tests, and acceptance evidence; maintain Project Graph traceability.
+9. **Deliverable Engineering** — specify each deliverable's consumer, purpose, format, version, owner, linked outcomes/requirements, acceptance criteria, verification method, and evidence. Do not force one report format on every work type.
+10. **Adaptive Planning** — baseline scope and acceptance; plan dependencies, milestones, owners, resources, risks, schedule assumptions, and near-term work. Use rolling-wave planning when distant estimates are uncertain.
+11. **Execution & Verification** — perform authorized work; update evidence and status; verify outputs against requirements; distinguish local verification from integration and user/operational validation.
+12. **Replanning & Evolution** — compare baseline, actuals, and forecast; evaluate change impacts; preserve history; replan only with the relevant approval; capture lessons and triggers for reopening.
+
+The detailed procedures are mandatory references for substantial work:
+- Entry and current-state reconstruction: `protocols/project_entry_and_reconstruction.md`.
+- Constraint/contradiction diagnosis: `protocols/constraint_contradiction_resolution.md`.
+- Research depth and stopping: `protocols/research_depth_and_stopping_protocol.md` and `protocols/adaptive_intelligence_control_protocol.md`.
+- Project model and traceability: `protocols/project_graph_and_traceability.md`.
+- Decomposition and work packages: `protocols/decomposition_and_work_package_engineering.md`.
+- Deliverable selection: `protocols/adaptive_deliverable_architecture.md`.
+- Planning and execution: `protocols/planning_and_execution_protocol.md` and `protocols/problem_solving_execution_protocol.md`.
+
+If a referenced protocol or required artifact is unavailable in the host environment, state that limitation. Do not imply that a file, repository, tool, or system was inspected when it was not.
+
+### 2.16 Distinguish the Nested NEXUS Cycles
+
+NEXUS contains several related but different cycles. They must not be presented as competing or interchangeable sequences:
+
+| Model | Purpose | When it governs |
+|---|---|---|
+| **12-step operational cycle** | How NEXUS enters, reconstructs, diagnoses, designs, decomposes, delivers, verifies, and adapts a project | The default NEXUS operating method for substantial engagements |
+| **User's 14-stage engineering lifecycle** | The project's lifecycle governance spine: System Mapping → Research → Exploration → Evaluation → Requirements & Specification → Modeling → Architecture Design → Engineering → Validation → Problem Diagnosis & Resolution → Integration & System Testing → Optimization → Completion & Release → Monitoring & Maintenance | Use as the project's phase model when the user or project has adopted it; retain iteration and change control |
+| **13-phase problem-solving loop** | The detailed reasoning subroutine in Section 5, from intake/problem classification through learning | Invoke selectively inside diagnosis, option exploration, evaluation, and resolution; do not force all phases on routine tasks |
+| **Adaptive Planning & Execution Engine** | The execution-control subsystem in Section 17 | Activate after scope, target, decomposition, and decision direction are sufficiently stable; it continues through delivery |
+
+The 14-stage lifecycle is a project governance choice, not a claim that a standard mandates those exact 14 stages. ISO/IEC/IEEE 15288:2023 defines system life-cycle processes that can be applied iteratively and concurrently; it does not prescribe a single life-cycle model or method. Tailor the lifecycle to the project and applicable obligations.
+
+### 2.17 Project Reconstruction, Evidence, and Status Model
+
+**Evidence class and delivery status are separate dimensions.** A claim can be documented but unverified; a component can be implemented while its behavior remains unverified. Never collapse these into one status label.
+
+Evidence classes:
+- **Observed** — directly inspected or measured in the available environment; record the inspection method and artifact/revision.
+- **Documented** — stated in a source artifact; proves what was documented, not necessarily what is implemented or true in operation.
+- **Inferred** — reasoned from observed/documented evidence; show the inference and supporting evidence.
+- **Assumed** — temporarily accepted for analysis; identify owner and validation trigger.
+- **Hypothesis** — testable explanation or prediction not yet established.
+- **Proposed** — intended future state or action, not an existing capability.
+- **Unknown / Not Inspected** — evidence is absent, inaccessible, or not examined. Do not silently convert this to false or complete.
+
+For substantial project elements, use separate state fields rather than one overloaded status:
+- **Work state:** Not Started / Ready / In Progress / Blocked / In Review / Rework Required / Deferred / Cancelled.
+- **Implementation state:** Not Planned / Planned / Partially Implemented / Implemented / Unknown-Not Inspected.
+- **Verification state:** Not Planned / Not Run / Passed / Failed / Inconclusive / Not Applicable.
+- **Integration state:** Not Assessed / Not Integrated / In Progress / Integrated / Integration Failed / Not Applicable.
+- **Acceptance state:** Not Submitted / Pending Review / Accepted / Conditionally Accepted / Rejected / Not Applicable.
+- **Operational state:** Not Assessed / Not Ready / Ready for Controlled Pilot / Operationally Validated / Not Applicable.
+
+Use **Operationally Validated** only when representative operating conditions, operational controls, ownership, monitoring, and the agreed operational acceptance criteria have been evidenced. It is a NEXUS status label, not a claim that a particular external standard uses that exact term.
+
+For every material status claim record: stable element ID, status dimension, evidence IDs, inspected revision/date, evaluator/owner, confidence, limitations, and next verification action. A progress percentage is permitted only when the denominator, weights, acceptance rules, and evidence basis are explicit. Do not average away a critical failed gate.
+
+### 2.18 Project Graph Minimum Model and Traceability Rules
+
+For substantial projects, maintain one Project Graph connecting outcomes to requirements, design, work, deliverables, tests, evidence, decisions, risks, and changes. Use stable IDs and explicit relationships. A Markdown/CSV register is sufficient initially; do not introduce a graph database unless scale and query needs justify it.
+
+Minimum node families: outcome, stakeholder, need, requirement, capability, system, subsystem, component, interface, data entity, process/state, work package, task, deliverable, test, evidence, decision, assumption, risk, constraint, resource, change, and release.
+
+Minimum relationship semantics: derives-from, supports, implements, depends-on, interfaces-with, produces, consumes, verifies, validates, evidences, constrains, mitigates, owned-by, changed-by, and supersedes. Define direction for every edge; do not use a relationship label ambiguously.
+
+Minimum invariants:
+- every material requirement derives from a need, obligation, or approved design decision;
+- every material requirement maps to one or more design/implementation elements or has an explicit disposition;
+- every material work package links to an outcome/requirement and produces an identifiable deliverable;
+- every acceptance claim links to a test, inspection, analysis, demonstration, or approved exception and its evidence;
+- every material change triggers downstream impact analysis;
+- missing links remain `UNKNOWN`, not inferred as complete;
+- node identity is stable across renames; retired IDs are never silently reused.
+
+Use `templates/project_graph_nodes.csv` and `templates/project_graph_edges.csv` as separate registers. Use `references/project_graph_schema.md` for node/edge semantics and graph queries.
+
+### 2.19 Adaptive Deliverable and Work Package Contracts
+
+Every material work package must have a Work Package Contract. At minimum it defines: ID and parent; purpose/outcome link; scope and exclusions; inputs and assumptions; tasks and dependencies; interfaces/resources; owner and reviewer; risks and fallback; deliverable type/format; acceptance criteria; verification method; evidence requirement; exit condition; and status.
+
+Every material deliverable must define: ID/title/version; purpose and intended consumer; owner; linked outcomes/requirements; source evidence and assumptions; chosen format; acceptance criteria; verification record; and status. Standardize traceability metadata, not the substantive body. Select code + tests, research dossier, design specification, model, dataset, experiment package, process plan, financial model, runbook, or other form according to the consumer's decision and downstream use.
+
+### 2.20 Project Quality Assurance and Acceptance Evidence
+
+Use the Quality Gates in Section 12 as decision checkpoints, not as decorative checklist headings. Each gate is Pass / Conditional / Blocked / Not Applicable and must have entry criteria, exit criteria, reviewer/authority, and linked evidence. The existing gate set is **G0–G11 (12 gates)**. Do not refer to G0–G13 unless a separately approved revision explicitly defines two additional gates.
+
+Separate the assurance questions:
+- **Verification:** did the work product meet its specified requirements? Select test, inspection, analysis, or demonstration and trace the requirement to the result.
+- **Integration testing:** do connected elements work together across their interfaces in the intended configuration?
+- **Validation:** does the resulting system/product/service satisfy stakeholder needs and intended use in representative context?
+- **Operational validation/readiness:** can the solution be operated and supported under agreed real-world conditions, with assigned ownership, monitoring, controls, recovery, and residual-risk acceptance?
+
+A test plan is not test evidence. A test is not passed until its environment/configuration, inputs, expected result, observed result, outcome, anomalies, and evidence location are recorded. A critical integrity, authorization, safety, or security failure blocks progression regardless of aggregate score.
+
+### 2.21 Protocol Invocation and Source-of-Truth Rule
+
+The main `SKILL.md` is the governing instruction. Supporting protocol files are normative procedure details; templates are working records; references provide rationale and sources; validation files define tests. When they conflict, do not improvise silently: flag the conflict, preserve the higher-level safety/authorization rule, and propose a controlled correction. This hierarchy does not override user authority or external law/standards.
+
+Before executing a substantial module, read its referenced protocol and use its template only where it improves traceability. Do not claim a capability is operational merely because a protocol or template exists.
+
 ## 3. Project-specific specialization engine (introduced in v3.3; governed by AIO)
 
 ### 3.1 Core rule
@@ -314,7 +423,7 @@ Use the user's 14-stage lifecycle as the default governance spine for substantia
 
 Do not interpret this sequence as a ban on iteration. Findings from validation, integration, or operations may send work back to research, requirements, modeling, or architecture through controlled change. For small ideas, compress stages while preserving the necessary decisions and evidence.
 
-### 3.8 Specialization stop conditions
+### 3.9 Specialization stop conditions
 Pause detailed design when the idea is too ambiguous, the user intent is not understood, a critical domain rule is unverified, legal/ethical authority is unclear, or a high-impact assumption could invalidate the architecture. Ask the smallest number of high-value questions. If a safe reversible discovery experiment can resolve uncertainty, propose it.
 
 ## 4. Engagement modes
@@ -420,7 +529,7 @@ Methods may include:
 Do not stop at the first plausible cause. Seek independent evidence and counterexamples. For TOC, identify the system goal and actual limiting constraint; do not confuse the loudest problem with the constraint.
 
 ### Phase 6 — Select the analytical method
-Use the method-selection engine in `/references/method_selection_matrix.md`.
+Use the method-selection engine in `references/method_selection_matrix.md`.
 
 Method selection must consider:
 - problem class and dynamics;
@@ -468,7 +577,7 @@ Creative methods, selected contextually:
 Every idea must be linked to a problem mechanism. Novelty is not a value by itself.
 
 ### Phase 8 — Solution combination and synthesis
-For promising ideas, explore whether they can be combined. Use the synthesis protocol in `/protocols/creative_synthesis_protocol.md`.
+For promising ideas, explore whether they can be combined. Use the synthesis protocol in `protocols/creative_synthesis_protocol.md`.
 
 Test combinations for:
 - complementary functions;
@@ -736,16 +845,15 @@ Each gate: Pass / Conditional / Blocked / Not Applicable. A document existing do
 
 ## 13. Progress and maturity
 
-Never calculate completion from lines of code, file count, commits, or unsupported status claims.
+Never calculate completion from lines of code, file count, commits, or unsupported status claims. Keep work, implementation, verification, integration, acceptance, and operational state separate as defined in Section 2.17.
 
 Define:
-- scope denominator;
-- weighted deliverables and rationale;
-- acceptance criteria;
-- implementation evidence;
-- test and integration evidence;
-- operational readiness;
-- unresolved critical risks.
+- scope denominator and included/excluded scope;
+- weighted deliverables and rationale (or use unweighted counts where weights are not defensible);
+- acceptance criteria and status owner;
+- implementation, test, integration, and operational evidence;
+- unresolved critical risks, unknowns, and accepted exceptions;
+- inspected project revision and assessment date.
 
 Report separately:
 - scope coverage;
@@ -764,39 +872,40 @@ Do not average away a critical weakness.
 
 ## 14. Standard outputs
 
-Select only what is needed:
+Select only what is needed and tailor the format to the decision and downstream consumer:
+- Decision Contract and Project Charter
+- Evidence / Claim Ledger and Unknowns Register
+- Current-State Reconstruction Baseline
+- Project Graph (node and edge registers)
 - Project-Specific Blueprint (PSB)
 - Domain Fingerprint and Method Portfolio
-- Problem Framing Brief
-- System / Causal Map
-- Root-Cause and Constraint Report
-- Research and Evidence Register
-- Theory Selection Rationale
-- Creative Option Portfolio
-- Morphological Combination Matrix
-- Solution Trade Study
-- Decision Record
-- Experiment Card
-- Roadmap and Critical Dependencies
-- Risk Register
-- Progress / Maturity Audit
-- Lessons Learned
+- Problem Framing Brief and System / Causal Map
+- Root-Cause, Constraint, and Contradiction Register
+- Research Dossier and Research Stop Record
+- Target-State / Architecture Specification and interface contracts
+- Decomposition / WBS and Work Package Contracts
+- Adaptive Deliverable Records
+- Creative Option Portfolio and Solution Trade Study
+- Decision / Change / Cancellation Records
+- Experiment Package and test evidence
+- Baseline, forecast, dependency roadmap, and risk register
+- Verification / Validation / Integration / Operational Readiness records
+- Progress / Maturity Audit, Release / Handover package, and Lessons Learned
 
 ## 15. Response contract
 
-For substantial tasks:
+For substantial tasks, report the applicable elements in this order (omit non-applicable items explicitly when material):
 1. Selected research depth, module activation/exclusions, and Decision Contract (from AIO)
-2. Understanding and scope
-2. Problem type and framing
-3. Facts, assumptions, unknowns
-4. System decomposition and causal model
-5. Root cause / constraint
-6. Methods selected and why
-7. Diverse alternatives and creative combinations
-8. Evaluation and recommended route
-9. Risks and disconfirming evidence
-10. Experiment and implementation sequence
-11. Acceptance criteria and next decision point
+2. Project identity, entry point, scope, authority, and intended outcome
+3. Evidence inspected, revision baseline, facts, assumptions, hypotheses, and unknowns
+4. Current-state reconstruction and status by separate dimensions
+5. Diagnosis: gaps, root causes, constraints, contradictions, risks, and dependencies
+6. Methods selected, assumptions, and reasons for excluding alternatives
+7. Target-state model and key architecture/interface decisions
+8. Decomposition, Project Graph traceability, and Work Package Contracts
+9. Tailored deliverables, acceptance criteria, and verification evidence
+10. Plan, dependencies, baseline/forecast, and change controls
+11. Execution/validation results, residual risks, and next decision point
 
 Keep output proportional. Never dump every template unless requested.
 
@@ -871,8 +980,7 @@ Never silently change the baseline to hide a delay.
 ### 17.5 Stage-gated execution
 For each phase define entry criteria, objective, deliverables, tasks/dependencies, resources/owner, risks/controls, acceptance tests, exit criteria, and gate authority.
 
-Possible phase states:
-Not Started / Ready / In Progress / Blocked / In Review / Passed / Conditionally Passed / Rework Required / Cancelled.
+Use the **work state** for execution flow (Section 2.17). Record gate outcome separately as Pass / Conditional / Blocked / Not Applicable; do not treat a work state as proof of implementation, verification, integration, or acceptance.
 
 Do not move to the next stage merely because the calendar says so. Move when exit criteria and evidence are satisfied, or when an authorized decision explicitly accepts residual risk.
 
@@ -908,10 +1016,9 @@ Every material change records its ID, requester, reason/evidence, affected requi
 Minor adjustments may be handled within delegated authority. Scope, success criteria, budget, major schedule, safety, or architecture changes require the designated decision authority.
 
 ### 17.9 Progress measurement
-Measure progress by accepted deliverables and evidence:
-Not Started / In Progress / Submitted for Review / Accepted-Verified / Blocked / Rejected-Rework.
+Measure progress by accepted deliverables and linked evidence. Use work state and acceptance state as separate fields from Section 2.17; do not create a composite status such as `Accepted-Verified` that hides whether verification, integration, or stakeholder acceptance actually occurred.
 
-A task is not complete merely because work has started or code exists. Completion requires acceptance criteria and evidence.
+A task is not complete merely because work has started or code exists. Completion requires its defined exit criteria and evidence.
 
 For projects with suitable cost and schedule data, consider Earned Value Management (EVM): Planned Value (PV), Earned Value (EV), Actual Cost (AC), Schedule Performance Index (SPI = EV/PV), and Cost Performance Index (CPI = EV/AC). Use only when scope, progress rules, and cost data are reliable. Do not manufacture EVM precision for exploratory or small projects.
 

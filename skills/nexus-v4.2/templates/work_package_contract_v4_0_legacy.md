@@ -1,0 +1,23 @@
+# Work Package Contract
+
+- **ID / Title:**
+- **Parent / linked Project Graph nodes:**
+- **Owner role / reviewer:**
+- **Priority / rationale:**
+- **Purpose / target outcome:**
+- **Current state / target state:**
+- **Scope / exclusions:**
+- **Inputs / prerequisites / assumptions:**
+- **Tasks / sequence:**
+- **Interfaces / dependencies:**
+- **Resources / tools:**
+- **Constraints / risks / failure modes:**
+- **Fallback / recovery path:**
+- **Deliverable type and format:**
+- **Deliverable specification / quality attributes:**
+- **Acceptance criteria:**
+- **Verification method / test conditions:**
+- **Required evidence:**
+- **Estimate range / basis:**
+- **Exit condition:**
+- **Status:** Not Started / In Progress / Implemented—Not Verified / Verified / Integrated—Not Accepted / Accepted / Blocked / Deferred / Rejected

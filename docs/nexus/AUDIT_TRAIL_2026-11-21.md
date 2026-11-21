@@ -1,0 +1,82 @@
+# NEXUS audit trail — LUNA paper pipeline (2026-11-21)
+
+Method: NEXUS v4.2 governance layer; operating method is the v4.1 methodology preserved in `skills/nexus-v4.2/references/nexus_v4_1_full_methodology.md`.
+Branch: `mvp/paper-pipeline`. Test status at this record: 273 passed, 1 xfailed (D5). This document changes no behavior.
+
+## 1. Decision contract
+
+- Decision supported: whether LUNA's intra-exchange multi-leg spot arbitrage has evidence worth moving to the next stage (more recording, then an executability review). It does not decide whether to trade.
+- Owner: Darvish. Affected: the user's capital and any future operator.
+- Scope: Nobitex public data only; IRT and USDT hubs; paper only. No keys, no orders, no withdrawals.
+- Consequence of a wrong decision: wrong capital allocation or false confidence in a profit claim. Reversibility: high (paper only), but a profit claim, once shared, is hard to retract.
+- Minimum evidence needed: a multi-hour recording replayed through gates and execution evaluation, plus verified fee and symbol constraints.
+- Current gate: **no profit claim.** Evidence is insufficient; the next actions are data collection and approval-gated design choices.
+
+## 2. Research plan and stop record
+
+| Workstream | Depth | Stop state | Reason |
+|---|---|---|---|
+| Trading fee schedule | D3 | BLOCKED-UNVERIFIED | Public docs publish no fee schedule (`docs/research/NOBITEX_PROTOCOL.md` §4). Needs exchange confirmation or account data. |
+| Symbol constraints (step, min, tick, 1M_/100K_/1B_ units) | D3 | BLOCKED-UNVERIFIED | Not in public docs. Replay uses a placeholder rule (`UNVERIFIED`). |
+| Execution latency per leg (M-11) | D2 | PAUSED-RESOURCE-LIMITED | Needs live timing; sandbox network is blocked. |
+| Market-data semantics (lastUpdate, change signal) | D3 | COMPLETE-TO-DECISION | Measured on the recording: lastUpdate is a poll stamp; content identical in ~47.7% of polls. |
+| Cross-rate consistency | D2 | COMPLETE-TO-DECISION | Median deviation 0.23%; one persistent outlier (RDNT, −46%) quarantined in tests. |
+| Execution realism (unwind, latency, stale snapshots) | D3 | COMPLETE-TO-DECISION for the current question | Replay shows acceptance means quiet quotes, not executability. |
+| WebSocket feed | D2 | DEFERRED-TRIGGER-BASED | Trigger: a recorded frame sample from the user. Frame envelope and fossil delta unverified. |
+| Chaining beyond 4 legs | D2 | DEFERRED-TRIGGER-BASED | Trigger: a 4-leg replay that shows value. Not built. |
+| Live mode | — | CANCELLED (v1) | Outside the paper-only constraint. |
+
+## 3. Module activation register
+
+- **MANDATORY:** market-policy and hub rules; fail-closed gates (freshness, status, constraints, depth, liveness, cross-rate quarantine); paper-only enforcement; risk controls (`trading-risk-controls` skill: kill switch, loss limits, audit log).
+- **ACTIVE:** discovery (`discovery.py`, hub fix 8076c2d); stepped depth-aware pricing; execution evaluation (`execution_eval.py`); recorder and replay; data-quality filter; persistence and settlement stores.
+- **LIGHT:** operator dashboard (paper tab only; live tab "Not connected").
+- **DEFERRED:** WebSocket adapter (I3); chaining (see §2); orchestrator loop; default-on quarantine and liveness wiring in the paper path (awaiting decision); hub default change IRR→IRT (I6).
+- **CANCELLED:** live trading; any order or key path.
+- **NOT APPLICABLE:** credential handling (no keys in scope).
+
+## 4. Evidence and claim ledger
+
+| ID | Claim | Tier | Source |
+|---|---|---|---|
+| E1 | `/v3/orderbook/all` returns 524 symbols, all IRT or USDT | RECORDED | One 27.5 MB recording (not in repo) |
+| E2 | `lastUpdate` is a poll stamp, not a change signal | RECORDED | Same recording; `docs/RECORDED_SNAPSHOT_ANALYSIS.md` |
+| E3 | Cross-rate median deviation 0.23%; RDNT ~−46% | RECORDED | Same recording |
+| E4 | Replay of 80 routes at indices 15/30/45/59: 79 ACCEPTED, latency changes no profit (leg 0 priced at t0) | REPLAYED | `replay.py`, fee 0.001 UNVERIFIED |
+| E5 | Public docs publish no fee schedule and no symbol constraints | SOURCE-CHECKED | `docs/api-verification.md`, `docs/research/NOBITEX_PROTOCOL.md` |
+| E6 | WebSocket endpoint and subscribe message | DOCUMENTED | `docs/NOBITEX_WEBSOCKET_SPEC.md`; frame envelope UNVERIFIED |
+| E7 | Test suite: 273 passed, 1 strict xfail | TESTED (synthetic fixtures) | `pytest`; proves code paths, not market profit |
+| E8 | Profitability of any route | NOT ESTABLISHED | Blocked by E5-type gaps and a short recording |
+
+## 5. Decision and cancellation log
+
+- D-01 (fixed): discovery ignored `config.hubs`; now honored (8076c2d). Regression test added.
+- D-02 (fixed): content-age guard (60 s) rejected a quiet, working hub. Split into liveness (30 s) and an optional content guard (default off).
+- D-03 (fixed): recurrence accessed a private attribute. Replaced with `OpportunityAdmission.is_route_unreconciled` (no behavior change).
+- D-04 (pending approval): default hub IRR→IRT (I6).
+- D-05 (pending approval): D5 step-alignment design; strict xfail stays until approved.
+- D-06 (pending approval): sync `main` to clear red CI (I4). Not done; `main` untouched.
+- D-07 (deferred): chaining; recommendation is not to build until a 4-leg replay shows value.
+- D-08 (cancelled): live mode for v1.
+- D-09 (repo): NEXUS packages reduced to v4.2 only. v3.4 removed from the working tree; it remains in git history.
+
+## 6. Open questions and residual risk register
+
+| ID | Risk | Likelihood | Impact | Mitigation | Owner decision |
+|---|---|---|---|---|---|
+| R1 | Fee assumed (0.1%) and not verified | High | High | Keep UNVERIFIED; break-even grid only | Exchange or account confirmation |
+| R2 | Symbol constraints unknown; sizing may be wrong | High | High | Placeholder rule flagged; no sizing claims | Official constraints or account API |
+| R3 | Latency not measured; first leg priced at t0 | High | Medium | Latency grid in replay; no live claim | Recorder run or live timing |
+| R4 | Unwind model simplified (single direct market, residue zero) | Medium | High | Documented as a limit | Review with trading-risk-controls |
+| R5 | Recording is short (one file); persistence and content guard untested on long windows | High | Medium | Multi-hour recorder run | User runs `luna.recorder` for several hours |
+| R6 | Hub default IRR may misclassify IRT markets | Medium | Medium | Config-driven hubs; I6 open | Approve default change |
+| R7 | Quarantine and liveness not default in paper path | Medium | Medium | Opt-in hooks exist | Decide default wiring |
+| R8 | D5 xfail: realistic prices rejected for step misalignment | Known | Medium | Strict xfail; design pending | Approve design |
+| R9 | `main` CI red; feature branch not merged | Known | Low | Feature branch tested locally | Approve merge |
+| R10 | docs/v2 (28 files) may be stale | Unknown | Low | Flag only, no deletion | Review list |
+| R11 | Remote repo moved (GitHub notice) | Known | Low | Push still succeeds to configured URL | Update remote URL if desired |
+| R12 | NEXUS v4.2 behavioral validation not run on host; its link checker verifies nothing (0 Markdown links in package) | Known | Low | Treat NEXUS as method, not verified runtime | None |
+
+## 7. Next decision gate
+
+Approve or reject D-04, D-05, D-06, R7 wiring, and the recorder run. Until then, LUNA's status is: paper pipeline complete on synthetic and one recorded snapshot; no profit claim; no live connectivity.
