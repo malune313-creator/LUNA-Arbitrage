@@ -112,16 +112,35 @@ def _mid(book: OrderBook) -> Decimal | None:
     return (book.bids[0].price + book.asks[0].price) / Decimal(2)
 
 
+def relative_spread(book: OrderBook) -> Decimal | None:
+    """(best ask - best bid) / mid. None when either side is empty."""
+    mid = _mid(book)
+    if mid is None or mid <= 0:
+        return None
+    return (book.asks[0].price - book.bids[0].price) / mid
+
+
 def cross_rate_check(
     cycle: ArbitrageCycle,
     markets: Mapping[str, MarketSpec],
     books: Mapping[str, OrderBook],
-    max_deviation: Decimal,
+    max_deviation: Decimal | None,
+    *,
+    max_spread: Decimal | None = None,
 ) -> str | None:
     """Route-level consistency guard (fail closed, no history needed).
 
     For each non-hub asset in the cycle, the implied IRT/USDT rate (X/IRT mid over X/USDT mid)
-    must agree with the USDTIRT mid within max_deviation. Returns a reason code or None.
+    must agree with the USDTIRT mid within a tolerance (skipped when max_deviation is None).
+
+    The tolerance is max_deviation widened by the half-spreads of the three mids used: a mid
+    taken across a wide spread can be off by about half the spread, so a deviation inside that
+    band is not evidence of inconsistency. Deviations beyond the band are rejected.
+
+    max_spread (opt-in hard gate, off by default) additionally rejects any route whose mid
+    books have a relative spread above it. It removes many valid wide-spread altcoin routes,
+    so it is not used by the hunter by default.
+    Returns a reason code or None.
     """
     pairs: dict[str, dict[str, str]] = {}
     for edge in cycle.edges:
@@ -134,15 +153,28 @@ def cross_rate_check(
     ref = _mid(ref_book) if ref_book is not None else None
     if ref is None or ref <= 0:
         return "CROSS_RATE_UNCONFIRMED:USDTIRT"
+    ref_spread = relative_spread(ref_book)
+    if ref_spread is None:
+        return "CROSS_RATE_UNCONFIRMED:USDTIRT"
+    if max_spread is not None and ref_spread > max_spread:
+        return "CROSS_RATE_WIDE_SPREAD:USDTIRT"
     for asset in sorted(pairs):
         legs = pairs[asset]
         if set(legs) != {"IRT", "USDT"}:
             return f"CROSS_RATE_UNCONFIRMED:{asset}"
-        irt = _mid(books[legs["IRT"]]) if legs["IRT"] in books else None
-        usdt = _mid(books[legs["USDT"]]) if legs["USDT"] in books else None
-        if irt is None or usdt is None or usdt <= 0:
+        irt_sym, usdt_sym = legs["IRT"], legs["USDT"]
+        irt = _mid(books[irt_sym]) if irt_sym in books else None
+        usdt = _mid(books[usdt_sym]) if usdt_sym in books else None
+        irt_spread = relative_spread(books[irt_sym]) if irt is not None else None
+        usdt_spread = relative_spread(books[usdt_sym]) if usdt is not None else None
+        if irt is None or usdt is None or usdt <= 0 or irt_spread is None or usdt_spread is None:
             return f"CROSS_RATE_UNCONFIRMED:{asset}"
-        deviation = abs((irt / usdt) / ref - ONE)
-        if deviation > max_deviation:
-            return f"CROSS_RATE_INCONSISTENT:{asset}"
+        for sym, spread in ((irt_sym, irt_spread), (usdt_sym, usdt_spread)):
+            if max_spread is not None and spread > max_spread:
+                return f"CROSS_RATE_WIDE_SPREAD:{sym}"
+        if max_deviation is not None:
+            band = (irt_spread + usdt_spread + ref_spread) / Decimal(2)
+            deviation = abs((irt / usdt) / ref - ONE)
+            if deviation > max_deviation + band:
+                return f"CROSS_RATE_INCONSISTENT:{asset}"
     return None

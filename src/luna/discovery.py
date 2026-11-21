@@ -56,6 +56,9 @@ class DiscoveryConfig:
     # Route-level cross-rate guard (opt-in): reject a route whose asset's IRT/USDT implied rate
     # disagrees with USDTIRT by more than this fraction. None = off (existing behaviour).
     max_cross_deviation: Decimal | None = None
+    # Spread gate (opt-in, part of the same cross-rate guard): every book used for a cross-rate
+    # mid must have relative spread <= max_spread. None = off.
+    max_spread: Decimal | None = None
 
     def __post_init__(self) -> None:
         if not (3 <= self.min_legs <= self.max_legs <= 4):
@@ -85,6 +88,8 @@ class DiscoveryConfig:
             raise ValueError("sizing_points must be at least 2")
         if self.max_cross_deviation is not None and not (ZERO < self.max_cross_deviation < Decimal("1")):
             raise ValueError("max_cross_deviation must be in (0, 1) or None")
+        if self.max_spread is not None and not (ZERO < self.max_spread < Decimal("1")):
+            raise ValueError("max_spread must be in (0, 1) or None")
 
     def grid_for(self, origin: str) -> tuple[Decimal, ...]:
         return self.capital_grids.get(origin, self.capital_grid)
@@ -272,8 +277,9 @@ def discover(
         if non_valid:
             rejections.append(Rejection(cycle.route_id, cycle.origin, "MARKET_UNTRUSTED", ",".join(non_valid)))
             continue
-        if config.max_cross_deviation is not None:
-            reason = cross_rate_check(cycle, permitted, books, config.max_cross_deviation)
+        if config.max_cross_deviation is not None or config.max_spread is not None:
+            reason = cross_rate_check(cycle, permitted, books, config.max_cross_deviation,
+                                      max_spread=config.max_spread)
             if reason is not None:
                 code, _, detail = reason.partition(":")
                 rejections.append(Rejection(cycle.route_id, cycle.origin, code, detail))

@@ -34,9 +34,10 @@ def test_warm_up_then_hunt_returns_routes_and_records_them(tmp_path):
         gate.observe(books, t)
     out = tmp_path / "opps.jsonl"
     recorder = OpportunityRecorder(out)
-    # The fixture's BTC cross-rate is ~7% off (the guard correctly blocks it at 5%); disable the guard here.
+    # The fixture's BTC cross-rate is ~7% off (the guard correctly blocks it at 5%), and its BNB
+    # cycle has no BNB/USDT pair (fail closed); disable both guards here to test the session wiring.
     report = run_paper_hunt(markets(), books, constraints(), gate, now_ms=10, capital=CAP, min_entry=MIN,
-                            recorder=recorder, max_cross_deviation=None)
+                            recorder=recorder, max_cross_deviation=None, max_spread=None)
     assert report.routes
     line = json.loads(out.read_text().splitlines()[0])
     assert line["ts"] == 10 and len(line["routes"]) == len(report.routes)

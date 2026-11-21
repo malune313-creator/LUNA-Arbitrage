@@ -33,6 +33,7 @@ def hunt_opportunities(
     min_entry: Mapping[str, Decimal],
     max_per_origin: int = 3,
     max_cross_deviation: Decimal | None = Decimal("0.05"),
+    max_spread: Decimal | None = None,
     sizing_points: int = 32,
     pool: int = 60,
 ) -> HuntPlan:
@@ -51,6 +52,7 @@ def hunt_opportunities(
         size_bounds={o: (min_entry[o], capital[o]) for o in origins},
         sizing_points=sizing_points,
         max_cross_deviation=max_cross_deviation,
+        max_spread=max_spread,
     )
     result = discover(markets, books, constraints, config)
     routes = plan_best(result, capital, per_origin_slots={o: max_per_origin for o in origins}, pool=pool)

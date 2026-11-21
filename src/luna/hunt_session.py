@@ -66,6 +66,7 @@ def run_paper_hunt(
     min_entry: Mapping[str, Decimal],
     max_per_origin: int = 3,
     max_cross_deviation: Decimal | None = Decimal("0.05"),
+    max_spread: Decimal | None = None,
     pool: int = 60,
     recorder: OpportunityRecorder | None = None,
 ) -> HuntReport:
@@ -75,7 +76,7 @@ def run_paper_hunt(
     plan = hunt_opportunities(
         kept_markets, kept_books, constraints,
         capital=capital, min_entry=min_entry, max_per_origin=max_per_origin,
-        max_cross_deviation=max_cross_deviation, pool=pool,
+        max_cross_deviation=max_cross_deviation, max_spread=max_spread, pool=pool,
     )
     report = HuntReport(now_ms, plan.routes, dict(gate_report.rejected), plan.diagnostics)
     if recorder is not None:
