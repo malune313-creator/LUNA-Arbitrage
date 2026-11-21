@@ -22,6 +22,7 @@ from luna.market_policy import DEFAULT_HUBS, apply_market_policy
 from luna.orderbook import OrderBook, BookStatus
 from luna.selection import Candidate, merge_by_return, rank, select_non_overlapping
 from luna.stepped_pricing import price_cycle_stepped
+from luna.route_sizing import size_route, top_of_book_product
 
 ZERO = Decimal("0")
 
@@ -48,6 +49,10 @@ class DiscoveryConfig:
     # I9: optional per-origin grids (each origin's amounts in its own unit). An origin
     # without an entry uses capital_grid.
     capital_grids: Mapping[str, tuple[Decimal, ...]] = field(default_factory=dict)
+    # Depth-sized entry (opt-in): per origin, (lo, hi) bounds. When set for an origin, each route
+    # is sized to what the book can pass within these bounds instead of the fixed grid.
+    size_bounds: Mapping[str, tuple[Decimal, Decimal]] = field(default_factory=dict)
+    sizing_points: int = 32
 
     def __post_init__(self) -> None:
         if not (3 <= self.min_legs <= self.max_legs <= 4):
@@ -65,6 +70,16 @@ class DiscoveryConfig:
             _validate_grid(grid)
             grids[origin] = tuple(sorted(grid))
         object.__setattr__(self, "capital_grids", grids)
+        bounds = {}
+        for origin, (lo, hi) in self.size_bounds.items():
+            if origin not in self.origins:
+                raise ValueError(f"size_bounds origin {origin} is not a configured origin")
+            if not (lo.is_finite() and hi.is_finite() and ZERO < lo <= hi):
+                raise ValueError("size_bounds must be finite with 0 < lo <= hi")
+            bounds[origin] = (lo, hi)
+        object.__setattr__(self, "size_bounds", bounds)
+        if self.sizing_points < 2:
+            raise ValueError("sizing_points must be at least 2")
 
     def grid_for(self, origin: str) -> tuple[Decimal, ...]:
         return self.capital_grids.get(origin, self.capital_grid)
@@ -161,6 +176,53 @@ def _price_route(
     return route, None, ""
 
 
+def _price_sized(cycle, config, permitted, books, constraints):
+    product = top_of_book_product(cycle, permitted, books)
+    if product is None or product <= ZERO or product <= Decimal("1"):
+        return None, "NEGATIVE_NET_PROFIT", "best-price product after fees is not above 1"
+    lo, hi = config.size_bounds[cycle.origin]
+    sized = size_route(cycle, lo, hi, permitted, books, constraints, points=config.sizing_points)
+    if sized is None:
+        return None, "NEGATIVE_NET_PROFIT", "no depth-feasible size within bounds is profitable"
+    quote = sized.quote
+    route = PricedRoute(
+        route_id=cycle.route_id,
+        origin=cycle.origin,
+        assets=cycle.assets,
+        hop_count=len(cycle.edges),
+        markets=frozenset(e.market for e in cycle.edges),
+        best_amount=sized.best_amount,
+        final_amount=quote.final_amount,
+        net_profit=sized.net_profit,
+        capacity=sized.capacity,
+    )
+    return route, None, ""
+
+
+def plan_concurrent(result: "DiscoveryResult", capital: Mapping[str, Decimal], max_concurrent: int) -> tuple[PricedRoute, ...]:
+    """Pick up to max_concurrent routes in ranked order: no shared market, and each origin's
+    summed best amounts stay within that origin's capital (units are per origin)."""
+    if max_concurrent < 1:
+        raise ValueError("max_concurrent must be at least 1")
+    by_id = {r.route_id: r for r in result.priced}
+    chosen: list[PricedRoute] = []
+    used: set[str] = set()
+    spent: dict[str, Decimal] = {}
+    for candidate in result.ranked:
+        if len(chosen) >= max_concurrent:
+            break
+        route = by_id[candidate.route_id]
+        if not used.isdisjoint(route.markets):
+            continue
+        total = spent.get(route.origin, ZERO) + route.best_amount
+        if total > capital.get(route.origin, ZERO):
+            continue
+        chosen.append(route)
+        used |= route.markets
+        spent[route.origin] = total
+    return tuple(chosen)
+
+
 def discover(
     markets: Mapping[str, MarketSpec],
     books: Mapping[str, OrderBook],
@@ -192,7 +254,10 @@ def discover(
         if non_valid:
             rejections.append(Rejection(cycle.route_id, cycle.origin, "MARKET_UNTRUSTED", ",".join(non_valid)))
             continue
-        route, code, detail = _price_route(cycle, config.grid_for(cycle.origin), permitted, books, constraints)
+        if cycle.origin in config.size_bounds:
+            route, code, detail = _price_sized(cycle, config, permitted, books, constraints)
+        else:
+            route, code, detail = _price_route(cycle, config.grid_for(cycle.origin), permitted, books, constraints)
         if route is None:
             rejections.append(Rejection(cycle.route_id, cycle.origin, code or "INVALID_ROUTE", detail))
         else:
