@@ -169,3 +169,42 @@ def test_config_refuses_unsafe_or_invalid_values(tmp_path):
         MvpConfig.from_env({"LUNA_STATE_DIR": str(tmp_path), "LUNA_POLL_SECONDS": "0.5"})
     ok = MvpConfig.from_env({"LUNA_STATE_DIR": str(tmp_path)})
     assert ok.base_url.startswith("https://")
+
+
+def test_unchanged_books_are_not_applied_twice(tmp_path, monkeypatch):
+    """Regression: the same route on the same books was booked every poll (live finding 2026-11-22)."""
+    svc = LunaService(_cfg(tmp_path))
+    _warm(svc)
+    _force_routes(monkeypatch, [_route(profit=D("5000"))])
+    svc.step(_payload(), 2_000_000)
+    svc.step(_payload(), 2_005_000)  # identical books
+    svc.step(_payload(), 2_010_000)
+    assert len(svc.ledger.trades) == 1
+    rules = [d["rule"] for d in svc.state.last_report["decisions"]]
+    assert rules == ["UNCHANGED_BOOK"]
+    svc.close()
+
+
+def test_changed_book_allows_the_route_again(tmp_path, monkeypatch):
+    svc = LunaService(_cfg(tmp_path))
+    _warm(svc)
+    _force_routes(monkeypatch, [_route(profit=D("5000"))])
+    svc.step(_payload(), 2_000_000)
+    moved = _payload()
+    moved["USDTIRT"] = {"bids": [["100000", "9"]], "asks": [["100100", "10"]]}  # one leg's size changed
+    svc.step(moved, 2_005_000)
+    assert len(svc.ledger.trades) == 2
+    svc.close()
+
+
+def test_denied_route_is_rechecked_not_remembered(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg)
+    _warm(svc)
+    _force_routes(monkeypatch, [_route()])
+    cfg.kill_switch_path.write_text("stop", encoding="utf-8")
+    svc.step(_payload(), 2_000_000)
+    cfg.kill_switch_path.unlink()
+    svc.step(_payload(), 2_005_000)  # same books, kill switch now off: must be allowed
+    assert len(svc.ledger.trades) == 1
+    svc.close()

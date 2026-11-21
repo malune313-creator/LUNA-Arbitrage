@@ -58,6 +58,21 @@ class ServiceState:
     last_report: dict = field(default_factory=dict)
 
 
+def _fingerprint(route: PricedRoute, books: dict) -> str | None:
+    """Content fingerprint of every book a route uses. Same prices and sizes -> same fingerprint."""
+    parts = []
+    for symbol in sorted(route.markets):
+        book = books.get(symbol)
+        if book is None:
+            return None
+        parts.append((
+            symbol,
+            tuple((str(level.price), str(level.quantity)) for level in book.bids),
+            tuple((str(level.price), str(level.quantity)) for level in book.asks),
+        ))
+    return repr(parts)
+
+
 class LunaService:
     def __init__(
         self,
@@ -80,6 +95,8 @@ class LunaService:
         self.budget = SlidingWindowRequestBudget(RequestBudgetPolicy(300, 60.0), monotonic)
         self._opener = opener
         self.state = ServiceState()
+        # route_id -> fingerprint of its books at the last snapshot it was seen in (bounded to the current snapshot).
+        self._last_seen: dict[str, str] = {}
         self._controls: dict[str, ControlConfig] = {
             "IRT": ControlConfig(cfg.max_cycle_loss_ratio, cfg.max_daily_loss_irt,
                                  cfg.max_consecutive_failures, str(cfg.kill_switch_path)),
@@ -96,12 +113,12 @@ class LunaService:
                 total += Decimal(trade["net_profit"])
         return total
 
-    def _controls_for(self, origin: str, now_ms: int) -> RunControls:
+    def _controls_for(self, origin: str, realized_today: Decimal) -> RunControls:
         return RunControls(
             config=self._controls[origin],
             halts=self.halts,
             audit=self.audit,
-            realized_today=self._realized_today(origin, now_ms),
+            realized_today=realized_today,
             consecutive_failures=self.state.consecutive_failures,
         )
 
@@ -123,8 +140,26 @@ class LunaService:
         self.state.snapshots_admitted += 1
         decisions = []
         allowed: list[PricedRoute] = []
+        # Daily realized P&L per origin, computed once per snapshot (not once per route).
+        today = {o: self._realized_today(o, received_ms) for o in ("IRT", "USDT")}
+        kept: dict[str, str] = {}      # routes still applied at these books (skipped as unchanged)
+        allowed_fp: dict[str, str] = {}  # routes allowed now, with their fingerprint
         for route in report.routes:
-            controls = self._controls_for(route.origin, received_ms)
+            fingerprint = _fingerprint(route, books)
+            if fingerprint is None:
+                decisions.append({"route_id": route.route_id, "origin": route.origin, "allowed": False,
+                                  "rule": "MISSING_BOOK", "reason": "a leg has no book in this snapshot",
+                                  "net_profit": str(route.net_profit)})
+                continue
+            if self._last_seen.get(route.route_id) == fingerprint:
+                kept[route.route_id] = fingerprint
+                # Same books as when this route was last applied: applying again would count one
+                # opportunity many times. Skip it until a leg's book changes.
+                decisions.append({"route_id": route.route_id, "origin": route.origin, "allowed": False,
+                                  "rule": "UNCHANGED_BOOK", "reason": "books unchanged since last applied",
+                                  "net_profit": str(route.net_profit)})
+                continue
+            controls = self._controls_for(route.origin, today[route.origin])
             decision = controls.gate(route.route_id, allocated_capital=route.best_amount,
                                      net_profit=route.net_profit)
             decisions.append({"route_id": route.route_id, "origin": route.origin,
@@ -132,6 +167,7 @@ class LunaService:
                               "reason": decision.reason, "net_profit": str(route.net_profit)})
             if decision.allowed:
                 allowed.append(route)
+                allowed_fp[route.route_id] = fingerprint
         applied = False
         ledger_error = None
         if allowed:
@@ -141,6 +177,11 @@ class LunaService:
                 applied = True
             except ValueError as exc:
                 ledger_error = str(exc)
+        # Remember only routes that are really applied at these books. Denied routes are re-checked
+        # by the controls on the next snapshot, so a cleared halt or kill switch takes effect.
+        self._last_seen = dict(kept)
+        if applied:
+            self._last_seen.update(allowed_fp)
         self.state.last_received_ms = received_ms
         self.state.last_report = {
             "received_ms": received_ms,
