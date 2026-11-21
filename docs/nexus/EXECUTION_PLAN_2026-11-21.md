@@ -41,8 +41,8 @@ The project rule set at the start says: no API keys, no orders, no withdrawals. 
 Paper trading uses the same ledger as E2 and the same gates. It never calls an exchange order method.
 
 ## 4. Data volume (measured)
-- The recording is 27.5 MB for 60 snapshots: about 458 KB per snapshot.
-- At the recorder's 5 s interval: about 17,280 snapshots per day, about **7.9 GB per day** raw, about **237 GB per 30 days**. Raw JSON is not feasible for one month.
+- The recording is 28.8 MB for 60 snapshots: about 480 KB per snapshot.
+- At the recorder's 5 s interval: about 17,280 snapshots per day, about **8.3 GB per day** raw, about **249 GB per 30 days**. Raw JSON is not feasible for one month.
 - Required: compact storage (store only top levels, compress, and write deltas when content changes). Target to be set after measuring a compressed sample. Until then, one month is not achievable with the current recorder.
 
 ## 5. Decisions needed from you
