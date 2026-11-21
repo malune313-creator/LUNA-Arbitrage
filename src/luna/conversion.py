@@ -37,11 +37,18 @@ def buy_base_with_quote(book: OrderBook, quote_amount: Decimal) -> ConversionRes
         if remaining <= 0:
             break
         affordable = remaining / level.price
-        acquired = min(level.quantity, affordable)
-        if acquired <= 0:
+        if affordable <= 0:
             continue
-        cost = acquired * level.price
-        base_out += acquired
+        if affordable <= level.quantity:
+            # The rest of the amount is spent on this level: take it exactly, so that no
+            # Decimal rounding residue is left behind (a -1E-22 residue is not "executable").
+            base_out += affordable
+            quote_spent += remaining
+            remaining = Decimal("0")
+            used += 1
+            break
+        base_out += level.quantity
+        cost = level.quantity * level.price
         quote_spent += cost
         remaining -= cost
         used += 1
