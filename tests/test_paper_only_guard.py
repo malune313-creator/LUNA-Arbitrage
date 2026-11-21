@@ -16,6 +16,11 @@ FORBIDDEN = {
 }
 
 
+# Approved 2026-11-22 (owner): the MVP entry point reads the environment ONCE to build a
+# non-secret LUNA_* configuration. Scope is pinned by the tests below; any other read still fails.
+ENV_READ_EXEMPT = ("mvp", "__main__.py", "environment secret read")  # (parent dir, file, rule label)
+
+
 def _sources():
     return [p for p in SRC.rglob("*.py") if "__pycache__" not in p.parts]
 
@@ -25,6 +30,8 @@ def test_no_forbidden_pattern_in_package_source():
     for path in _sources():
         text = path.read_text(encoding="utf-8")
         for label, pattern in FORBIDDEN.items():
+            if (path.parent.name, path.name, label) == ENV_READ_EXEMPT:
+                continue
             for match in pattern.finditer(text):
                 line = text.count("\n", 0, match.start()) + 1
                 hits.append(f"{path.name}:{line} {label}: {match.group(0)!r}")
@@ -42,3 +49,14 @@ def test_every_url_host_is_on_the_allow_list():
 def test_the_rest_client_only_issues_get():
     text = (SRC / "nobitex_rest.py").read_text(encoding="utf-8")
     assert 'method="GET"' in text
+
+
+def test_env_read_is_confined_to_mvp_entrypoint_and_luna_keys():
+    env_files = [p for p in _sources() if re.search(r"os\.environ|os\.getenv", p.read_text(encoding="utf-8"))]
+    assert [p.relative_to(SRC).as_posix() for p in env_files] == ["mvp/__main__.py"]
+    main_text = (SRC / "mvp" / "__main__.py").read_text(encoding="utf-8")
+    assert len(re.findall(r"os\.environ|os\.getenv", main_text)) == 1
+    config_text = (SRC / "mvp" / "config.py").read_text(encoding="utf-8")
+    keys = re.findall(r"""(?:env\.get\(|_dec\(env, )\s*["']([A-Z_]+)["']""", config_text)
+    assert keys, "config must read at least one key"
+    assert all(k.startswith("LUNA_") for k in keys), keys
