@@ -49,6 +49,41 @@ def cmd_serve(cfg: MvpConfig, args) -> int:
     return 0
 
 
+def cmd_all(cfg: MvpConfig, args) -> int:
+    """Poller and dashboard in one process (for hosts without background workers or disks).
+
+    If the poller thread dies, the server is shut down so the host restarts the process.
+    """
+    import threading
+
+    server = make_server(cfg)
+    failure: list[BaseException] = []
+
+    def poll_loop() -> None:
+        # The service (SQLite halt store) must be created on the thread that uses it.
+        svc = LunaService(cfg)
+        try:
+            svc.run()
+        except BaseException as exc:  # noqa: BLE001 - any poller death must stop the process
+            failure.append(exc)
+            server.shutdown()
+        finally:
+            svc.close()
+
+    threading.Thread(target=poll_loop, daemon=True, name="luna-poller").start()
+    print(f"poller and dashboard on {cfg.dashboard_host}:{server.server_address[1]}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    if failure:
+        print(f"poller stopped: {type(failure[0]).__name__}: {failure[0]}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def cmd_status(cfg: MvpConfig, args) -> int:
     if not cfg.status_path.exists():
         print("no status yet")
@@ -74,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--replay", help="JSONL recording with received_ms and payload per line")
     p_run.add_argument("--cycles", type=int, default=None, help="stop after N polls (default: forever)")
     sub.add_parser("serve", help="read-only dashboard")
+    sub.add_parser("all", help="poller and dashboard in one process (free hosting)")
     sub.add_parser("status", help="print status.json")
     p_reset = sub.add_parser("reset-halt", help="clear a halt (operator must be named)")
     p_reset.add_argument("--operator", required=True)
@@ -83,7 +119,8 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as exc:
         print(f"config error: {exc}", file=sys.stderr)
         return 2
-    handlers = {"run": cmd_run, "serve": cmd_serve, "status": cmd_status, "reset-halt": cmd_reset_halt}
+    handlers = {"run": cmd_run, "serve": cmd_serve, "all": cmd_all, "status": cmd_status,
+                "reset-halt": cmd_reset_halt}
     return handlers[args.cmd](cfg, args)
 
 

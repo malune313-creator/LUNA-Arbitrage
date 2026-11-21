@@ -17,6 +17,10 @@ class ConfigError(ValueError):
     pass
 
 
+def _is_loopback(host: str) -> bool:
+    return host in ("127.0.0.1", "localhost", "::1")
+
+
 def _dec(env: Mapping[str, str], key: str, default: str) -> Decimal:
     raw = env.get(key, default)
     try:
@@ -44,6 +48,7 @@ class MvpConfig:
     max_silence_ms: int = 30_000                          # feed liveness per market
     dashboard_host: str = "127.0.0.1"
     dashboard_port: int = 8080
+    dashboard_token: str | None = None                   # required when bound beyond loopback
 
     def __post_init__(self) -> None:
         if self.poll_seconds < 1:
@@ -62,8 +67,10 @@ class MvpConfig:
             raise ConfigError("LUNA_MAX_CONSECUTIVE_FAILURES must be at least 1")
         if self.max_silence_ms < 1:
             raise ConfigError("max_silence_ms must be positive")
-        if not (1 <= self.dashboard_port <= 65535):
-            raise ConfigError("LUNA_DASHBOARD_PORT out of range")
+        if not (0 <= self.dashboard_port <= 65535):
+            raise ConfigError("dashboard port out of range")
+        if not _is_loopback(self.dashboard_host) and not self.dashboard_token:
+            raise ConfigError("LUNA_DASHBOARD_TOKEN is required when the dashboard is not on loopback")
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "MvpConfig":
@@ -82,6 +89,7 @@ class MvpConfig:
             max_consecutive_failures=int(env.get("LUNA_MAX_CONSECUTIVE_FAILURES", "5")),
             dashboard_host=env.get("LUNA_DASHBOARD_HOST", "127.0.0.1"),
             dashboard_port=int(env.get("LUNA_DASHBOARD_PORT", "8080")),
+            dashboard_token=(env.get("LUNA_DASHBOARD_TOKEN") or None),
         )
 
     @property

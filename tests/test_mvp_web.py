@@ -15,7 +15,7 @@ from luna.mvp.web import make_handler
 @pytest.fixture
 def server(tmp_path, monkeypatch):
     monkeypatch.setenv("LUNA_SECRET_TEST_VALUE", "do-not-leak")
-    cfg = MvpConfig(state_dir=tmp_path, base_url="https://example.invalid")
+    cfg = MvpConfig(state_dir=tmp_path, base_url="https://example.invalid", dashboard_token="tok-123")
     srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(cfg))
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
@@ -24,9 +24,10 @@ def server(tmp_path, monkeypatch):
     srv.server_close()
 
 
-def _url(srv, path):
+def _url(srv, path, token="tok-123"):
     host, port = srv.server_address[:2]
-    return f"http://{host}:{port}{path}"
+    sep = "&" if "?" in path else "?"
+    return f"http://{host}:{port}{path}{sep}token={token}" if token else f"http://{host}:{port}{path}"
 
 
 def test_get_root_and_status_placeholder(server):
@@ -65,3 +66,21 @@ def test_no_secret_or_env_in_responses(server):
     for path in ("/", "/api/status", "/api/trades"):
         with urllib.request.urlopen(_url(srv, path)) as r:
             assert b"do-not-leak" not in r.read()
+
+
+def test_missing_or_wrong_token_is_refused_but_healthz_is_open(server):
+    srv, _ = server
+    for path, token in (("/", None), ("/api/status", None), ("/api/status", "wrong")):
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(_url(srv, path, token))
+        assert err.value.code == 401
+    with urllib.request.urlopen(_url(srv, "/healthz", None)) as r:
+        assert r.status == 200 and r.read() == b"ok"
+
+
+def test_config_requires_token_off_loopback(tmp_path):
+    from luna.mvp.config import ConfigError
+    with pytest.raises(ConfigError):
+        MvpConfig(state_dir=tmp_path, base_url="https://example.invalid", dashboard_host="0.0.0.0")
+    MvpConfig(state_dir=tmp_path, base_url="https://example.invalid", dashboard_host="0.0.0.0",
+              dashboard_token="x")

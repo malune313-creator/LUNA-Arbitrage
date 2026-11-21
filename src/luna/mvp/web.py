@@ -6,8 +6,10 @@ Page text is inserted with textContent only.
 from __future__ import annotations
 
 import json
+import secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 from luna.mvp.config import MvpConfig
 
@@ -120,8 +122,10 @@ main, .card { min-width:0; max-width:100%; box-sizing:border-box; }
     });
     if (!tb.childNodes.length) tb.appendChild(row([cell("no paper trades yet")]));
   }
+  var TOKEN = new URLSearchParams(location.search).get("token");
+  function withToken(url) { return TOKEN ? url + (url.indexOf("?") < 0 ? "?" : "&") + "token=" + encodeURIComponent(TOKEN) : url; }
   function getJSON(url) {
-    return fetch(url, { cache: "no-store", credentials: "omit" }).then(function (r) {
+    return fetch(withToken(url), { cache: "no-store", credentials: "omit" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status); return r.json();
     });
   }
@@ -154,8 +158,25 @@ def make_handler(cfg: MvpConfig):
             self._send(code, json.dumps(doc, ensure_ascii=False, default=str).encode("utf-8"),
                        "application/json; charset=utf-8")
 
+        def _authorized(self) -> bool:
+            """Open when no token is configured; otherwise the ?token= query value must match."""
+            token = cfg.dashboard_token
+            if not token:
+                return True
+            given = parse_qs(urlparse(self.path).query).get("token", [""])[0]
+            return secrets.compare_digest(given.encode("utf-8"), token.encode("utf-8"))
+
+        def _challenge(self) -> None:
+            self._send(401, b"unauthorized", "text/plain; charset=utf-8")
+
         def do_GET(self) -> None:  # noqa: N802
-            path = self.path.split("?", 1)[0]
+            path = urlparse(self.path).path
+            if path == "/healthz":
+                self._send(200, b"ok", "text/plain; charset=utf-8")
+                return
+            if not self._authorized():
+                self._challenge()
+                return
             if path == "/":
                 self._send(200, PAGE.encode("utf-8"), "text/html; charset=utf-8")
             elif path == "/api/status":
@@ -171,6 +192,9 @@ def make_handler(cfg: MvpConfig):
             self.do_GET()
 
         def _refuse(self) -> None:
+            if not self._authorized():
+                self._challenge()
+                return
             self._send(405, b"read-only dashboard", "text/plain; charset=utf-8")
 
         do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = _refuse  # noqa: N815
