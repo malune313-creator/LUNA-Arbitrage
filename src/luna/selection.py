@@ -10,7 +10,7 @@ It does NOT cover capital conflicts across portfolios; that is the Portfolio Con
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -49,3 +49,35 @@ def select_non_overlapping(ranked: Iterable[Candidate]) -> tuple[Candidate, ...]
             chosen.append(candidate)
             used |= candidate.markets
     return tuple(chosen)
+
+
+def merge_by_return(
+    ranked_by_origin: Mapping[str, Sequence[Candidate]],
+    returns: Mapping[str, Decimal],
+) -> tuple[Candidate, ...]:
+    """Merge per-origin rankings into one order by unit-free return.
+
+    Net profit is only comparable inside one accounting unit (rial for IRT origins,
+    USDT for USDT origins), so each origin keeps its own net-profit order and the
+    origins are interleaved by return (net profit / best amount, a ratio).
+    Ties: origin name, then route_id. Deterministic.
+    """
+    heads = {origin: 0 for origin in ranked_by_origin}
+    merged: list[Candidate] = []
+    while True:
+        chosen: tuple[tuple[Decimal, str, str], str] | None = None
+        for origin in sorted(ranked_by_origin):
+            index = heads[origin]
+            candidates = ranked_by_origin[origin]
+            if index >= len(candidates):
+                continue
+            candidate = candidates[index]
+            key = (-returns[candidate.route_id], origin, candidate.route_id)
+            if chosen is None or key < chosen[0]:
+                chosen = (key, origin)
+        if chosen is None:
+            break
+        origin = chosen[1]
+        merged.append(ranked_by_origin[origin][heads[origin]])
+        heads[origin] += 1
+    return tuple(merged)

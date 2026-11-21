@@ -20,7 +20,7 @@ from luna.graph_builder import build_conversion_edges
 from luna.market_constraints import MarketConstraints
 from luna.market_policy import DEFAULT_HUBS, apply_market_policy
 from luna.orderbook import OrderBook, BookStatus
-from luna.selection import Candidate, rank, select_non_overlapping
+from luna.selection import Candidate, merge_by_return, rank, select_non_overlapping
 from luna.stepped_pricing import price_cycle_stepped
 
 ZERO = Decimal("0")
@@ -160,8 +160,7 @@ def discover(
     permitted = {m.symbol: m for m in policy.permitted}
     edges = build_conversion_edges(policy.permitted, hubs=config.hubs)
     cycles = tuple(
-        c for c in find_cycles(edges, min_legs=config.min_legs, max_legs=config.max_legs)
-        if c.origin in config.origins
+        find_cycles(edges, min_legs=config.min_legs, max_legs=config.max_legs, starts=config.origins)
     )
 
     priced: list[PricedRoute] = []
@@ -182,10 +181,17 @@ def discover(
         else:
             priced.append(route)
 
-    candidates = [
-        Candidate(r.route_id, r.net_profit, r.capacity, r.hop_count, r.markets) for r in priced
-    ]
-    ranked = rank(candidates)
+    # Net profit is compared only inside one origin (one accounting unit).
+    # Origins are interleaved by return, a unit-free ratio (net profit / best amount).
+    by_origin: dict[str, list[Candidate]] = {}
+    returns: dict[str, Decimal] = {}
+    for r in priced:
+        by_origin.setdefault(r.origin, []).append(
+            Candidate(r.route_id, r.net_profit, r.capacity, r.hop_count, r.markets)
+        )
+        returns[r.route_id] = r.net_profit / r.best_amount
+    ranked_by_origin = {origin: rank(items) for origin, items in by_origin.items()}
+    ranked = merge_by_return(ranked_by_origin, returns)
     selected = select_non_overlapping(ranked)
     cycles_by_id = {c.route_id: c for c in cycles}
     selected_cycles = tuple(cycles_by_id[c.route_id] for c in selected)

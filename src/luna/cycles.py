@@ -70,12 +70,15 @@ def find_cycles(
     *,
     min_legs: int = 3,
     max_legs: int = 5,
+    starts: Iterable[str] | None = None,
 ) -> tuple[ArbitrageCycle, ...]:
     """Find deterministic simple directed cycles with a hard five-leg ceiling.
 
     Both directions are discoverable when represented by directed input edges.
     Each origin asset yields its own candidate: a loop found from IRT and from
     USDT is returned twice, once per origin.
+    `starts` restricts enumeration to the given origin assets (default: all);
+    the output for those origins is identical to filtering the full result.
     Route discovery does not decide profitability; every candidate must later
     be priced against fresh order-book depth, fees, rounding and risk limits.
     """
@@ -93,7 +96,8 @@ def find_cycles(
 
     found: dict[str, ArbitrageCycle] = {}
 
-    for start in sorted(adjacency):
+    start_assets = sorted(adjacency) if starts is None else sorted(set(starts) & adjacency.keys())
+    for start in start_assets:
         def walk(
             current: str,
             path: tuple[ConversionEdge, ...],
