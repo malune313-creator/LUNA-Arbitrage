@@ -33,7 +33,7 @@ def parse_nobitex_options(
 
     market_assets must come from a separately verified public market catalogue;
     this parser never guesses where concatenated symbols split into assets.
-    quote_option_codes explicitly maps normalized quote assets (e.g. IRR) to
+    quote_option_codes explicitly maps normalized quote assets (e.g. IRT) to
     the key used by Nobitex minOrders (e.g. rls).
     """
     if payload.get("status") != "ok":

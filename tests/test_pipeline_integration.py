@@ -9,7 +9,7 @@ from test_stepped_pricing import fixture
 
 FRESH = BookFreshnessPolicy(500, 1000, 100)
 LIQ = LiquidityPolicy(D("1100"), D("0.001"))
-AMOUNTS = {"IRR": D("1000"), "USDT": D("10")}
+AMOUNTS = {"IRT": D("1000"), "USDT": D("10")}
 
 def session(cycle, markets, books, rules, now_ms=10000, amounts=AMOUNTS):
     return run_paper_session(find_cycles(cycle.edges), markets, books, rules, initial_amounts=amounts, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=now_ms)
@@ -19,7 +19,7 @@ def accepted_origins(report):
 
 def test_baseline_scenario_accepts_candidates():
     cycle, markets, books, rules = fixture()
-    assert accepted_origins(session(cycle, markets, books, rules)) == {"IRR", "USDT"}
+    assert accepted_origins(session(cycle, markets, books, rules)) == {"IRT", "USDT"}
 
 def test_stale_book_is_rejected():
     cycle, markets, books, rules = fixture()
@@ -53,7 +53,7 @@ def test_minimum_quantity_is_rejected():
 
 def test_wrong_direction_is_rejected():
     cycle, markets, books, rules = fixture()
-    bad = ArbitrageCycle((ConversionEdge("BTC", "IRR", "BTCIRT"), ConversionEdge("IRR", "USDT", "BTCUSDT"), ConversionEdge("USDT", "BTC", "USDTIRT")))
+    bad = ArbitrageCycle((ConversionEdge("BTC", "IRT", "BTCIRT"), ConversionEdge("IRT", "USDT", "BTCUSDT"), ConversionEdge("USDT", "BTC", "USDTIRT")))
     report = run_paper_session([bad], markets, books, rules, initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=10000)
     assert report.decisions and not report.decisions[0].accepted
 

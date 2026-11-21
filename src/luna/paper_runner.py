@@ -1,7 +1,7 @@
 """Offline paper-trading session: admit, price, decide and report per origin.
 
 Paper only. No orders, no credentials. Every decision carries a reason code.
-Profit is grouped by origin anchor so IRR and USDT are never mixed.
+Profit is grouped by origin anchor so IRT and USDT are never mixed.
 """
 from __future__ import annotations
 

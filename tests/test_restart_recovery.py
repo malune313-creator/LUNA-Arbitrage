@@ -43,11 +43,11 @@ def test_replayed_event_after_restart_is_idempotent(tmp_path):
 def test_portfolio_reservation_survives_restart(tmp_path):
     db = tmp_path / "portfolio.db"
     pf = PaperPortfolio(db)
-    pf.set_balance("IRR", D("1000"))
-    pf.reserve("r1", "IRR", D("400"))
+    pf.set_balance("IRT", D("1000"))
+    pf.reserve("r1", "IRT", D("400"))
     del pf
 
     reopened = PaperPortfolio(db)
-    assert reopened.available_balance("IRR") == D("600")
+    assert reopened.available_balance("IRT") == D("600")
     reopened.release("r1")
-    assert reopened.available_balance("IRR") == D("1000")
+    assert reopened.available_balance("IRT") == D("1000")

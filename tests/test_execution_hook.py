@@ -10,7 +10,7 @@ from test_discovery import books, constraints, markets
 NOW = 10_000
 FRESH = BookFreshnessPolicy(500, 1000, 100)
 LIQ = LiquidityPolicy(D("1100"), D("0.001"))
-AMOUNTS = {"IRR": D("1000"), "USDT": D("10")}
+AMOUNTS = {"IRT": D("1000"), "USDT": D("10")}
 
 
 def _session(execution_check=None):

@@ -53,7 +53,7 @@ Branch: `mvp/paper-pipeline`. Test status at this record: 274 passed, 1 xfailed 
 - D-01 (fixed): discovery ignored `config.hubs`; now honored (8076c2d). Regression test added.
 - D-02 (fixed): content-age guard (60 s) rejected a quiet, working hub. Split into liveness (30 s) and an optional content guard (default off).
 - D-03 (fixed): recurrence accessed a private attribute. Replaced with `OpportunityAdmission.is_route_unreconciled` (no behavior change).
-- D-04 (pending approval): default hub IRR→IRT (I6).
+- D-04 (done 2026-11-21, after NEXUS review and user direction): default hub IRR→IRT. Red test first (failed on the old default), then src and fixture migration (17 failures, all fixture-driven). Result: 275 passed, 1 xfail. Rial/toman ratio is still unconfirmed and not used.
 - D-05 (pending approval): D5 step-alignment design; strict xfail stays until approved.
 - D-06 (pending approval): sync `main` to clear red CI (I4). Not done; `main` untouched.
 - D-07 (deferred): chaining; recommendation is not to build until a 4-leg replay shows value.
@@ -64,7 +64,7 @@ Branch: `mvp/paper-pipeline`. Test status at this record: 274 passed, 1 xfailed 
 
 ## Ownership boundary (set by user, 2026-11-21)
 - The assistant owns continuation of the project. It decides and executes reversible, non-contract work and documents each decision here.
-- Changes to contracts or to behavior the user has not approved wait for approval: S3 (hub default), D5 (step alignment design), merge to `main` (I4), and any default-on gate change.
+- Changes to contracts or to behavior the user has not approved wait for approval: D5 (step alignment design), merge to `main` (I4), and any default-on gate change.
 - Live use, keys, orders, withdrawals and any profit wording remain out of scope.
 
 ## 6. Open questions and residual risk register
@@ -76,7 +76,7 @@ Branch: `mvp/paper-pipeline`. Test status at this record: 274 passed, 1 xfailed 
 | R3 | Latency not measured; first leg priced at t0 | High | Medium | Latency grid in replay; no live claim | Recorder run or live timing |
 | R4 | Unwind model simplified (single direct market, residue zero) | Medium | High | Documented as a limit | Review with trading-risk-controls |
 | R5 | Recording is short (one file); persistence and content guard untested on long windows | High | Medium | Multi-hour recorder run | User runs `luna.recorder` for several hours |
-| R6 | Hub default IRR may misclassify IRT markets | Medium | Medium | Config-driven hubs; I6 open | Approve default change |
+| R6 | Hub default IRR misclassified IRT markets | Closed | — | Default is now IRT (D-04) | None |
 | R7 | Quarantine and liveness not default in paper path | Medium | Medium | Opt-in hooks exist | Decide default wiring |
 | R8 | D5 xfail: realistic prices rejected for step misalignment | Known | Medium | Strict xfail; design pending | Approve design |
 | R9 | `main` CI red; feature branch not merged | Known | Low | Feature branch tested locally | Approve merge |

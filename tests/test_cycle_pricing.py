@@ -19,14 +19,14 @@ def book(symbol, bid, ask, bid_qty="100", ask_qty="100"):
 
 def setup_cycle(fee="0.001"):
     cycle = ArbitrageCycle((
-        ConversionEdge("IRR", "BTC", "BTCIRT"),
+        ConversionEdge("IRT", "BTC", "BTCIRT"),
         ConversionEdge("BTC", "USDT", "BTCUSDT"),
-        ConversionEdge("USDT", "IRR", "USDTIRT"),
+        ConversionEdge("USDT", "IRT", "USDTIRT"),
     ))
     markets = {
-        "BTCIRT": MarketSpec("BTCIRT", "BTC", "IRR", Decimal(fee)),
+        "BTCIRT": MarketSpec("BTCIRT", "BTC", "IRT", Decimal(fee)),
         "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", Decimal(fee)),
-        "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRR", Decimal(fee)),
+        "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRT", Decimal(fee)),
     }
     books = {
         "BTCIRT": book("BTCIRT", "9", "10"),
@@ -39,7 +39,7 @@ def setup_cycle(fee="0.001"):
 def test_cycle_pricing_reports_net_irr_profit_and_each_fee():
     cycle, markets, books = setup_cycle()
     result = price_cycle(cycle, Decimal("100"), markets, books)
-    assert result.start_asset == "IRR"
+    assert result.start_asset == "IRT"
     assert result.final_amount > Decimal("100")
     assert result.net_profit == result.final_amount - Decimal("100")
     assert result.roi == result.net_profit / Decimal("100")

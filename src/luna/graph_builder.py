@@ -1,7 +1,7 @@
 """Build directed conversion edges from validated Spot market metadata.
 
 Two-hub policy is enforced here: markets that do not touch a hub asset
-(IRR or USDT by default) produce no edges.
+(IRT or USDT by default) produce no edges.
 """
 
 from __future__ import annotations

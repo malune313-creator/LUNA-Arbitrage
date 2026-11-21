@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from luna.cycle_pricing import MarketSpec
 
-DEFAULT_HUBS: frozenset[str] = frozenset({"IRR", "USDT"})
+DEFAULT_HUBS: frozenset[str] = frozenset({"IRT", "USDT"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,7 +22,7 @@ class PolicyResult:
 def is_permitted_market(market: MarketSpec, hubs: Collection[str] = DEFAULT_HUBS) -> bool:
     """A market is permitted when at least one side is a hub asset.
 
-    Hub/hub (IRR/USDT) is permitted. Intermediate/intermediate (e.g. BTC/BNB) is not.
+    Hub/hub (IRT/USDT) is permitted. Intermediate/intermediate (e.g. BTC/BNB) is not.
     """
     if not hubs:
         raise ValueError("hub set must not be empty")

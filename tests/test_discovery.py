@@ -11,11 +11,11 @@ RULE = MarketConstraints(D("0.0001"), D("0.001"), D("0.001"), D("0.01"))
 
 def markets():
     return {
-        "BTCIRR": MarketSpec("BTCIRR", "BTC", "IRR", D("0")),
+        "BTCIRT": MarketSpec("BTCIRT", "BTC", "IRT", D("0")),
         "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", D("0")),
-        "USDTIRR": MarketSpec("USDTIRR", "USDT", "IRR", D("0")),
+        "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRT", D("0")),
         "BTCBNB": MarketSpec("BTCBNB", "BTC", "BNB", D("0")),
-        "BNBIRR": MarketSpec("BNBIRR", "BNB", "IRR", D("0")),
+        "BNBIRT": MarketSpec("BNBIRT", "BNB", "IRT", D("0")),
     }
 
 def book(symbol, bid, ask, qty=D("100000"), received=1, status=BookStatus.VALID):
@@ -23,11 +23,11 @@ def book(symbol, bid, ask, qty=D("100000"), received=1, status=BookStatus.VALID)
 
 def books(**overrides):
     base = {
-        "BTCIRR": book("BTCIRR", "99", "100"),        # buy BTC with IRR at 100
+        "BTCIRT": book("BTCIRT", "99", "100"),        # buy BTC with IRT at 100
         "BTCUSDT": book("BTCUSDT", "1.05", "1.06"),   # sell BTC for USDT at 1.05
-        "USDTIRR": book("USDTIRR", "101", "102"),     # sell USDT for IRR at 101
+        "USDTIRT": book("USDTIRT", "101", "102"),     # sell USDT for IRT at 101
         "BTCBNB": book("BTCBNB", "1", "1.01"),
-        "BNBIRR": book("BNBIRR", "1", "1.01"),
+        "BNBIRT": book("BNBIRT", "1", "1.01"),
     }
     base.update(overrides)
     return base
@@ -46,15 +46,15 @@ def test_profitable_triangle_is_discovered_and_selected():
 
 def test_policy_rejects_intermediate_market_and_routes_avoid_it():
     result = discover(markets(), books(), constraints())
-    assert result.policy_rejected_markets == ("BTCBNB",)  # BNBIRR is hub-quoted (IRR), so permitted
+    assert result.policy_rejected_markets == ("BTCBNB",)  # BNBIRT is hub-quoted (IRT), so permitted
     for r in result.priced:
-        assert "BTCBNB" not in r.markets and "BNBIRR" not in r.markets
+        assert "BTCBNB" not in r.markets and "BNBIRT" not in r.markets
 
 def test_stale_book_rejects_dependent_routes():
-    stale = books(USDTIRR=book("USDTIRR", "101", "102", received=1))
+    stale = books(USDTIRT=book("USDTIRT", "101", "102", received=1))
     result = discover(markets(), stale, constraints(), now_ms=1_000_000, max_book_age_ms=1_000)
     assert any(x.code == "STALE_ORDERBOOK" for x in result.rejections)
-    assert all("USDTIRR" not in r.markets for r in result.priced)
+    assert all("USDTIRT" not in r.markets for r in result.priced)
 
 def test_untrusted_book_status_rejects_route():
     bad = books(BTCUSDT=book("BTCUSDT", "1.05", "1.06", status=BookStatus.DESYNCHRONIZED))
@@ -63,24 +63,24 @@ def test_untrusted_book_status_rejects_route():
     assert all("BTCUSDT" not in r.markets for r in result.priced)
 
 def test_thin_depth_caps_capacity_and_rejects_large_amount():
-    thin = books(BTCIRR=book("BTCIRR", "99", "100", qty=D("5")))
+    thin = books(BTCIRT=book("BTCIRT", "99", "100", qty=D("5")))
     config = DiscoveryConfig(capital_grid=(D("100"), D("1000")))
     result = discover(markets(), thin, constraints(), config)
-    routes = [r for r in result.priced if "BTCIRR" in r.markets]
+    routes = [r for r in result.priced if "BTCIRT" in r.markets]
     assert routes, "small amount must still be feasible"
     assert all(r.capacity == D("100") for r in routes)
 
 def test_unprofitable_market_yields_no_positive_route():
-    flat = books(USDTIRR=book("USDTIRR", "99", "100"))
+    flat = books(USDTIRT=book("USDTIRT", "99", "100"))
     result = discover(markets(), flat, constraints())
-    triangle = "BTCIRR>BTCUSDT>USDTIRR"
+    triangle = "BTCIRT>BTCUSDT>USDTIRT"
     assert not any(r.route_id.startswith(triangle) for r in result.priced)
     assert any(x.code == "NEGATIVE_NET_PROFIT" for x in result.rejections)
 
 def test_missing_constraints_fail_closed():
-    partial = {s: RULE for s in markets() if s != "USDTIRR"}
+    partial = {s: RULE for s in markets() if s != "USDTIRT"}
     result = discover(markets(), books(), partial)
-    assert all("USDTIRR" not in r.markets for r in result.priced)
+    assert all("USDTIRT" not in r.markets for r in result.priced)
     assert any(x.code == "INVALID_ROUTE" for x in result.rejections)
 
 def test_discovery_is_deterministic_under_input_order():
@@ -105,4 +105,4 @@ def test_config_validation(kwargs):
 
 def test_only_hub_origins_are_selected():
     result = discover(markets(), books(), constraints())
-    assert result.selected and all(c.origin in {"IRR", "USDT"} for c in result.selected_cycles)
+    assert result.selected and all(c.origin in {"IRT", "USDT"} for c in result.selected_cycles)

@@ -19,14 +19,14 @@ from luna.stepped_pricing import price_cycle_stepped
 FEE = D("0.0005")
 RULE = MarketConstraints(D("0.0001"), D("0.001"), D("0.001"), D("0.01"))
 CYCLE = ArbitrageCycle((
-    ConversionEdge("IRR", "BTC", "BTCIRT"),
+    ConversionEdge("IRT", "BTC", "BTCIRT"),
     ConversionEdge("BTC", "USDT", "BTCUSDT"),
-    ConversionEdge("USDT", "IRR", "USDTIRT"),
+    ConversionEdge("USDT", "IRT", "USDTIRT"),
 ))
 MARKETS = {
-    "BTCIRT": MarketSpec("BTCIRT", "BTC", "IRR", FEE),
+    "BTCIRT": MarketSpec("BTCIRT", "BTC", "IRT", FEE),
     "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", FEE),
-    "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRR", FEE),
+    "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRT", FEE),
 }
 CONSTRAINTS = {m: RULE for m in MARKETS}
 
@@ -106,8 +106,8 @@ def test_unwind_after_first_leg_is_small_loss_and_direct_market_found():
 
 
 def test_direct_unwind_market_missing_returns_none():
-    assert direct_unwind_market("ETH", "IRR", MARKETS) is None
-    assert direct_unwind_market("BTC", "IRR", MARKETS) == "BTCIRT"
+    assert direct_unwind_market("ETH", "IRT", MARKETS) is None
+    assert direct_unwind_market("BTC", "IRT", MARKETS) == "BTCIRT"
 
 
 def test_evaluate_accepts_profitable_cycle_with_replayed_label():

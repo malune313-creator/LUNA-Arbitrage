@@ -9,8 +9,8 @@ from luna.market_data_validation import BookFreshnessPolicy
 from luna.orderbook import Level, OrderBook
 
 def setup():
-    cycle = ArbitrageCycle((ConversionEdge("IRR", "BTC", "BTCIRT"), ConversionEdge("BTC", "USDT", "BTCUSDT"), ConversionEdge("USDT", "IRR", "USDTIRT")))
-    markets = {"BTCIRT": MarketSpec("BTCIRT", "BTC", "IRR", Decimal("0")), "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", Decimal("0")), "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRR", Decimal("0"))}
+    cycle = ArbitrageCycle((ConversionEdge("IRT", "BTC", "BTCIRT"), ConversionEdge("BTC", "USDT", "BTCUSDT"), ConversionEdge("USDT", "IRT", "USDTIRT")))
+    markets = {"BTCIRT": MarketSpec("BTCIRT", "BTC", "IRT", Decimal("0")), "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", Decimal("0")), "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRT", Decimal("0"))}
     books = {name: OrderBook(name, (Level(Decimal("9"), Decimal("100")),), (Level(Decimal("10"), Decimal("100")),), 9900, 9900) for name in markets}
     rules = {name: MarketConstraints(Decimal("0.01"), Decimal("0.001"), Decimal("0.001"), Decimal("0.01")) for name in markets}
     return cycle, markets, books, rules

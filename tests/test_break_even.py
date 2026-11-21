@@ -12,20 +12,20 @@ RULE = MarketConstraints(D("0.0001"), D("0.001"), D("0.001"), D("0.01"))
 
 def triangle(sell_bid="1.05", buy_ask="100", usdt_bid="101"):
     cycle = ArbitrageCycle((
-        ConversionEdge("IRR", "BTC", "BTCIRR"),
+        ConversionEdge("IRT", "BTC", "BTCIRT"),
         ConversionEdge("BTC", "USDT", "BTCUSDT"),
-        ConversionEdge("USDT", "IRR", "USDTIRR"),
+        ConversionEdge("USDT", "IRT", "USDTIRT"),
     ))
     markets = {
-        "BTCIRR": MarketSpec("BTCIRR", "BTC", "IRR", D("0")),
+        "BTCIRT": MarketSpec("BTCIRT", "BTC", "IRT", D("0")),
         "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", D("0")),
-        "USDTIRR": MarketSpec("USDTIRR", "USDT", "IRR", D("0")),
+        "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRT", D("0")),
     }
     big = D("100000")
     books = {
-        "BTCIRR": OrderBook("BTCIRR", (Level(D("99"), big),), (Level(D(buy_ask), big),), 1, 1),
+        "BTCIRT": OrderBook("BTCIRT", (Level(D("99"), big),), (Level(D(buy_ask), big),), 1, 1),
         "BTCUSDT": OrderBook("BTCUSDT", (Level(D(sell_bid), big),), (Level(D("1.06"), big),), 1, 1),
-        "USDTIRR": OrderBook("USDTIRR", (Level(D(usdt_bid), big),), (Level(D(usdt_bid) + D("1"), big),), 1, 1),
+        "USDTIRT": OrderBook("USDTIRT", (Level(D(usdt_bid), big),), (Level(D(usdt_bid) + D("1"), big),), 1, 1),
     }
     return cycle, markets, books, {m: RULE for m in markets}
 
@@ -46,7 +46,7 @@ def test_net_profit_is_zero_at_break_even_and_negative_above():
     assert net_profit_at_fee(cycle, amount, markets, books, rules, f + D("0.001")) < 0
 
 def test_unprofitable_cycle_has_zero_break_even():
-    cycle, markets, books, rules = triangle(usdt_bid="95")  # 100 BTC -> 105 USDT -> 9975 IRR < 10000
+    cycle, markets, books, rules = triangle(usdt_bid="95")  # 100 BTC -> 105 USDT -> 9975 IRT < 10000
     assert break_even_fee(cycle, D("10000"), markets, books, rules) == 0
 
 def test_profitable_up_to_cap_returns_cap():

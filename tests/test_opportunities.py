@@ -6,9 +6,9 @@ from luna.opportunities import OpportunityAdmission, OpportunityInstance
 
 def cycle():
     return ArbitrageCycle((
-        ConversionEdge("IRR", "BTC", "BTCIRT"),
+        ConversionEdge("IRT", "BTC", "BTCIRT"),
         ConversionEdge("BTC", "USDT", "BTCUSDT"),
-        ConversionEdge("USDT", "IRR", "USDTIRT"),
+        ConversionEdge("USDT", "IRT", "USDTIRT"),
     ))
 
 

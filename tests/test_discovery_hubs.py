@@ -36,9 +36,9 @@ def test_custom_irt_hub_produces_cycles_when_configured():
     assert result.cycles_considered > 0
 
 
-def test_default_irr_hub_rejects_irt_markets_as_before():
+def test_default_hub_discovers_irt_markets():
     result = discover(_markets(), _books(), _constraints(), DiscoveryConfig())
-    assert result.cycles_considered == 0
+    assert result.cycles_considered > 0
 
 
 def test_default_max_legs_is_four_under_two_hub_policy():

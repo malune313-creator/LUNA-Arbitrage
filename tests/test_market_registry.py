@@ -4,7 +4,7 @@ from luna.market_registry import MarketMetadata, MarketRegistry
 D = Decimal
 
 def market(**overrides):
-    values = dict(symbol="BTCIRT", base_asset="BTC", quote_asset="IRR",
+    values = dict(symbol="BTCIRT", base_asset="BTC", quote_asset="IRT",
         is_spot=True, is_active=True, fee_rate=D("0.001"),
         price_tick=D("1"), quantity_step=D("0.00001"),
         min_quantity=D("0.0001"), min_notional=D("100000"),

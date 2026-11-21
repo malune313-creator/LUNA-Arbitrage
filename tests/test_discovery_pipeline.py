@@ -10,7 +10,7 @@ from test_discovery import books, constraints, markets
 NOW = 10_000
 FRESH = BookFreshnessPolicy(500, 1000, 100)
 LIQ = LiquidityPolicy(D("1100"), D("0.001"))
-AMOUNTS = {"IRR": D("1000"), "USDT": D("10")}
+AMOUNTS = {"IRT": D("1000"), "USDT": D("10")}
 
 def test_selected_cycles_run_through_paper_session():
     b = {s: type(v)(v.symbol, v.bids, v.asks, NOW, NOW, v.status) for s, v in books().items()}

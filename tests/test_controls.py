@@ -14,15 +14,15 @@ def controls(tmp_path, realized=D("0"), failures=0, kill="/nonexistent/STOP"):
 
 def test_pnl_ledger_is_idempotent_and_sums_per_day(tmp_path):
     led = PnlLedger(tmp_path / "pnl.db")
-    led.record("s1", "2026-11-20", "IRR", D("10.5"))
-    led.record("s1", "2026-11-20", "IRR", D("10.5"))  # same payload: no-op
-    led.record("s2", "2026-11-20", "IRR", D("-3"))
-    led.record("s3", "2026-11-21", "IRR", D("99"))
-    assert led.realized_on("2026-11-20", "IRR") == D("7.5")
+    led.record("s1", "2026-11-20", "IRT", D("10.5"))
+    led.record("s1", "2026-11-20", "IRT", D("10.5"))  # same payload: no-op
+    led.record("s2", "2026-11-20", "IRT", D("-3"))
+    led.record("s3", "2026-11-21", "IRT", D("99"))
+    assert led.realized_on("2026-11-20", "IRT") == D("7.5")
     with pytest.raises(ValueError):
-        led.record("s1", "2026-11-20", "IRR", D("1"))
+        led.record("s1", "2026-11-20", "IRT", D("1"))
     with pytest.raises(ValueError):
-        led.record("s4", "2026-11-20", "IRR", D("NaN"))
+        led.record("s4", "2026-11-20", "IRT", D("NaN"))
 
 def test_failure_streak_counts_trailing_terminal_failures(tmp_path):
     store = PaperCycleStore(tmp_path / "c.db")

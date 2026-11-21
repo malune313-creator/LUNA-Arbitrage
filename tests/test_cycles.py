@@ -9,25 +9,25 @@ def edge(a, b, market=None):
 
 
 def test_finds_triangle_and_deterministic_order():
-    edges = [edge("IRR", "BTC"), edge("BTC", "USDT"), edge("USDT", "IRR")]
+    edges = [edge("IRT", "BTC"), edge("BTC", "USDT"), edge("USDT", "IRT")]
     forward = find_cycles(edges)
     reverse_input = find_cycles(reversed(edges))
-    # One loop, three origin-anchored candidates (IRR, BTC, USDT).
+    # One loop, three origin-anchored candidates (IRT, BTC, USDT).
     assert len(forward) == 3
     assert forward == reverse_input
-    assert {c.origin for c in forward} == {"IRR", "BTC", "USDT"}
+    assert {c.origin for c in forward} == {"IRT", "BTC", "USDT"}
 
 
 def test_irr_origin_and_usdt_origin_are_distinct_candidates():
-    # The four-leg example from the master prompt: IRR -> BTC -> USDT -> DOGE -> IRR.
+    # The four-leg example from the master prompt: IRT -> BTC -> USDT -> DOGE -> IRT.
     edges = [
-        edge("IRR", "BTC"), edge("BTC", "USDT"),
-        edge("USDT", "DOGE"), edge("DOGE", "IRR"),
+        edge("IRT", "BTC"), edge("BTC", "USDT"),
+        edge("USDT", "DOGE"), edge("DOGE", "IRT"),
     ]
     origins = {c.origin: c for c in find_cycles(edges)}
-    assert "IRR" in origins and "USDT" in origins
-    assert origins["IRR"].assets == ("IRR", "BTC", "USDT", "DOGE", "IRR")
-    assert origins["IRR"].route_id != origins["USDT"].route_id
+    assert "IRT" in origins and "USDT" in origins
+    assert origins["IRT"].assets == ("IRT", "BTC", "USDT", "DOGE", "IRT")
+    assert origins["IRT"].route_id != origins["USDT"].route_id
 
 
 def test_finds_three_four_and_five_leg_cycles():

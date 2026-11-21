@@ -7,8 +7,8 @@ from luna.orderbook import Level, OrderBook
 from luna.stepped_pricing import price_cycle_stepped
 
 def fixture(usdt_bid=D("100.5"), fee=D("0.0005")):
-    cycle = ArbitrageCycle((ConversionEdge("IRR", "BTC", "BTCIRT"), ConversionEdge("BTC", "USDT", "BTCUSDT"), ConversionEdge("USDT", "IRR", "USDTIRT")))
-    markets = {"BTCIRT": MarketSpec("BTCIRT", "BTC", "IRR", fee), "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", fee), "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRR", fee)}
+    cycle = ArbitrageCycle((ConversionEdge("IRT", "BTC", "BTCIRT"), ConversionEdge("BTC", "USDT", "BTCUSDT"), ConversionEdge("USDT", "IRT", "USDTIRT")))
+    markets = {"BTCIRT": MarketSpec("BTCIRT", "BTC", "IRT", fee), "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", fee), "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRT", fee)}
     books = {
         "BTCIRT": OrderBook("BTCIRT", (Level(D("99.7777"), D("50")),), (Level(D("100.1234"), D("50")),), 9900, 9900),
         "BTCUSDT": OrderBook("BTCUSDT", (Level(D("1.0007"), D("50")),), (Level(D("1.0011"), D("50")),), 9900, 9900),
@@ -23,7 +23,7 @@ def test_realistic_prices_are_priced_with_step_alignment():
     for leg in res.quote.legs:
         if leg.input_asset == "BTC" or leg.market == "BTCUSDT":
             assert leg.input_amount == leg.input_amount.quantize(D("0.001"))
-    assert res.quote.start_asset == "IRR"
+    assert res.quote.start_asset == "IRT"
 
 def test_profitable_cycle_reports_positive_net_and_residuals_are_separate():
     cycle, markets, books, rules = fixture()

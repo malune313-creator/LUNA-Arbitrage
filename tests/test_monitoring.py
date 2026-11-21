@@ -8,8 +8,8 @@ from luna.risk_controls import AuditLog, ControlConfig, HaltStore
 
 def report():
     return PaperReport(
-        decisions=(Decision("r1", "IRR", True, "ACCEPTED"), Decision("r2", "USDT", False, "ILLIQUID")),
-        by_origin=(OriginSummary("IRR", 1, 1, D("5"), None, None),),
+        decisions=(Decision("r1", "IRT", True, "ACCEPTED"), Decision("r2", "USDT", False, "ILLIQUID")),
+        by_origin=(OriginSummary("IRT", 1, 1, D("5"), None, None),),
         reject_reasons={"ILLIQUID": 1},
         residuals={"BTC": D("0.001")},
     )

@@ -8,8 +8,8 @@ from luna.orderbook import Level, OrderBook
 from luna.cycle_admission import evaluate_cycle
 
 def setup():
-    cycle = ArbitrageCycle((ConversionEdge("IRR", "BTC", "BTCIRT"), ConversionEdge("BTC", "USDT", "BTCUSDT"), ConversionEdge("USDT", "IRR", "USDTIRT")))
-    markets = {"BTCIRT": MarketSpec("BTCIRT", "BTC", "IRR", Decimal("0.001")), "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", Decimal("0.001")), "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRR", Decimal("0.001"))}
+    cycle = ArbitrageCycle((ConversionEdge("IRT", "BTC", "BTCIRT"), ConversionEdge("BTC", "USDT", "BTCUSDT"), ConversionEdge("USDT", "IRT", "USDTIRT")))
+    markets = {"BTCIRT": MarketSpec("BTCIRT", "BTC", "IRT", Decimal("0.001")), "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", Decimal("0.001")), "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRT", Decimal("0.001"))}
     books = {name: OrderBook(name, (Level(Decimal("9"), Decimal("100")),), (Level(Decimal("10"), Decimal("100")),), 9900, 9900) for name in markets}
     return cycle, markets, books
 

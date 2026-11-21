@@ -10,8 +10,8 @@ def make_book(symbol, timestamp):
     return OrderBook(symbol, (Level(Decimal("9"), Decimal("100")),), (Level(Decimal("10"), Decimal("100")),), timestamp, timestamp)
 
 def setup():
-    cycle = ArbitrageCycle((ConversionEdge("IRR", "BTC", "BTCIRT"), ConversionEdge("BTC", "USDT", "BTCUSDT"), ConversionEdge("USDT", "IRR", "USDTIRT")))
-    markets = {"BTCIRT": MarketSpec("BTCIRT", "BTC", "IRR", Decimal("0.001")), "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", Decimal("0.001")), "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRR", Decimal("0.001"))}
+    cycle = ArbitrageCycle((ConversionEdge("IRT", "BTC", "BTCIRT"), ConversionEdge("BTC", "USDT", "BTCUSDT"), ConversionEdge("USDT", "IRT", "USDTIRT")))
+    markets = {"BTCIRT": MarketSpec("BTCIRT", "BTC", "IRT", Decimal("0.001")), "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", Decimal("0.001")), "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRT", Decimal("0.001"))}
     return cycle, markets, {name: make_book(name, 9900) for name in markets}
 
 def policy():
