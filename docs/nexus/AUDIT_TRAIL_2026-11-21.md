@@ -73,7 +73,7 @@ Branch: `mvp/paper-pipeline`. Test status at this record: 273 passed, 1 xfailed 
 | R7 | Quarantine and liveness not default in paper path | Medium | Medium | Opt-in hooks exist | Decide default wiring |
 | R8 | D5 xfail: realistic prices rejected for step misalignment | Known | Medium | Strict xfail; design pending | Approve design |
 | R9 | `main` CI red; feature branch not merged | Known | Low | Feature branch tested locally | Approve merge |
-| R10 | docs/v2 (28 files) may be stale | Unknown | Low | Flag only, no deletion | Review list |
+| R10 | docs/v2 (28 files) is historical: it describes branch `rebuild-v2`, CI run IDs not in this repo, and an older `src/arbitrage/` layout (9 cited paths missing). No current file depends on it. | Known | Low | Flag only; proposed move to `docs/archive/v2/` with a banner, awaiting approval | Approve the archive move |
 | R11 | Remote repo moved (GitHub notice) | Known | Low | Push still succeeds to configured URL | Update remote URL if desired |
 | R12 | NEXUS v4.2 behavioral validation not run on host; its link checker verifies nothing (0 Markdown links in package) | Known | Low | Treat NEXUS as method, not verified runtime | None |
 
