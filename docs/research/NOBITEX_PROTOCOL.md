@@ -53,7 +53,7 @@ Status: research record. Facts marked VERIFIED come from the official docs text.
 ## 8. What this changes in the project
 - D3 (fee): still open. The public docs cannot close it. Requires account-level confirmation from the exchange or accepted UNVERIFIED assumption.
 - I6 (new): currency naming IRT vs IRR must be unified in config and accounting.
-- I8 (open): the recorded API prices for IRT markets are about 10x the toman prices shown on nobitex.ir (ratio 10.2–10.6, consistent across assets). Either the API price unit is rial, or the site and API differ in unit. Not resolved; no absolute IRT threshold should be trusted until it is.
+- I8 (confirmed unit, decision open): live public `GET /v3/orderbook/BTCIRT` (operator, 2026-11-21) gives best bid 161,910,001,200 and best ask 162,500,000,000. Mid 162,205,000,600 is 9.999 times the toman price shown on nobitex.ir. So API prices for IRT markets are RIAL. The symbol name IRT does not describe the price unit. Absolute IRT thresholds must be defined in rial, or converted explicitly at ingestion. Decision pending.
 - I7 (new): REST adapter must handle `TooManyRequests` and `backOff`.
 - I3 (WS): protocol details are now verified (limits, keepalive). Port can proceed when reviewed.
 - Q1 (docs and ToS): READ. Remaining question is the trading fee schedule only.
