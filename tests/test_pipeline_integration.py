@@ -12,7 +12,7 @@ LIQ = LiquidityPolicy(D("1100"), D("0.001"))
 AMOUNTS = {"IRT": D("1000"), "USDT": D("10")}
 
 def session(cycle, markets, books, rules, now_ms=10000, amounts=AMOUNTS):
-    return run_paper_session(find_cycles(cycle.edges), markets, books, rules, initial_amounts=amounts, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=now_ms)
+    return run_paper_session(find_cycles(cycle.edges), markets, books, rules, initial_amounts=amounts, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=now_ms, ungated=True)
 
 def accepted_origins(report):
     return {d.origin for d in report.decisions if d.accepted}
@@ -54,7 +54,7 @@ def test_minimum_quantity_is_rejected():
 def test_wrong_direction_is_rejected():
     cycle, markets, books, rules = fixture()
     bad = ArbitrageCycle((ConversionEdge("BTC", "IRT", "BTCIRT"), ConversionEdge("IRT", "USDT", "BTCUSDT"), ConversionEdge("USDT", "BTC", "USDTIRT")))
-    report = run_paper_session([bad], markets, books, rules, initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=10000)
+    report = run_paper_session([bad], markets, books, rules, initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=10000, ungated=True)
     assert report.decisions and not report.decisions[0].accepted
 
 def test_unprofitable_market_state_is_rejected():

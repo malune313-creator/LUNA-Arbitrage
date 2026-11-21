@@ -75,9 +75,21 @@ def run_paper_session(
     controls=None,
     min_leg_depth_ratio: Decimal | None = None,
     execution_check=None,
+    feed_gate=None,
+    ungated: bool = False,
 ) -> PaperReport:
     """execution_check(cycle, amount) -> reject reason string, or None to accept.
-    Opt-in: when None, behavior is unchanged."""
+    Opt-in: when None, behavior is unchanged.
+
+    feed_gate (S4): a MarketFeedGate fed with every snapshot. Required unless
+    ungated=True is passed explicitly (opt-out, for synthetic tests only).
+    """
+    if feed_gate is None and not ungated:
+        raise ValueError("run_paper_session requires a MarketFeedGate; pass ungated=True to opt out explicitly")
+    gate_rejected: dict[str, str] = {}
+    if feed_gate is not None:
+        markets, books, gate_report = feed_gate.admit(markets, books, now_ms)
+        gate_rejected = dict(gate_report.rejected)
     decisions: list[Decision] = []
     residual_totals: dict[str, Decimal] = {}
 
@@ -88,6 +100,10 @@ def run_paper_session(
             decisions.append(Decision(cycle.route_id, origin, False, "NO_INITIAL_AMOUNT"))
             continue
         required = {e.market for e in cycle.edges}
+        blocked = sorted(m for m in required if m in gate_rejected)
+        if blocked:
+            decisions.append(Decision(cycle.route_id, origin, False, f"GATE:{gate_rejected[blocked[0]]}"))
+            continue
         if not required <= books.keys() or not required <= constraints.keys():
             decisions.append(Decision(cycle.route_id, origin, False, "MISSING_BOOK_OR_CONSTRAINTS"))
             continue

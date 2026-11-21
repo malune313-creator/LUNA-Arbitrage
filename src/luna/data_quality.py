@@ -156,3 +156,43 @@ def filter_for_discovery(
         kept = {}
     kept_books = {s: books[s] for s in kept if s in books}
     return kept, kept_books, GateReport(tuple(sorted(kept)), dict(rejected))
+
+
+@dataclass
+class MarketFeedGate:
+    """Stateful feed gate for the paper path: call observe() once per snapshot, then admit().
+
+    Fail closed: liveness, optional content freshness, cross-rate quarantine, and a
+    warm-up of `consecutive` observations for every non-hub asset.
+    """
+    max_silence_ms: int = 30_000
+    max_unchanged_ms: int | None = None
+    quarantine_threshold: Decimal = Decimal("0.05")
+    consecutive: int = 3
+    tracker: ContentChangeTracker = field(default_factory=ContentChangeTracker)
+    monitor: CrossRateMonitor = field(default_factory=CrossRateMonitor)
+
+    def observe(self, books: Mapping[str, OrderBook], now_ms: int) -> None:
+        for book in books.values():
+            self.tracker.observe(book, now_ms)
+        self.monitor.observe(books)
+
+    def admit(self, markets: Mapping[str, MarketSpec], books: Mapping[str, OrderBook], now_ms: int):
+        # Fail closed warm-up: every non-hub asset needs `consecutive` cross-rate observations.
+        # One snapshot therefore admits nothing. Kept out of filter_for_discovery, which stays
+        # a pure filter for replay.
+        warm: dict[str, str] = {}
+        for sym, spec in markets.items():
+            for asset in (spec.base_asset, spec.quote_asset):
+                if asset not in HUB_QUOTES and len(self.monitor.history.get(asset, ())) < self.consecutive:
+                    warm[sym] = f"CROSS_RATE_UNCONFIRMED:{asset}"
+                    break
+        open_markets = {s: m for s, m in markets.items() if s not in warm}
+        kept, kept_books, report = filter_for_discovery(
+            open_markets, books, self.tracker, self.monitor,
+            now_ms=now_ms, max_silence_ms=self.max_silence_ms,
+            max_unchanged_ms=self.max_unchanged_ms,
+            quarantine_threshold=self.quarantine_threshold, consecutive=self.consecutive,
+        )
+        rejected = {**warm, **report.rejected}
+        return kept, kept_books, GateReport(tuple(sorted(kept)), rejected)

@@ -11,7 +11,7 @@ LIQ = LiquidityPolicy(D("1100"), D("0.001"))
 def run(usdt_bid=D("100.5"), now_ms=10000, amounts=None):
     cycle, markets, books, rules = fixture(usdt_bid=usdt_bid)
     cycles = find_cycles(cycle.edges)
-    return run_paper_session(cycles, markets, books, rules, initial_amounts=amounts or {"IRT": D("1000"), "USDT": D("10")}, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=now_ms)
+    return run_paper_session(cycles, markets, books, rules, initial_amounts=amounts or {"IRT": D("1000"), "USDT": D("10")}, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=now_ms, ungated=True)
 
 def test_session_accepts_profitable_irr_and_usdt_origin_separately():
     report = run()

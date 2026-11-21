@@ -20,7 +20,7 @@ def test_selected_cycles_run_through_paper_session():
     report = run_paper_session(
         list(result.selected_cycles), permitted, b, constraints(),
         initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=NOW,
-    )
+     ungated=True,)
     assert any(d.accepted for d in report.decisions)
 
 def test_stale_books_are_not_selected_for_paper_session():
@@ -37,7 +37,7 @@ def test_gate_denies_every_session_decision_and_records_audit(tmp_path):
                       AuditLog(tmp_path / "a.jsonl"), realized_today=D("0"), consecutive_failures=0)
     (tmp_path / "STOP").write_text("x")
     report = run_paper_session(list(result.selected_cycles), permitted, b, constraints(),
-                               initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=NOW, controls=ctl)
+                               initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=NOW, controls=ctl, ungated=True)
     assert not any(d.accepted for d in report.decisions)
     assert report.reject_reasons.get("KILL_SWITCH", 0) == len(result.selected_cycles)
     assert read_audit(tmp_path / "a.jsonl")[-1]["rule"] == "KILL_SWITCH"
@@ -48,6 +48,6 @@ def test_thin_leg_depth_rejects_in_paper_session():
     permitted = {s: m for s, m in markets().items() if s != "BTCBNB"}
     report = run_paper_session(list(result.selected_cycles), permitted, b, constraints(),
                                initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ,
-                               now_ms=NOW, min_leg_depth_ratio=D("1000000"))
+                               now_ms=NOW, min_leg_depth_ratio=D("1000000"), ungated=True)
     assert not any(d.accepted for d in report.decisions)
     assert report.reject_reasons.get("THIN_LEG_DEPTH", 0) == len(result.selected_cycles)

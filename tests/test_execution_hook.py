@@ -19,7 +19,7 @@ def _session(execution_check=None):
     permitted = {s: m for s, m in markets().items() if s != "BTCBNB"}
     return run_paper_session(list(result.selected_cycles), permitted, b, constraints(),
                              initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ,
-                             now_ms=NOW, execution_check=execution_check)
+                             now_ms=NOW, execution_check=execution_check, ungated=True)
 
 
 def test_hook_absent_leaves_acceptance_unchanged():
