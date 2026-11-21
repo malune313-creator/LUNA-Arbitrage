@@ -30,6 +30,8 @@ ZERO = Decimal("0")
 class DiscoveryConfig:
     min_legs: int = 3
     max_legs: int = 4  # two hubs: a simple cycle has at most 4 legs (M-4)
+    # Amounts are in the origin asset's unit. For an IRT origin the unit is RIAL (I8): the default
+    # grid is far too small for real analysis and must be set by the operator in rial (I9).
     capital_grid: tuple[Decimal, ...] = (Decimal("100"), Decimal("1000"), Decimal("10000"))
     hubs: frozenset[str] = DEFAULT_HUBS
     origins: frozenset[str] = DEFAULT_HUBS

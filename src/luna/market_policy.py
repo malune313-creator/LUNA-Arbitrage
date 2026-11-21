@@ -10,6 +10,10 @@ from dataclasses import dataclass
 
 from luna.cycle_pricing import MarketSpec
 
+# Price unit contract (decision 2026-11-21, I8 option 1): prices and quantities are kept exactly as
+# Nobitex's public API delivers them. For IRT-quoted markets the API price is in RIAL, although the
+# symbol says IRT. No IRT/IRR conversion is performed. Absolute thresholds on IRT-quoted notionals
+# must be expressed in rial.
 DEFAULT_HUBS: frozenset[str] = frozenset({"IRT", "USDT"})
 
 
