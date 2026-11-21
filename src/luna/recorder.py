@@ -14,6 +14,7 @@ Rules:
 """
 from __future__ import annotations
 
+import http.client
 import json
 import time
 from dataclasses import dataclass
@@ -30,6 +31,7 @@ from luna.nobitex_rest import (
     NobitexRestError,
     _rate_limit_backoff,
     _safe_json,
+    _wait_seconds,
 )
 from luna.request_budget import RequestBudgetExceeded, RequestBudgetPolicy, SlidingWindowRequestBudget
 
@@ -116,16 +118,17 @@ class Recorder:
         except HTTPError as exc:
             backoff = _rate_limit_backoff(_safe_json(exc))
             if exc.code == 429 or backoff is not None:
-                raise NobitexRateLimited(backoff if backoff is not None else 0.0) from exc
+                raise NobitexRateLimited(_wait_seconds(backoff)) from exc
             raise NobitexRestError(f"Nobitex HTTP error: {exc.code}") from exc
-        except (URLError, TimeoutError, OSError) as exc:
+        except (URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
+            # IncompleteRead (truncated body) is an HTTPException, not OSError: count it as a failure (R-4 follow-up).
             raise NobitexRestError(f"Nobitex transport failure: {type(exc).__name__}") from exc
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise NobitexRestError("Nobitex returned invalid JSON") from exc
         end = self._clock_ms()
         backoff = _rate_limit_backoff(payload)
         if backoff is not None:
-            raise NobitexRateLimited(backoff)
+            raise NobitexRateLimited(_wait_seconds(backoff))
         if not isinstance(payload, dict) or payload.get("status") != "ok":
             raise NobitexRestError("Nobitex payload status is not ok")
         return payload, start, end

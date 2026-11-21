@@ -144,3 +144,11 @@ def test_non_ascii_symbol_is_refused_before_network():
         raise AssertionError("network must not be called")
     with pytest.raises(ValueError):
         NobitexRestClient(opener=opener, clock_ms=lambda: 1).fetch_orderbook("ÄBC")
+
+
+def test_ledger_load_rejects_a_balance_that_does_not_reconcile(tmp_path):
+    p = tmp_path / "t.json"
+    p.write_text(json.dumps({"paper_only": True, "balances": {"IRT": "1000000000000000", "USDT": "100"},
+                             "realized": {"IRT": "0", "USDT": "0"}, "trades": []}), encoding="utf-8")
+    with pytest.raises(ValueError, match="reconcile"):
+        PaperLedger.load(p)

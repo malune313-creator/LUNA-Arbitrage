@@ -57,8 +57,13 @@ def test_rdnt_shaped_deviation_beyond_spread_band_is_rejected():
 
 
 def test_deviation_inside_spread_band_is_not_rejected():
-    # implied rate ~10% off; within 5% + 18% band, so the wide mids cannot prove inconsistency
-    assert cross_rate_check(RDNT_CYCLE, RDNT_MARKETS, _rdnt_books(str(D("101.5") * D("1.10"))), D("0.05")) is None
+    # implied rate ~8% off; the band is capped at 5%, so tolerance is 10%: not inconsistent
+    assert cross_rate_check(RDNT_CYCLE, RDNT_MARKETS, _rdnt_books(str(D("101.5") * D("1.08"))), D("0.05")) is None
+
+
+def test_spread_band_is_capped_so_a_wide_market_cannot_hide_a_large_dislocation():
+    # 14%/21% spreads would widen the tolerance to ~23%; the cap keeps it at 10%, so 20% is rejected
+    assert cross_rate_check(RDNT_CYCLE, RDNT_MARKETS, _rdnt_books(str(D("101.5") * D("0.80"))), D("0.05")) == "CROSS_RATE_INCONSISTENT:RDNT"
 
 
 def test_consistent_tight_books_pass():
@@ -99,12 +104,14 @@ def test_discovery_hard_gate_rejects_wide_route_when_configured():
     assert any(r.code == "CROSS_RATE_WIDE_SPREAD" for r in result.rejections)
 
 
-def test_hunter_default_keeps_wide_book_route_within_band():
+def test_hunter_default_rejects_wide_book_whose_mid_is_far_off_after_band_cap():
+    # 26% spread: mid 1.15 vs implied ~1.0 (~14% off). Band capped at 5%, tolerance 10%: rejected.
     books = _with(_triangle_books(D("3")), "BTCUSDT", "1.00", "1.30")
     plan = hunt_opportunities(markets(), books, constraints(),
                               capital={"IRT": D("10000")}, min_entry={"IRT": D("1")},
                               max_cross_deviation=D("0.05"))
-    assert any("BTCUSDT" in r.markets for r in plan.routes)
+    assert not any("BTCUSDT" in r.markets for r in plan.routes)
+    assert any(r.code == "CROSS_RATE_INCONSISTENT" for r in plan.discovery.rejections)
 
 
 def test_spread_threshold_must_be_a_fraction():

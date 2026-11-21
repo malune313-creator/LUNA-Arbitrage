@@ -89,7 +89,10 @@ class PaperLedger:
         # Atomic replace: a crash mid-write leaves the previous file intact (R-4).
         target = Path(path)
         tmp = target.with_name(target.name + ".tmp")
-        tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+        with tmp.open("w", encoding="utf-8") as fh:
+            fh.write(json.dumps(doc, ensure_ascii=False, indent=2))
+            fh.flush()
+            os.fsync(fh.fileno())
         os.replace(tmp, target)
 
     @classmethod
@@ -108,4 +111,8 @@ class PaperLedger:
         for asset, value in realized.items():
             if asset not in START or not value.is_finite():
                 raise ValueError(f"invalid realized PnL for {asset}")
+        # Accounting identity: every balance is its start plus its realized PnL (apply adds net profit to both).
+        for asset in START:
+            if balances.get(asset, START[asset]) != START[asset] + realized.get(asset, Decimal("0")):
+                raise ValueError(f"balance does not reconcile with realized PnL for {asset}")
         return cls(balances, realized, doc["trades"])

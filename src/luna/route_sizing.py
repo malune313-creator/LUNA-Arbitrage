@@ -113,6 +113,11 @@ def _mid(book: OrderBook) -> Decimal | None:
     return (book.bids[0].price + book.asks[0].price) / Decimal(2)
 
 
+# Cap on the spread-derived widening of the deviation tolerance (R-4 follow-up). Without a cap,
+# 20% spreads widen the 5% guard to ~35%, which could pass a large real dislocation.
+MAX_SPREAD_BAND = Decimal("0.05")
+
+
 def relative_spread(book: OrderBook) -> Decimal | None:
     """(best ask - best bid) / mid. None when either side is empty."""
     mid = _mid(book)
@@ -174,7 +179,7 @@ def cross_rate_check(
             if max_spread is not None and spread > max_spread:
                 return f"CROSS_RATE_WIDE_SPREAD:{sym}"
         if max_deviation is not None:
-            band = (irt_spread + usdt_spread + ref_spread) / Decimal(2)
+            band = min((irt_spread + usdt_spread + ref_spread) / Decimal(2), MAX_SPREAD_BAND)
             deviation = abs((irt / usdt) / ref - ONE)
             if deviation > max_deviation + band:
                 return f"CROSS_RATE_INCONSISTENT:{asset}"
