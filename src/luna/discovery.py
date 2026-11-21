@@ -199,7 +199,9 @@ def _price_route(
 
 def _price_sized(cycle, config, permitted, books, constraints):
     product = top_of_book_product(cycle, permitted, books)
-    if product is None or product <= ZERO or product <= Decimal("1"):
+    if product is None:
+        return None, "INVALID_ROUTE", "missing market metadata, order book, or an empty side"
+    if product <= ZERO or product <= Decimal("1"):
         return None, "NEGATIVE_NET_PROFIT", "best-price product after fees is not above 1"
     lo, hi = config.size_bounds[cycle.origin]
     sized = size_route(cycle, lo, hi, permitted, books, constraints, points=config.sizing_points)

@@ -1,5 +1,6 @@
 """Read-only Nobitex public REST order-book adapter (no credentials)."""
 from __future__ import annotations
+import http.client
 import json
 import math
 import time
@@ -8,7 +9,13 @@ from typing import Callable, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from luna.orderbook import OrderBook, parse_orderbook
-from luna.request_budget import SlidingWindowRequestBudget
+from luna.request_budget import RequestBudgetPolicy, SlidingWindowRequestBudget
+
+# Documented public limit (300 requests per minute). On by default so a caller cannot
+# bypass it by omission (R-4). Pass an explicit budget to override.
+DEFAULT_BUDGET_POLICY = RequestBudgetPolicy(max_requests=300, window_seconds=60.0)
+# Wait used when a 429 carries no backOff: never retry immediately (R-4).
+MIN_RATE_LIMIT_WAIT_S = 1.0
 
 BASE_URL = "https://apiv2.nobitex.ir"
 
@@ -59,7 +66,8 @@ class NobitexRestClient:
         self._config = config
         self._opener = opener
         self._clock_ms = clock_ms
-        self._request_budget = request_budget
+        self._request_budget = request_budget if request_budget is not None else SlidingWindowRequestBudget(
+            DEFAULT_BUDGET_POLICY, monotonic=time.monotonic)
 
     def fetch_orderbook(self, symbol: str) -> OrderBook:
         """Fetch one order book. Retries once after a rate limit if backOff is within policy."""
@@ -73,7 +81,7 @@ class NobitexRestClient:
 
     def _fetch_once(self, symbol: str) -> OrderBook:
         normalized = symbol.strip().upper()
-        if not normalized or not normalized.isalnum():
+        if not normalized or not (normalized.isascii() and normalized.isalnum()):
             raise ValueError("symbol must contain only letters and digits")
         request = Request(
             f"{BASE_URL}/v3/orderbook/{normalized}",
@@ -89,21 +97,26 @@ class NobitexRestClient:
                 payload = json.loads(response.read().decode("utf-8"))
             backoff = _rate_limit_backoff(payload)
             if backoff is not None:
-                raise NobitexRateLimited(backoff)
+                raise NobitexRateLimited(_wait_seconds(backoff))
         except HTTPError as exc:
             backoff = _rate_limit_backoff(_safe_json(exc))
             if exc.code == 429 or backoff is not None:
-                raise NobitexRateLimited(backoff if backoff is not None else 0.0) from exc
+                raise NobitexRateLimited(_wait_seconds(backoff)) from exc
             raise NobitexRestError(f"Nobitex HTTP error: {exc.code}") from exc
-        except (URLError, TimeoutError, OSError) as exc:
+        except (URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
             raise NobitexRestError(f"Nobitex transport failure: {type(exc).__name__}") from exc
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise NobitexRestError("Nobitex returned invalid JSON") from exc
         try:
             received_ms = self._clock_ms()
             return parse_orderbook(payload, normalized, received_ms)
-        except (KeyError, TypeError, ValueError) as exc:
+        except (KeyError, TypeError, ValueError, AttributeError, ArithmeticError) as exc:
             raise NobitexRestError("Nobitex order-book payload failed schema validation") from exc
+
+
+def _wait_seconds(backoff: float | None) -> float:
+    """A positive server backOff is honoured; a missing or zero one waits the minimum."""
+    return backoff if backoff is not None and backoff > 0 else MIN_RATE_LIMIT_WAIT_S
 
 
 def _safe_json(exc: HTTPError) -> object:

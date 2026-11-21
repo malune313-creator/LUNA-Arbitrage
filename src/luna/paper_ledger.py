@@ -6,6 +6,7 @@ profit (fees already included in the priced route). IRT is held in rial (Nobitex
 from __future__ import annotations
 
 import json
+import os
 from decimal import Decimal
 from pathlib import Path
 
@@ -32,7 +33,17 @@ class PaperLedger:
         return self._realized.get(asset, Decimal("0"))
 
     def apply(self, route: PricedRoute, *, ts: int) -> None:
-        """Record one paper round trip. Rejected if the origin balance cannot cover the amount."""
+        """Record one paper round trip. Rejected if the origin balance cannot cover the amount.
+
+        Invariants (R-4): known origin; amount finite and positive; a loss cannot exceed the amount
+        staked (a priced cycle's final amount is never negative), so net_profit >= -best_amount.
+        """
+        if route.origin not in START:
+            raise ValueError(f"unknown origin {route.origin}")
+        if not route.best_amount.is_finite() or route.best_amount <= 0:
+            raise ValueError(f"amount must be finite and positive for {route.route_id}")
+        if not route.net_profit.is_finite() or route.net_profit < -route.best_amount:
+            raise ValueError(f"net profit below the stake for {route.route_id}")
         if route.best_amount > self.balance(route.origin):
             raise ValueError(f"insufficient {route.origin} balance for {route.route_id}")
         self._balances[route.origin] = self.balance(route.origin) + route.net_profit
@@ -68,11 +79,26 @@ class PaperLedger:
             "realized": {k: str(v) for k, v in sorted(self._realized.items())},
             "trades": self.trades,
         }
-        Path(path).write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+        # Atomic replace: a crash mid-write leaves the previous file intact (R-4).
+        target = Path(path)
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, target)
 
     @classmethod
     def load(cls, path: str | Path) -> "PaperLedger":
+        """Load and validate: paper_only flag, known origins, finite non-negative balances."""
         doc = json.loads(Path(path).read_text(encoding="utf-8"))
-        return cls({k: Decimal(v) for k, v in doc["balances"].items()},
-                   {k: Decimal(v) for k, v in doc["realized"].items()},
-                   doc["trades"])
+        if doc.get("paper_only") is not True:
+            raise ValueError("ledger file is not marked paper_only")
+        balances = {k: Decimal(v) for k, v in doc["balances"].items()}
+        realized = {k: Decimal(v) for k, v in doc["realized"].items()}
+        for asset, value in balances.items():
+            if asset not in START:
+                raise ValueError(f"unknown asset in ledger: {asset}")
+            if not value.is_finite() or value < 0:
+                raise ValueError(f"invalid balance for {asset}")
+        for asset, value in realized.items():
+            if asset not in START or not value.is_finite():
+                raise ValueError(f"invalid realized PnL for {asset}")
+        return cls(balances, realized, doc["trades"])

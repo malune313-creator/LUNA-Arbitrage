@@ -68,11 +68,12 @@ class ContentChangeTracker:
 
     def is_live(self, symbol: str, now_ms: int, max_silence_ms: int) -> bool:
         seen = self.last_seen_ms.get(symbol)
-        return seen is not None and now_ms - seen <= max_silence_ms
+        # A clock that steps backwards (now before the last sighting) is not evidence of liveness (R-4).
+        return seen is not None and 0 <= now_ms - seen <= max_silence_ms
 
     def is_fresh(self, symbol: str, now_ms: int, max_unchanged_ms: int) -> bool:
         age = self.unchanged_for_ms(symbol, now_ms)
-        if age is None:
+        if age is None or age < 0:
             return False
         # Fail closed: a symbol must have been observed for at least max_unchanged_ms
         # before a long unchanged period can be judged.
@@ -116,6 +117,9 @@ class PriceJumpMonitor:
         return frozenset(s for s, n in self.remaining.items() if n > 0)
 
 
+HISTORY_CAP = 64
+
+
 @dataclass
 class CrossRateMonitor:
     """Tracks per-asset cross-rate deviation over consecutive observations."""
@@ -135,7 +139,9 @@ class CrossRateMonitor:
                 continue
             implied = irt_mid / usdt_mid
             dev = abs(implied / ref - Decimal(1))
-            self.history.setdefault(base, []).append(dev)
+            hist = self.history.setdefault(base, [])
+            hist.append(dev)
+            del hist[:-HISTORY_CAP]  # bounded memory; quarantine needs only the last `consecutive`
 
     def quarantined(self, threshold: Decimal, consecutive: int = 3) -> frozenset[str]:
         out = set()

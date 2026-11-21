@@ -73,8 +73,9 @@ def size_route(
         raise ValueError("size bounds must be finite with 0 < lo <= hi")
     if points < 2:
         raise ValueError("points must be at least 2")
-    ratio = float(hi / lo) ** (1.0 / (points - 1))
-    grid = sorted({lo * Decimal(repr(ratio ** i)) for i in range(points)} | {lo, hi})
+    # Geometric grid in Decimal, clamped to the bounds (float rounding used to overshoot hi, R-4).
+    grid = sorted({min(max(lo * (hi / lo) ** (Decimal(i) / Decimal(points - 1)), lo), hi)
+                   for i in range(points)} | {lo, hi})
     feasible = []
     for amount in grid:
         quote = _quote(cycle, amount, markets, books, constraints)
