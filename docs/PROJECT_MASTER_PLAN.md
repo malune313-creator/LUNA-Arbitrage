@@ -27,7 +27,7 @@ All financial calculations use Decimal. Unknown fees, market identity, precision
 Statuses are deliberately conservative. Completion of an individual increment does not make the whole product production-ready.
 
 ## Implemented increments
-- 0.1–0.4: REST order-book ingestion, Decimal snapshots, freshness validation, WebSocket protocol/lifecycle, reconnect/resynchronization, market registry and feed hub.
+- 0.1–0.4: REST order-book ingestion, Decimal snapshots, freshness validation, market registry. The WebSocket protocol/lifecycle, reconnect/resynchronization and feed hub are NOT present on `mvp/paper-pipeline` (no WebSocket code in `src/luna`, verified 2026-11-21); they are recorded in earlier branch documents only and remain UNVERIFIED here (see I3, M-9).
 - 0.5–0.8: directed asset graph, deterministic cycle finder, public market metadata, explicit symbol mapping, precision/minimum constraints, catalog and benchmark utilities.
 - 0.9: versioned public fee schedule and received-asset fee calculation; account tier must be explicit.
 - 1.0: depth-aware executable conversion with fees and market constraints.
@@ -35,7 +35,7 @@ Statuses are deliberately conservative. Completion of an individual increment do
 - 1.2–1.3: profitability validation, candidate ranking/allocation and opportunity scanner.
 - 1.4: per-asset portfolio risk admission and conflict prevention.
 - 1.5: deterministic historical replay framework using archived order-book snapshots.
-- 1.6: read-only historical market-data collector and schema-versioned JSONL archive.
+- 1.6: read-only historical market-data collector and JSONL archive. The current recorder (`luna.recorder`) writes records without a schema-version field; adding one is pending (not required for the paper path).
 
 ## Next increments — ordered, not yet implemented
 1. **1.7 Runtime orchestration:** explicit configuration, safe startup/shutdown, public metadata/catalog refresh, feed supervision, collector lifecycle and health reporting. Default mode remains read-only/paper-only.
