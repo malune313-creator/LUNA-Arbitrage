@@ -61,6 +61,7 @@ Branch: `mvp/paper-pipeline`. Test status at this record: 275 passed, 1 xfailed 
 - D-09 (repo): NEXUS packages reduced to v4.2 only. v3.4 removed from the working tree; it remains in git history.
 - D-10 (done, user-directed): pipeline leg limit set to 4 (`DiscoveryConfig.max_legs` default and bound). Two-hub policy: a simple cycle has at most 4 legs; the measured maximum in tests is 4. `find_cycles` keeps its generic bound of 5 for graph utilities. Regression test added (275 passed, 1 xfail).
 - D-12 (decided by operator 2026-11-21): price unit option 1 — keep Nobitex API units (IRT-market prices are rial), no conversion, absolute IRT thresholds in rial. Open follow-up I9: capital grid defaults are rial-scale tiny; operator sets them.
+- D-13 (analysis, 2026-11-21): operator capital 10,000,000 toman = 100,000,000 rial (IRT origin); USDT-origin equivalent 36.82 USDT at the recorded USDTIRT mid. Screen on the last snapshot (`analysis/capital_screen.py`, placeholder constraints, UNVERIFIED fee): fee 0.1% and fee 0 both price 0 routes. Rejections: mostly NEGATIVE_NET_PROFIT with fee; INSUFFICIENT_DEPTH for the rest. With zero fee, depth still blocks every route. Conclusion: at this capital, visible depth is the binding constraint on this snapshot. Not a profit claim; one snapshot only.
 - D-11 (decided): S4 kept opt-in; default-on requires a stateful feed object (see NEXT_STAGE_PLAN S4).
 
 ## Ownership boundary (set by user, 2026-11-21)
