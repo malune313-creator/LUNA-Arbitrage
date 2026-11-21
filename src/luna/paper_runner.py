@@ -17,6 +17,7 @@ from luna.market_data_validation import BookFreshnessPolicy, validate_book_fresh
 from luna.orderbook import OrderBook
 from luna.stepped_pricing import price_cycle_stepped
 from luna.leg_depth import leg_depth_ratios, thin_legs
+from luna.risk_controls import cycle_loss_breached
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,9 +84,15 @@ def run_paper_session(
 
     feed_gate (S4): a MarketFeedGate fed with every snapshot. Required unless
     ungated=True is passed explicitly (opt-out, for synthetic tests only).
+
+    controls (R-1): RunControls with the kill switch, halts, loss limits and audit. Required
+    unless ungated=True (same explicit opt-out). Losing candidates beyond the cycle-loss ratio
+    are denied with CYCLE_LOSS_LIMIT; other losing candidates stay UNPROFITABLE.
     """
     if feed_gate is None and not ungated:
         raise ValueError("run_paper_session requires a MarketFeedGate; pass ungated=True to opt out explicitly")
+    if controls is None and not ungated:
+        raise ValueError("run_paper_session requires RunControls; pass ungated=True to opt out explicitly")
     gate_rejected: dict[str, str] = {}
     if feed_gate is not None:
         markets, books, gate_report = feed_gate.admit(markets, books, now_ms)
@@ -124,7 +131,11 @@ def run_paper_session(
         for asset, qty in stepped.residuals.items():
             residual_totals[asset] = residual_totals.get(asset, Decimal("0")) + qty
         if stepped.quote.net_profit <= 0:
-            decisions.append(Decision(cycle.route_id, origin, False, "UNPROFITABLE", stepped.quote, stepped.residuals))
+            if controls is not None and cycle_loss_breached(stepped.quote.net_profit, amount, controls.config):
+                reason = "CYCLE_LOSS_LIMIT"
+            else:
+                reason = "UNPROFITABLE"
+            decisions.append(Decision(cycle.route_id, origin, False, reason, stepped.quote, stepped.residuals))
             continue
         if min_leg_depth_ratio is not None:
             ratios = leg_depth_ratios(stepped.quote, markets, cycle_books)

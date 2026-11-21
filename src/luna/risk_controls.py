@@ -95,6 +95,12 @@ class HaltStore:
         self._db.close()
 
 
+def cycle_loss_breached(net_profit: Decimal, allocated_capital: Decimal, config: "ControlConfig") -> bool:
+    """Pure predicate: modeled loss exceeds the per-cycle ratio. Used for losing candidates,
+    which are not audited one by one (a snapshot can hold ~10^5 candidates)."""
+    return net_profit < 0 and -net_profit > config.max_cycle_loss_ratio * allocated_capital
+
+
 def decide(
     cycle_id: str,
     *,
