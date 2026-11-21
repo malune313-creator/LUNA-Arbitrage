@@ -1,0 +1,171 @@
+"""MVP service: gating, kill switch, feed-failure halt, atomic paper apply, restart. Paper only."""
+from __future__ import annotations
+
+import json
+import urllib.error
+from decimal import Decimal as D
+
+import pytest
+
+from luna.discovery import PricedRoute
+from luna.hunt_session import HuntReport
+from luna.mvp import service as svc_mod
+from luna.mvp.config import MvpConfig
+from luna.mvp.service import LunaService
+
+
+def _payload() -> dict:
+    return {
+        "status": "ok",
+        "BTCIRT": {"bids": [["6000000000", "0.1"]], "asks": [["6000100000", "0.1"]]},
+        "BTCUSDT": {"bids": [["60000", "0.1"]], "asks": [["60001", "0.1"]]},
+        "USDTIRT": {"bids": [["100000", "10"]], "asks": [["100100", "10"]]},
+    }
+
+
+def _cfg(tmp_path, **kw) -> MvpConfig:
+    base = dict(state_dir=tmp_path / "state", base_url="https://example.invalid",
+                max_consecutive_failures=2)
+    base.update(kw)
+    return MvpConfig(**base)
+
+
+def _route(origin="IRT", amount=D("1000000"), profit=D("5000")) -> PricedRoute:
+    return PricedRoute(
+        route_id=f"R-{origin}-{amount}", origin=origin, assets=(origin, "BTC", "USDT", origin),
+        hop_count=3, markets=frozenset({"BTCIRT", "BTCUSDT", "USDTIRT"}), best_amount=amount,
+        final_amount=amount + profit, net_profit=profit, capacity=amount * 10,
+    )
+
+
+def _force_routes(monkeypatch, routes):
+    def fake_hunt(markets, books, constraints, feed_gate, *, now_ms, capital, min_entry, recorder=None, **kw):
+        feed_gate.admit(markets, books, now_ms)  # keep the real gate path exercised
+        report = HuntReport(now_ms, tuple(routes), {}, {})
+        if recorder is not None:
+            recorder.write(report)
+        return report
+    monkeypatch.setattr(svc_mod, "run_paper_hunt", fake_hunt)
+
+
+def _warm(svc: LunaService, n: int = 4, start: int = 1_000_000) -> None:
+    for i in range(n):
+        svc.step(_payload(), start + i * 1000)
+
+
+def test_no_warm_up_means_no_routes_and_status_written(tmp_path):
+    svc = LunaService(_cfg(tmp_path))
+    doc = svc.step(_payload(), 1_000_000)
+    assert doc["paper_only"] is True
+    assert doc["labels"]["mode"] == "PAPER ONLY"
+    assert doc["trades_total"] == 0
+    assert (tmp_path / "state" / "status.json").exists()
+    svc.close()
+
+
+def test_kill_switch_blocks_every_route(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg)
+    _warm(svc)
+    _force_routes(monkeypatch, [_route()])
+    cfg.kill_switch_path.write_text("stop", encoding="utf-8")
+    doc = svc.step(_payload(), 2_000_000)
+    decisions = doc["last_snapshot"]["decisions"]
+    assert decisions and all(not d["allowed"] for d in decisions)
+    assert {d["rule"] for d in decisions} == {"KILL_SWITCH"}
+    assert svc.ledger.trades == []
+    svc.close()
+
+
+def test_allowed_route_is_applied_atomically_and_survives_restart(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg)
+    _warm(svc)  # warm-up admits nothing, so no routes are applied here
+    _force_routes(monkeypatch, [_route(profit=D("5000"))])
+    svc.step(_payload(), 2_000_000)
+    assert svc.ledger.balance("IRT") == D("100000000") + D("5000")
+    assert len(svc.ledger.trades) == 1
+    svc.close()
+    reloaded = LunaService(cfg)
+    assert reloaded.ledger.balance("IRT") == D("100000000") + D("5000")
+    assert len(reloaded.ledger.trades) == 1
+    reloaded.close()
+
+
+def test_loss_beyond_cycle_limit_is_denied(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, max_cycle_loss_ratio=D("0.005"))
+    svc = LunaService(cfg)
+    _warm(svc)
+    _force_routes(monkeypatch, [_route(amount=D("1000000"), profit=D("-20000"))])
+    doc = svc.step(_payload(), 2_000_000)
+    rules = [d["rule"] for d in doc["last_snapshot"]["decisions"]]
+    assert rules == ["CYCLE_LOSS_LIMIT"]
+    assert svc.ledger.trades == []
+    svc.close()
+
+
+def test_daily_loss_halts_origin_and_persists(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, max_daily_loss_irt=D("1000"), max_cycle_loss_ratio=D("0.5"))
+    svc = LunaService(cfg)
+    # A small loss passes the cycle check but breaks the daily limit once it is booked.
+    svc.ledger._balances["IRT"] = D("100000000")
+    svc.ledger.trades.append({"ts": 2_000_000, "route_id": "old", "origin": "IRT", "amount": "1",
+                              "net_profit": "-2000", "balance_after": "0"})
+    _warm(svc)
+    _force_routes(monkeypatch, [_route(profit=D("1"))])
+    doc = svc.step(_payload(), 2_000_000)
+    assert doc["last_snapshot"]["decisions"][0]["rule"] == "DAILY_LOSS_LIMIT"
+    assert svc.halts.active() is not None
+    svc.close()
+
+
+def test_feed_failures_halt_after_threshold(tmp_path):
+    def failing_opener(request, timeout):
+        raise urllib.error.URLError("unreachable")
+    svc = LunaService(_cfg(tmp_path, max_consecutive_failures=2), opener=failing_opener)
+    first = svc.poll()
+    assert first["status"] == "degraded" and first["consecutive_failures"] == 1
+    second = svc.poll()
+    assert second["status"] == "halted"
+    assert "feed failures" in second["halt_reason"]
+    assert second["last_error"] == "transport failure: URLError"
+    svc.close()
+
+
+def test_feed_non_ok_payload_is_a_failure_not_a_book(tmp_path):
+    class Resp:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return json.dumps({"status": "error", "message": "nope"}).encode()
+    svc = LunaService(_cfg(tmp_path, max_consecutive_failures=5), opener=lambda req, timeout: Resp())
+    doc = svc.poll()
+    assert doc["consecutive_failures"] == 1
+    assert doc["last_error"] == "payload status is not ok"
+    assert svc.ledger.trades == []
+    svc.close()
+
+
+def test_reset_halt_requires_operator(tmp_path):
+    from luna.risk_controls import HaltStore
+    store = HaltStore(tmp_path / "h.sqlite")
+    store.halt("x")
+    with pytest.raises(ValueError):
+        store.reset("")
+    store.reset("ops")
+    assert store.active() is None
+    store.close()
+
+
+def test_config_refuses_unsafe_or_invalid_values(tmp_path):
+    from luna.mvp.config import ConfigError
+    with pytest.raises(ConfigError):
+        MvpConfig.from_env({})
+    with pytest.raises(ConfigError):
+        MvpConfig.from_env({"LUNA_STATE_DIR": str(tmp_path), "LUNA_BASE_URL": "http://insecure.example"})
+    with pytest.raises(ConfigError):
+        MvpConfig.from_env({"LUNA_STATE_DIR": str(tmp_path), "LUNA_MAX_CYCLE_LOSS_RATIO": "0"})
+    with pytest.raises(ConfigError):
+        MvpConfig.from_env({"LUNA_STATE_DIR": str(tmp_path), "LUNA_POLL_SECONDS": "0.5"})
+    ok = MvpConfig.from_env({"LUNA_STATE_DIR": str(tmp_path)})
+    assert ok.base_url.startswith("https://")

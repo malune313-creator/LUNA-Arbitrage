@@ -1,0 +1,213 @@
+"""LUNA MVP service: poll public books, hunt, gate every route, paper-apply atomically, publish status.
+
+Paper only. This module has no order method and no credentials. Every trade is a ledger entry.
+Fail closed: any feed failure is counted; too many in a row halts trading until an operator resets it.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from collections import Counter
+from dataclasses import dataclass, field
+from decimal import Decimal
+from pathlib import Path
+from typing import Callable, Iterable, Iterator
+from urllib.request import urlopen
+
+from luna.controls import RunControls
+from luna.data_quality import MarketFeedGate
+from luna.discovery import PricedRoute
+from luna.hunt_session import HuntReport, OpportunityRecorder, run_paper_hunt
+from luna.paper_ledger import PaperLedger
+from luna.paper_config import HUNT_CAPITAL
+from luna.risk_controls import AuditLog, ControlConfig, HaltStore
+from luna.mvp.config import MvpConfig
+from luna.mvp.feed import FeedError, books_from_poll, fetch_all, markets_for
+from luna.request_budget import RequestBudgetPolicy, SlidingWindowRequestBudget
+
+LABELS = {
+    "mode": "PAPER ONLY",
+    "fee": "UNVERIFIED placeholder (S7)",
+    "constraints": "UNVERIFIED placeholder (S7)",
+    "evidence": "single 5.5-minute recording; replay trades are NOT profit evidence",
+}
+DAY_MS = 86_400_000
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def _atomic_json(path: Path, doc: dict) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", encoding="utf-8") as fh:
+        fh.write(json.dumps(doc, ensure_ascii=False, indent=2, default=str))
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, path)
+
+
+@dataclass
+class ServiceState:
+    last_error: str | None = None
+    consecutive_failures: int = 0
+    polls: int = 0
+    snapshots_admitted: int = 0
+    last_received_ms: int | None = None
+    last_report: dict = field(default_factory=dict)
+
+
+class LunaService:
+    def __init__(
+        self,
+        cfg: MvpConfig,
+        *,
+        opener: Callable | None = None,
+        clock_ms: Callable[[], int] = _now_ms,
+        sleep: Callable[[float], None] = time.sleep,
+        monotonic: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.cfg = cfg
+        self._clock_ms = clock_ms
+        self._sleep = sleep
+        cfg.state_dir.mkdir(parents=True, exist_ok=True)
+        self.ledger = PaperLedger.load(cfg.ledger_path) if cfg.ledger_path.exists() else PaperLedger.fresh()
+        self.gate = MarketFeedGate(max_silence_ms=cfg.max_silence_ms)
+        self.halts = HaltStore(cfg.halts_path)
+        self.audit = AuditLog(cfg.audit_path)
+        self.recorder = OpportunityRecorder(cfg.records_path)
+        self.budget = SlidingWindowRequestBudget(RequestBudgetPolicy(300, 60.0), monotonic)
+        self._opener = opener
+        self.state = ServiceState()
+        self._controls: dict[str, ControlConfig] = {
+            "IRT": ControlConfig(cfg.max_cycle_loss_ratio, cfg.max_daily_loss_irt,
+                                 cfg.max_consecutive_failures, str(cfg.kill_switch_path)),
+            "USDT": ControlConfig(cfg.max_cycle_loss_ratio, cfg.max_daily_loss_usdt,
+                                  cfg.max_consecutive_failures, str(cfg.kill_switch_path)),
+        }
+
+    # ---- helpers -------------------------------------------------------------
+    def _realized_today(self, origin: str, now_ms: int) -> Decimal:
+        day_start = now_ms - (now_ms % DAY_MS)
+        total = Decimal("0")
+        for trade in self.ledger.trades:
+            if trade["origin"] == origin and trade["ts"] >= day_start:
+                total += Decimal(trade["net_profit"])
+        return total
+
+    def _controls_for(self, origin: str, now_ms: int) -> RunControls:
+        return RunControls(
+            config=self._controls[origin],
+            halts=self.halts,
+            audit=self.audit,
+            realized_today=self._realized_today(origin, now_ms),
+            consecutive_failures=self.state.consecutive_failures,
+        )
+
+    def kill_switch_on(self) -> bool:
+        return self.cfg.kill_switch_path.exists()
+
+    # ---- one snapshot --------------------------------------------------------
+    def step(self, payload: dict, received_ms: int) -> dict:
+        books = books_from_poll(payload, received_ms)
+        self.gate.observe(books, received_ms)
+        markets, constraints = markets_for(books, self.cfg.fee_rate)
+        capital = {"IRT": self.ledger.balance("IRT"), "USDT": self.ledger.balance("USDT")}
+        min_entry = {"IRT": self.cfg.min_entry_irt, "USDT": self.cfg.min_entry_usdt}
+        report: HuntReport = run_paper_hunt(
+            markets, books, constraints, self.gate,
+            now_ms=received_ms, capital=capital, min_entry=min_entry,
+            recorder=self.recorder,
+        )
+        self.state.snapshots_admitted += 1
+        decisions = []
+        allowed: list[PricedRoute] = []
+        for route in report.routes:
+            controls = self._controls_for(route.origin, received_ms)
+            decision = controls.gate(route.route_id, allocated_capital=route.best_amount,
+                                     net_profit=route.net_profit)
+            decisions.append({"route_id": route.route_id, "origin": route.origin,
+                              "allowed": decision.allowed, "rule": decision.rule,
+                              "reason": decision.reason, "net_profit": str(route.net_profit)})
+            if decision.allowed:
+                allowed.append(route)
+        applied = False
+        ledger_error = None
+        if allowed:
+            try:
+                self.ledger.apply_plan(allowed, ts=received_ms)  # atomic: all or nothing
+                self.ledger.save(self.cfg.ledger_path)
+                applied = True
+            except ValueError as exc:
+                ledger_error = str(exc)
+        self.state.last_received_ms = received_ms
+        self.state.last_report = {
+            "received_ms": received_ms,
+            "markets": len(markets),
+            "books": len(books),
+            "routes_found": len(report.routes),
+            "routes_allowed": len(allowed),
+            "applied": applied,
+            "ledger_error": ledger_error,
+            "gate_rejections": dict(Counter(report.gate_rejections.values())),
+            "diagnostics": dict(report.diagnostics),
+            "decisions": decisions[:50],
+        }
+        return self._publish_status()
+
+    # ---- feed poll -----------------------------------------------------------
+    def poll(self) -> dict:
+        self.state.polls += 1
+        try:
+            payload, received = fetch_all(
+                base_url=self.cfg.base_url, budget=self.budget, clock_ms=self._clock_ms,
+                opener=self._opener or urlopen,
+            )
+        except FeedError as exc:
+            self.state.consecutive_failures += 1
+            self.state.last_error = str(exc)
+            if self.state.consecutive_failures >= self.cfg.max_consecutive_failures:
+                self.halts.halt(f"feed failures in a row: {self.state.consecutive_failures}")
+            return self._publish_status()
+        self.state.consecutive_failures = 0
+        self.state.last_error = None
+        return self.step(payload, received)
+
+    def replay(self, records: Iterable[dict]) -> Iterator[dict]:
+        """Feed recorded lines ({received_ms, payload}) through the same step() path."""
+        for record in records:
+            yield self.step(record["payload"], int(record["received_ms"]))
+
+    def run(self, *, cycles: int | None = None) -> None:
+        done = 0
+        while cycles is None or done < cycles:
+            self.poll()
+            done += 1
+            if cycles is None or done < cycles:
+                self._sleep(float(self.cfg.poll_seconds))
+
+    # ---- status --------------------------------------------------------------
+    def _publish_status(self) -> dict:
+        halt = self.halts.active()
+        doc = {
+            "labels": LABELS,
+            "paper_only": True,
+            "generated_ms": self._clock_ms(),
+            "status": "halted" if halt else ("degraded" if self.state.consecutive_failures else "running"),
+            "halt_reason": halt,
+            "kill_switch": self.kill_switch_on(),
+            "consecutive_failures": self.state.consecutive_failures,
+            "polls": self.state.polls,
+            "last_error": self.state.last_error,
+            "warm_up_required_observations": self.gate.consecutive,
+            "balances": {k: str(self.ledger.balance(k)) for k in ("IRT", "USDT")},
+            "realized": {k: str(self.ledger.realized(k)) for k in ("IRT", "USDT")},
+            "trades_total": len(self.ledger.trades),
+            "last_snapshot": self.state.last_report,
+        }
+        _atomic_json(self.cfg.status_path, doc)
+        return doc
+
+    def close(self) -> None:
+        self.halts.close()

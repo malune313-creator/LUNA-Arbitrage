@@ -24,7 +24,7 @@ from luna.execution_eval import evaluate_execution
 from luna.graph_builder import build_conversion_edges
 from luna.market_constraints import MarketConstraints
 from luna.market_policy import apply_market_policy
-from luna.orderbook import BookStatus, Level, OrderBook
+from luna.orderbook import BookStatus, Level, OrderBook, books_from_all_payload
 
 HUBS = frozenset({"IRT", "USDT"})
 QUOTES = ("USDT", "IRT")
@@ -52,19 +52,7 @@ def load_snapshots(path: Path) -> list[Snapshot]:
         record = json.loads(line)
         now = int(record["received_ms"])
         payload = record["payload"]
-        books: dict[str, OrderBook] = {}
-        for sym, value in payload.items():
-            if sym == "status" or not isinstance(value, dict) or not value.get("bids") or not value.get("asks"):
-                continue
-            try:
-                books[sym] = OrderBook(
-                    sym,
-                    tuple(Level(D(a), D(q)) for a, q in value["bids"]),
-                    tuple(Level(D(a), D(q)) for a, q in value["asks"]),
-                    now, now, BookStatus.VALID,
-                )
-            except ValueError:
-                continue
+        books = books_from_all_payload(payload, now)
         out.append(Snapshot(now, books))
     return out
 

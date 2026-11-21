@@ -81,3 +81,27 @@ def parse_orderbook(payload: dict, symbol: str, received_timestamp_ms: int) -> O
         exchange_timestamp_ms=int(payload["lastUpdate"]),
         received_timestamp_ms=received_timestamp_ms,
     )
+
+
+def books_from_all_payload(payload: dict, received_ms: int) -> dict[str, OrderBook]:
+    """Parse a /v3/orderbook/all payload (symbol -> {bids, asks}) into VALID books.
+
+    Entries with an empty side, a non-dict value, or an invalid book (crossed, zero, negative,
+    non-numeric) are skipped, never guessed. Shared by the replay and the MVP feed.
+    """
+    from decimal import Decimal as _D
+
+    books: dict[str, OrderBook] = {}
+    for sym, value in payload.items():
+        if sym == "status" or not isinstance(value, dict) or not value.get("bids") or not value.get("asks"):
+            continue
+        try:
+            books[sym] = OrderBook(
+                sym,
+                tuple(Level(_D(a), _D(q)) for a, q in value["bids"]),
+                tuple(Level(_D(a), _D(q)) for a, q in value["asks"]),
+                received_ms, received_ms, BookStatus.VALID,
+            )
+        except (ValueError, TypeError, ArithmeticError):
+            continue
+    return books

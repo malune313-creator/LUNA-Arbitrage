@@ -1,0 +1,22 @@
+# Read-only dashboard, bound to 127.0.0.1. View it through an SSH tunnel.
+[Unit]
+Description=LUNA MVP read-only dashboard
+After=luna-mvp.service
+
+[Service]
+Type=simple
+User=luna
+Group=luna
+WorkingDirectory=/opt/luna
+EnvironmentFile=/etc/luna/luna.env
+ExecStart=/opt/luna/venv/bin/python -m luna.mvp serve
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/var/lib/luna
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
