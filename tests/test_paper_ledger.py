@@ -57,7 +57,7 @@ def test_ledger_round_trips_through_json(tmp_path):
 def test_plan_over_committing_an_origin_is_rejected_whole():
     led = PaperLedger.fresh()
     routes = [_route("USDT", "60", "1", "USDT|a"), _route("USDT", "60", "1", "USDT|b")]
-    with pytest.raises(ValueError, match="plan commits"):
+    with pytest.raises(ValueError, match="insufficient"):
         led.apply_plan(routes, ts=5)
     assert led.balance("USDT") == PAPER_START_USDT and led.trades == []
 

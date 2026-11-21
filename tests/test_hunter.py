@@ -38,3 +38,4 @@ def test_hunter_caps_three_per_origin_and_respects_minimum_entry():
         per[r.origin] = per.get(r.origin, 0) + 1
         assert r.best_amount >= (D("1") if r.origin == "IRT" else D("0.001"))
     assert all(v <= 3 for v in per.values())
+    assert plan.routes, "fixture must yield at least one route, else the loop above proves nothing"

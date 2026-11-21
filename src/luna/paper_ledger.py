@@ -32,11 +32,12 @@ class PaperLedger:
     def realized(self, asset: str) -> Decimal:
         return self._realized.get(asset, Decimal("0"))
 
-    def apply(self, route: PricedRoute, *, ts: int) -> None:
-        """Record one paper round trip. Rejected if the origin balance cannot cover the amount.
+    def _validate(self, route: PricedRoute, already_committed: Decimal) -> None:
+        """All checks for one round trip, without mutating state.
 
         Invariants (R-4): known origin; amount finite and positive; a loss cannot exceed the amount
-        staked (a priced cycle's final amount is never negative), so net_profit >= -best_amount.
+        staked (a priced cycle's final amount is never negative), so net_profit >= -best_amount;
+        the amount fits the origin balance after earlier routes of the same plan.
         """
         if route.origin not in START:
             raise ValueError(f"unknown origin {route.origin}")
@@ -44,8 +45,10 @@ class PaperLedger:
             raise ValueError(f"amount must be finite and positive for {route.route_id}")
         if not route.net_profit.is_finite() or route.net_profit < -route.best_amount:
             raise ValueError(f"net profit below the stake for {route.route_id}")
-        if route.best_amount > self.balance(route.origin):
+        if already_committed + route.best_amount > self.balance(route.origin):
             raise ValueError(f"insufficient {route.origin} balance for {route.route_id}")
+
+    def _commit(self, route: PricedRoute, *, ts: int) -> None:
         self._balances[route.origin] = self.balance(route.origin) + route.net_profit
         self._realized[route.origin] = self.realized(route.origin) + route.net_profit
         self.trades.append({
@@ -57,20 +60,24 @@ class PaperLedger:
             "balance_after": str(self._balances[route.origin]),
         })
 
-    def apply_plan(self, routes, *, ts: int) -> None:
-        """Apply one hunter plan atomically: all routes or none.
+    def apply(self, route: PricedRoute, *, ts: int) -> None:
+        """Record one paper round trip. Rejected (no state change) if any check fails."""
+        self._validate(route, Decimal("0"))
+        self._commit(route, ts=ts)
 
-        The total committed amount per origin must fit the balance before any route is applied.
+    def apply_plan(self, routes, *, ts: int) -> None:
+        """Apply one hunter plan atomically: every route is validated first, then all are committed.
+
+        A failing route anywhere in the plan leaves balances, realized PnL and trades unchanged (R-4).
         Routes in a plan are market-disjoint, so their order does not change the outcome.
         """
+        routes = list(routes)
         committed: dict[str, Decimal] = {}
         for route in routes:
+            self._validate(route, committed.get(route.origin, Decimal("0")))
             committed[route.origin] = committed.get(route.origin, Decimal("0")) + route.best_amount
-        for origin, total in sorted(committed.items()):
-            if total > self.balance(origin):
-                raise ValueError(f"plan commits {total} {origin}, balance is {self.balance(origin)}")
         for route in routes:
-            self.apply(route, ts=ts)
+            self._commit(route, ts=ts)
 
     def save(self, path: str | Path) -> None:
         doc = {
