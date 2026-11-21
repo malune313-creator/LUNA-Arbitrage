@@ -46,6 +46,21 @@ class PaperLedger:
             "balance_after": str(self._balances[route.origin]),
         })
 
+    def apply_plan(self, routes, *, ts: int) -> None:
+        """Apply one hunter plan atomically: all routes or none.
+
+        The total committed amount per origin must fit the balance before any route is applied.
+        Routes in a plan are market-disjoint, so their order does not change the outcome.
+        """
+        committed: dict[str, Decimal] = {}
+        for route in routes:
+            committed[route.origin] = committed.get(route.origin, Decimal("0")) + route.best_amount
+        for origin, total in sorted(committed.items()):
+            if total > self.balance(origin):
+                raise ValueError(f"plan commits {total} {origin}, balance is {self.balance(origin)}")
+        for route in routes:
+            self.apply(route, ts=ts)
+
     def save(self, path: str | Path) -> None:
         doc = {
             "paper_only": True,

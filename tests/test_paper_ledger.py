@@ -52,3 +52,33 @@ def test_ledger_round_trips_through_json(tmp_path):
     assert loaded.balance("IRT") == led.balance("IRT")
     assert loaded.trades == led.trades
     json.loads(path.read_text())  # valid JSON
+
+
+def test_plan_over_committing_an_origin_is_rejected_whole():
+    led = PaperLedger.fresh()
+    routes = [_route("USDT", "60", "1", "USDT|a"), _route("USDT", "60", "1", "USDT|b")]
+    with pytest.raises(ValueError, match="plan commits"):
+        led.apply_plan(routes, ts=5)
+    assert led.balance("USDT") == PAPER_START_USDT and led.trades == []
+
+
+def test_end_to_end_hunter_plan_to_ledger_on_synthetic_books():
+    from decimal import Decimal as Dec
+    from luna.hunter import hunt_opportunities
+    from test_route_sizing import _triangle_books
+    from test_discovery import constraints, markets
+
+    plan = hunt_opportunities(
+        markets(), _triangle_books(Dec("3")), constraints(),
+        capital={"IRT": Dec("10000"), "USDT": Dec("36.82")},
+        min_entry={"IRT": Dec("1"), "USDT": Dec("0.001")},
+        max_cross_deviation=None,
+    )
+    led = PaperLedger.fresh()
+    before = {o: led.balance(o) for o in ("IRT", "USDT")}
+    led.apply_plan(plan.routes, ts=100)
+    assert len(led.trades) == len(plan.routes)
+    for origin in ("IRT", "USDT"):
+        expected = before[origin] + sum((r.net_profit for r in plan.routes if r.origin == origin), D("0"))
+        assert led.balance(origin) == expected
+        assert led.realized(origin) == sum((r.net_profit for r in plan.routes if r.origin == origin), D("0"))
