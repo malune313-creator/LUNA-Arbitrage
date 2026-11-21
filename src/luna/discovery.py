@@ -22,7 +22,7 @@ from luna.market_policy import DEFAULT_HUBS, apply_market_policy
 from luna.orderbook import OrderBook, BookStatus
 from luna.selection import Candidate, merge_by_return, rank, select_non_overlapping
 from luna.stepped_pricing import price_cycle_stepped
-from luna.route_sizing import size_route, top_of_book_product
+from luna.route_sizing import cross_rate_check, size_route, top_of_book_product
 
 ZERO = Decimal("0")
 
@@ -53,6 +53,9 @@ class DiscoveryConfig:
     # is sized to what the book can pass within these bounds instead of the fixed grid.
     size_bounds: Mapping[str, tuple[Decimal, Decimal]] = field(default_factory=dict)
     sizing_points: int = 32
+    # Route-level cross-rate guard (opt-in): reject a route whose asset's IRT/USDT implied rate
+    # disagrees with USDTIRT by more than this fraction. None = off (existing behaviour).
+    max_cross_deviation: Decimal | None = None
 
     def __post_init__(self) -> None:
         if not (3 <= self.min_legs <= self.max_legs <= 4):
@@ -80,6 +83,8 @@ class DiscoveryConfig:
         object.__setattr__(self, "size_bounds", bounds)
         if self.sizing_points < 2:
             raise ValueError("sizing_points must be at least 2")
+        if self.max_cross_deviation is not None and not (ZERO < self.max_cross_deviation < Decimal("1")):
+            raise ValueError("max_cross_deviation must be in (0, 1) or None")
 
     def grid_for(self, origin: str) -> tuple[Decimal, ...]:
         return self.capital_grids.get(origin, self.capital_grid)
@@ -267,6 +272,12 @@ def discover(
         if non_valid:
             rejections.append(Rejection(cycle.route_id, cycle.origin, "MARKET_UNTRUSTED", ",".join(non_valid)))
             continue
+        if config.max_cross_deviation is not None:
+            reason = cross_rate_check(cycle, permitted, books, config.max_cross_deviation)
+            if reason is not None:
+                code, _, detail = reason.partition(":")
+                rejections.append(Rejection(cycle.route_id, cycle.origin, code, detail))
+                continue
         if cycle.origin in config.size_bounds:
             route, code, detail = _price_sized(cycle, config, permitted, books, constraints)
         else:
@@ -307,3 +318,60 @@ def discover(
         selected_cycles=selected_cycles,
         diagnostics=diagnostics,
     )
+
+
+def plan_best(
+    result: "DiscoveryResult",
+    capital: Mapping[str, Decimal],
+    per_origin_slots: Mapping[str, int],
+    pool: int = 12,
+) -> tuple[PricedRoute, ...]:
+    """Exact best plan over the top `pool` ranked routes per origin.
+
+    Chooses, for each origin, up to its slot count of routes; all chosen routes must be
+    market-disjoint and each origin's summed best amounts must stay within its capital.
+    Objective (units never mixed), in order: how many origins are represented (every origin
+    gets at least one trade when possible), then the number of routes, then the sum of
+    unit-free returns (net profit / best amount).
+    """
+    from itertools import combinations
+
+    if pool < 1:
+        raise ValueError("pool must be at least 1")
+    by_id = {r.route_id: r for r in result.priced}
+    ranked_by_origin: dict[str, list[PricedRoute]] = {}
+    for candidate in result.ranked:
+        route = by_id[candidate.route_id]
+        ranked_by_origin.setdefault(route.origin, []).append(route)
+    options: dict[str, list[tuple[PricedRoute, ...]]] = {}
+    for origin, slots in per_origin_slots.items():
+        if slots < 0:
+            raise ValueError("per_origin_slots must be non-negative")
+        pool_routes = ranked_by_origin.get(origin, [])[:pool]
+        combos: list[tuple[PricedRoute, ...]] = [()]
+        for size in range(1, slots + 1):
+            for combo in combinations(pool_routes, size):
+                if sum(r.best_amount for r in combo) <= capital.get(origin, ZERO):
+                    markets = [m for r in combo for m in r.markets]
+                    if len(markets) == len(set(markets)):
+                        combos.append(combo)
+        options[origin] = combos
+    best: tuple[PricedRoute, ...] = ()
+    best_key: tuple[Decimal, Decimal, Decimal] = (ZERO, ZERO, ZERO)
+    origins = sorted(options)
+
+    def search(index: int, chosen: tuple[PricedRoute, ...], used: frozenset[str]) -> None:
+        nonlocal best, best_key
+        if index == len(origins):
+            covered = len({r.origin for r in chosen})
+            key = (Decimal(covered), Decimal(len(chosen)), sum((r.net_profit / r.best_amount for r in chosen), ZERO))
+            if key > best_key:
+                best, best_key = chosen, key
+            return
+        for combo in options[origins[index]]:
+            markets = frozenset(m for r in combo for m in r.markets)
+            if used.isdisjoint(markets):
+                search(index + 1, chosen + combo, used | markets)
+
+    search(0, (), frozenset())
+    return best

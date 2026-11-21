@@ -32,3 +32,24 @@ def test_one_irt_trade_and_one_usdt_trade_run_at_the_same_time():
     plan = plan_concurrent(result, capital={"IRT": D("100000000"), "USDT": D("36.82")}, max_concurrent=2,
                            per_origin_slots={"IRT": 1, "USDT": 1})
     assert [r.route_id for r in plan] == ["IRT|a", "USDT|c"]
+
+
+def test_best_plan_finds_one_irt_and_one_usdt_when_greedy_takes_the_blocker():
+    # Greedy takes the top IRT route, which shares a market with the only USDT route.
+    # The exact search over the top candidates must instead pick a disjoint IRT + USDT pair.
+    from luna.discovery import plan_best
+    top_irt = PricedRoute("IRT|top", "IRT", ("IRT", "X", "IRT"), 3, frozenset({"XIRT", "SHARED"}),
+                          D("1000000"), D("1000100"), D("100"), D("5000000"))
+    second_irt = PricedRoute("IRT|two", "IRT", ("IRT", "Y", "IRT"), 3, frozenset({"YIRT", "YUSDT"}),
+                             D("1000000"), D("1000050"), D("50"), D("5000000"))
+    usdt = PricedRoute("USDT|only", "USDT", ("USDT", "Z", "USDT"), 3, frozenset({"SHARED", "ZUSDT"}),
+                       D("0.5"), D("0.5010"), D("0.001"), D("10"))
+    ranked = (Candidate("IRT|top", D("100"), D("5000000"), 3, top_irt.markets),
+              Candidate("IRT|two", D("50"), D("5000000"), 3, second_irt.markets),
+              Candidate("USDT|only", D("0.001"), D("10"), 3, usdt.markets))
+    result = DiscoveryResult((), 3, (top_irt, second_irt, usdt), (), ranked, (), (), {})
+    greedy = plan_concurrent(result, capital={"IRT": D("100000000"), "USDT": D("36.82")}, max_concurrent=2,
+                             per_origin_slots={"IRT": 1, "USDT": 1})
+    assert [r.origin for r in greedy] == ["IRT"]
+    best = plan_best(result, capital={"IRT": D("100000000"), "USDT": D("36.82")}, per_origin_slots={"IRT": 1, "USDT": 1})
+    assert sorted(r.route_id for r in best) == ["IRT|two", "USDT|only"]

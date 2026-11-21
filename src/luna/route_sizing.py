@@ -101,3 +101,48 @@ def size_route(
     if best_quote.net_profit <= ZERO:
         return None
     return SizedRoute(best_amount, best_quote.net_profit, capacity, best_quote)
+
+
+HUB_ASSETS = ("IRT", "USDT")
+
+
+def _mid(book: OrderBook) -> Decimal | None:
+    if not book.bids or not book.asks:
+        return None
+    return (book.bids[0].price + book.asks[0].price) / Decimal(2)
+
+
+def cross_rate_check(
+    cycle: ArbitrageCycle,
+    markets: Mapping[str, MarketSpec],
+    books: Mapping[str, OrderBook],
+    max_deviation: Decimal,
+) -> str | None:
+    """Route-level consistency guard (fail closed, no history needed).
+
+    For each non-hub asset in the cycle, the implied IRT/USDT rate (X/IRT mid over X/USDT mid)
+    must agree with the USDTIRT mid within max_deviation. Returns a reason code or None.
+    """
+    pairs: dict[str, dict[str, str]] = {}
+    for edge in cycle.edges:
+        spec = markets.get(edge.market)
+        if spec is None:
+            return f"CROSS_RATE_UNCONFIRMED:{edge.market}"
+        if spec.base_asset not in HUB_ASSETS and spec.quote_asset in HUB_ASSETS:
+            pairs.setdefault(spec.base_asset, {})[spec.quote_asset] = spec.symbol
+    ref_book = books.get("USDTIRT")
+    ref = _mid(ref_book) if ref_book is not None else None
+    if ref is None or ref <= 0:
+        return "CROSS_RATE_UNCONFIRMED:USDTIRT"
+    for asset in sorted(pairs):
+        legs = pairs[asset]
+        if set(legs) != {"IRT", "USDT"}:
+            return f"CROSS_RATE_UNCONFIRMED:{asset}"
+        irt = _mid(books[legs["IRT"]]) if legs["IRT"] in books else None
+        usdt = _mid(books[legs["USDT"]]) if legs["USDT"] in books else None
+        if irt is None or usdt is None or usdt <= 0:
+            return f"CROSS_RATE_UNCONFIRMED:{asset}"
+        deviation = abs((irt / usdt) / ref - ONE)
+        if deviation > max_deviation:
+            return f"CROSS_RATE_INCONSISTENT:{asset}"
+    return None
