@@ -16,7 +16,7 @@ Decide whether the paper pipeline has enough evidence to justify an executabilit
 | S4 | Enable quarantine and liveness gates by default in the paper path (recommendation: yes; fail-closed) | User approves | Tests for default path pass; opt-out explicit | Awaiting approval. Verified: `run_paper_session` does not call `filter_for_discovery`; wiring it in changes paper behavior. |
 | S5 | D5 step alignment: write two options (floor legs to step in pricing vs keep rejection) with trade-offs; implement only the approved one | User approves design | Strict xfail removed only after approval and tests | Awaiting design choice |
 | S6 | Merge reviewed branch into `main` by PR (fixes I4) | User approves | CI green on `main` | Awaiting approval after S3–S5 |
-| S7 | Fee and symbol constraints | User (account or official confirmation) | Verified values replace UNVERIFIED placeholders | Blocked on external input |
+| S7 | Fee and symbol constraints | User (account or official confirmation) | Verified values replace UNVERIFIED placeholders | Blocked on external input. Partial: observed grids measured from the recording (`analysis/observed_granularity.csv`); they are upper bounds, not official values. |
 | S8 | Chaining beyond 4 legs | Deferred | Only if S2 shows 4-leg value | Deferred by trigger |
 
 ## 3. Gates before any profit wording

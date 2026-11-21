@@ -36,6 +36,13 @@ Labels: **[CODE]** read from the repo; **[TEST]** from the suite (273 passed, 1 
 - This is **not legal advice**. Whether automated arbitrage is permitted for the user, and under which terms, is **UNVERIFIED** and must be checked by the user or a qualified adviser.
 - Nobitex terms of service on automated access were not found in search results. [UNVERIFIED]
 
+## 5b. Observed granularity (measured from the recording, not official)
+- Script: `analysis/observed_granularity.py`; output: `analysis/observed_granularity.csv`.
+- 524 symbols are listed in every snapshot; 58 have an empty side in all 60 snapshots; 466 have quotes. [DATA]
+- Observed price grid per symbol is the GCD of observed price differences. The true tick **divides** this value, so it is an upper bound on the true tick, not the tick itself. Example: BTCIRT shows 399 prices, all multiples of 10 IRT (true tick ≤ 10). [DATA]
+- Observed quantity grid is the GCD of observed quantities. Same rule: the true step divides it. Observed minimum quantities are sample minima, not exchange minimums. [DATA]
+- Consequence: pricing with these values would be a labeled approximation, never an official constraint.
+
 ## 6. What is still unknown (blocks any profit claim)
 1. Trading fee (maker/taker) — needs Nobitex official schedule or account data.
 2. Symbol constraints and unit prefixes — needs official source or account API.
