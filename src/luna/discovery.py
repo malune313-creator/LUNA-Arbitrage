@@ -26,6 +26,16 @@ from luna.stepped_pricing import price_cycle_stepped
 ZERO = Decimal("0")
 
 
+def _validate_grid(grid: tuple[Decimal, ...]) -> None:
+    if not grid:
+        raise ValueError("capital_grid must not be empty")
+    for amount in grid:
+        if not amount.is_finite() or amount <= ZERO:
+            raise ValueError("capital_grid amounts must be finite and positive")
+    if len(set(grid)) != len(grid):
+        raise ValueError("capital_grid must not contain duplicates")
+
+
 @dataclass(frozen=True, slots=True)
 class DiscoveryConfig:
     min_legs: int = 3
@@ -35,22 +45,29 @@ class DiscoveryConfig:
     capital_grid: tuple[Decimal, ...] = (Decimal("100"), Decimal("1000"), Decimal("10000"))
     hubs: frozenset[str] = DEFAULT_HUBS
     origins: frozenset[str] = DEFAULT_HUBS
+    # I9: optional per-origin grids (each origin's amounts in its own unit). An origin
+    # without an entry uses capital_grid.
+    capital_grids: Mapping[str, tuple[Decimal, ...]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not (3 <= self.min_legs <= self.max_legs <= 4):
             raise ValueError("require 3 <= min_legs <= max_legs <= 4 (two-hub policy)")
-        if not self.capital_grid:
-            raise ValueError("capital_grid must not be empty")
-        for amount in self.capital_grid:
-            if not amount.is_finite() or amount <= ZERO:
-                raise ValueError("capital_grid amounts must be finite and positive")
-        if len(set(self.capital_grid)) != len(self.capital_grid):
-            raise ValueError("capital_grid must not contain duplicates")
+        _validate_grid(self.capital_grid)
         if not self.hubs:
             raise ValueError("hubs must not be empty")
         if not self.origins or not self.origins <= self.hubs:
             raise ValueError("origins must be a non-empty subset of hubs")
         object.__setattr__(self, "capital_grid", tuple(sorted(self.capital_grid)))
+        grids = {}
+        for origin, grid in self.capital_grids.items():
+            if origin not in self.origins:
+                raise ValueError(f"capital_grids origin {origin} is not a configured origin")
+            _validate_grid(grid)
+            grids[origin] = tuple(sorted(grid))
+        object.__setattr__(self, "capital_grids", grids)
+
+    def grid_for(self, origin: str) -> tuple[Decimal, ...]:
+        return self.capital_grids.get(origin, self.capital_grid)
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,7 +192,7 @@ def discover(
         if non_valid:
             rejections.append(Rejection(cycle.route_id, cycle.origin, "MARKET_UNTRUSTED", ",".join(non_valid)))
             continue
-        route, code, detail = _price_route(cycle, config.capital_grid, permitted, books, constraints)
+        route, code, detail = _price_route(cycle, config.grid_for(cycle.origin), permitted, books, constraints)
         if route is None:
             rejections.append(Rejection(cycle.route_id, cycle.origin, code or "INVALID_ROUTE", detail))
         else:
