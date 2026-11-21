@@ -17,7 +17,7 @@ All financial calculations use Decimal. Unknown fees, market identity, precision
 | 6 | Modeling | Asset graph, conversion math, portfolio and replay models | IMPLEMENTED BUT NOT VALIDATED — core models implemented; production data calibration pending |
 | 7 | Architecture Design | Module boundaries, lifecycle, fault isolation, security | IMPLEMENTED BUT NOT VALIDATED — modular architecture present; runtime/deployment design pending |
 | 8 | Engineering | Implemented code, config, docs, reproducible build | IMPLEMENTED BUT NOT VALIDATED — increments 0.1–1.6 local; complete source not yet verified in GitHub |
-| 9 | Validation | Unit, integration, packaging, static and live-contract tests | IMPLEMENTED BUT NOT VALIDATED — 152 offline tests pass; live exchange and soak tests outstanding |
+| 9 | Validation | Unit, integration, packaging, static and live-contract tests | IMPLEMENTED BUT NOT VALIDATED — 273 offline tests pass, 1 strict xfail (D5); live exchange and soak tests outstanding |
 | 10 | Problem Diagnosis & Resolution | Defect log, root cause, regression test | IMPLEMENTED BUT NOT VALIDATED — known defects fixed; consolidated issue register pending |
 | 11 | Integration & System Testing | End-to-end feed → scan → risk → paper → archive/replay | NOT IMPLEMENTED — no complete runtime integration acceptance test |
 | 12 | Optimization | Measured bottlenecks, reproducible benchmarks | IMPLEMENTED BUT NOT VALIDATED — microbenchmarks exist; realistic load/soak baseline pending |
@@ -56,6 +56,6 @@ Statuses are deliberately conservative. Completion of an individual increment do
 - Every module status classified only as COMPLETE AND TESTED, IMPLEMENTED BUT NOT VALIDATED, or NOT IMPLEMENTED.
 
 ## Current validation baseline
-- Local offline tests: 152 passed.
+- Local offline tests (mvp/paper-pipeline, 2026-11-21): 273 passed, 1 strict xfail.
 - `python -m compileall -q src tests`: passed.
 - Tests use fixtures, mocked HTTP/WebSocket transports and fake streams. Live endpoint compatibility, long-duration feed stability and empirical strategy profitability are not established.

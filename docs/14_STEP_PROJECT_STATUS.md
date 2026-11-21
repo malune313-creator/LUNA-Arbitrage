@@ -9,14 +9,14 @@ LUNA is a deterministic, event-driven, single-exchange Nobitex Spot triangular a
 ## Current verified baseline
 
 - Local reviewed package: `LUNA_engineering_increment_1_6_reviewed.zip` (66 cleaned files).
-- Offline test suite rerun in a clean extracted copy: **152 passed**.
+- Offline test suite on `mvp/paper-pipeline` (verified 2026-11-21): **273 passed, 1 strict xfail** (D5, pending design approval). The earlier 152-test result belongs to increment 1.6 and is kept as history only.
 - Compile check: `PYTHONPATH=src python -m compileall -q src tests` passed.
 - Tests use deterministic fixtures/mocked HTTP, WebSocket, and stream transports.
 - Live Nobitex endpoint compatibility, long-duration feed stability, real archive coverage, and empirical strategy profitability are not established.
 
 ## Repository synchronization finding
 
-The GitHub repository `malune313-creator/LUNA-Arbitrage` currently contains project documentation and metadata, but the reviewed ZIP's `src/luna`, `tests`, and `pyproject.toml` source package have not yet been synchronized to the repository. Therefore the 152-test result is a local-package validation result, not a GitHub CI result.
+The GitHub repository `malune313-creator/LUNA-Arbitrage` currently contains project documentation and metadata, but the reviewed ZIP's `src/luna`, `tests`, and `pyproject.toml` source package have not yet been synchronized to the repository. Therefore the local test results are not GitHub CI results. `main` still lacks the source package (issue I4).
 
 ## Mandatory 14-stage lifecycle
 
