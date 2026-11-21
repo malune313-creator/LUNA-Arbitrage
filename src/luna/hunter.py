@@ -36,6 +36,8 @@ def hunt_opportunities(
     max_spread: Decimal | None = None,
     sizing_points: int = 32,
     pool: int = 60,
+    now_ms: int | None = None,
+    max_book_age_ms: int | None = None,
 ) -> HuntPlan:
     if max_per_origin < 1:
         raise ValueError("max_per_origin must be at least 1")
@@ -54,6 +56,6 @@ def hunt_opportunities(
         max_cross_deviation=max_cross_deviation,
         max_spread=max_spread,
     )
-    result = discover(markets, books, constraints, config)
+    result = discover(markets, books, constraints, config, now_ms=now_ms, max_book_age_ms=max_book_age_ms)
     routes = plan_best(result, capital, per_origin_slots={o: max_per_origin for o in origins}, pool=pool)
     return HuntPlan(routes, dict(result.diagnostics), result)

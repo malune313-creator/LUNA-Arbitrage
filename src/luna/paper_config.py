@@ -14,4 +14,6 @@ PAPER_START_USDT = Decimal("100")
 # Hunter capital per origin = the paper account balance (the most a single trade may use).
 HUNT_CAPITAL = {"IRT": PAPER_START_IRT_RIAL, "USDT": PAPER_START_USDT}
 # Minimum entry per trade: 100,000 toman = 1,000,000 rial; USDT floor derived from the recorded rate (UNVERIFIED).
+# Max age of a book (ms, receive time) for the hunter path (R-2). Matches the feed gate liveness default.
+HUNT_MAX_BOOK_AGE_MS = 30_000
 MIN_ENTRY = {"IRT": Decimal("1000000"), "USDT": Decimal("0.37")}

@@ -14,6 +14,7 @@ from typing import Iterable, Mapping
 from luna.cycle_pricing import MarketSpec
 from luna.discovery import PricedRoute
 from luna.hunter import hunt_opportunities
+from luna.paper_config import HUNT_MAX_BOOK_AGE_MS
 from luna.market_constraints import MarketConstraints
 from luna.orderbook import OrderBook
 
@@ -67,6 +68,7 @@ def run_paper_hunt(
     max_per_origin: int = 3,
     max_cross_deviation: Decimal | None = Decimal("0.05"),
     max_spread: Decimal | None = None,
+    max_book_age_ms: int = HUNT_MAX_BOOK_AGE_MS,
     pool: int = 60,
     recorder: OpportunityRecorder | None = None,
 ) -> HuntReport:
@@ -77,6 +79,7 @@ def run_paper_hunt(
         kept_markets, kept_books, constraints,
         capital=capital, min_entry=min_entry, max_per_origin=max_per_origin,
         max_cross_deviation=max_cross_deviation, max_spread=max_spread, pool=pool,
+        now_ms=now_ms, max_book_age_ms=max_book_age_ms,
     )
     report = HuntReport(now_ms, plan.routes, dict(gate_report.rejected), plan.diagnostics)
     if recorder is not None:

@@ -141,6 +141,17 @@ def _classify(message: str) -> str:
     return "INVALID_ROUTE"
 
 
+def _reference_problem(books: Mapping[str, OrderBook], now_ms: int | None, max_age_ms: int | None) -> tuple[str, str] | None:
+    """The cross-rate guard reads the USDTIRT mid as its reference for every route, including
+    routes that do not contain it. Its presence, status and age therefore gate every route."""
+    ref = books.get("USDTIRT")
+    if ref is None or ref.status is not BookStatus.VALID:
+        return ("MARKET_UNTRUSTED", "USDTIRT")
+    if now_ms is not None and max_age_ms is not None and now_ms - ref.received_timestamp_ms > max_age_ms:
+        return ("STALE_ORDERBOOK", "USDTIRT")
+    return None
+
+
 def _stale_markets(cycle: ArbitrageCycle, books: Mapping[str, OrderBook], now_ms: int, max_age_ms: int) -> list[str]:
     stale = []
     for edge in cycle.edges:
@@ -267,6 +278,8 @@ def discover(
 
     priced: list[PricedRoute] = []
     rejections: list[Rejection] = []
+    guard_on = config.max_cross_deviation is not None or config.max_spread is not None
+    reference_problem = _reference_problem(books, now_ms, max_book_age_ms) if guard_on else None
     for cycle in cycles:
         if now_ms is not None:
             stale = _stale_markets(cycle, books, now_ms, max_book_age_ms)
@@ -277,7 +290,10 @@ def discover(
         if non_valid:
             rejections.append(Rejection(cycle.route_id, cycle.origin, "MARKET_UNTRUSTED", ",".join(non_valid)))
             continue
-        if config.max_cross_deviation is not None or config.max_spread is not None:
+        if guard_on and reference_problem is not None:
+            rejections.append(Rejection(cycle.route_id, cycle.origin, reference_problem[0], reference_problem[1]))
+            continue
+        if guard_on:
             reason = cross_rate_check(cycle, permitted, books, config.max_cross_deviation,
                                       max_spread=config.max_spread)
             if reason is not None:
