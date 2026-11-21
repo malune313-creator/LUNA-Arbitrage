@@ -199,20 +199,32 @@ def _price_sized(cycle, config, permitted, books, constraints):
     return route, None, ""
 
 
-def plan_concurrent(result: "DiscoveryResult", capital: Mapping[str, Decimal], max_concurrent: int) -> tuple[PricedRoute, ...]:
-    """Pick up to max_concurrent routes in ranked order: no shared market, and each origin's
-    summed best amounts stay within that origin's capital (units are per origin)."""
+def plan_concurrent(
+    result: "DiscoveryResult",
+    capital: Mapping[str, Decimal],
+    max_concurrent: int,
+    per_origin_slots: Mapping[str, int] | None = None,
+) -> tuple[PricedRoute, ...]:
+    """Pick up to max_concurrent routes in ranked order: no shared market, each origin's
+    summed best amounts stay within that origin's capital (units are per origin), and,
+    when per_origin_slots is given, each origin runs at most its slot count at once."""
     if max_concurrent < 1:
         raise ValueError("max_concurrent must be at least 1")
+    slots = dict(per_origin_slots or {})
+    if any(v < 0 for v in slots.values()):
+        raise ValueError("per_origin_slots must be non-negative")
     by_id = {r.route_id: r for r in result.priced}
     chosen: list[PricedRoute] = []
     used: set[str] = set()
     spent: dict[str, Decimal] = {}
+    count: dict[str, int] = {}
     for candidate in result.ranked:
         if len(chosen) >= max_concurrent:
             break
         route = by_id[candidate.route_id]
         if not used.isdisjoint(route.markets):
+            continue
+        if per_origin_slots is not None and count.get(route.origin, 0) >= slots.get(route.origin, 0):
             continue
         total = spent.get(route.origin, ZERO) + route.best_amount
         if total > capital.get(route.origin, ZERO):
@@ -220,6 +232,7 @@ def plan_concurrent(result: "DiscoveryResult", capital: Mapping[str, Decimal], m
         chosen.append(route)
         used |= route.markets
         spent[route.origin] = total
+        count[route.origin] = count.get(route.origin, 0) + 1
     return tuple(chosen)
 
 
