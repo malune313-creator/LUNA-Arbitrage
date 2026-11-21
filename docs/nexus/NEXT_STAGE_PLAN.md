@@ -12,8 +12,8 @@ Decide whether the paper pipeline has enough evidence to justify an executabilit
 |---|---|---|---|---|
 | S1 | Long recording (3–6 h, `python -m luna.recorder --out-dir ./recordings --interval 5`) | User (own machine; sandbox network is blocked) | Files delivered; replay runs over the full window | Needs user action |
 | S2 | Replay over the full window with fee grid (0, 0.1%, 0.2%) and latency grid | Assistant | Per-index verdicts; persistence report; no route accepted without REPLAYED evidence | Blocked by S1 |
-| S3 | Decide default hub (I6): recommendation **IRT** | User approves | Regression test passes; config documented | Awaiting approval |
-| S4 | Enable quarantine and liveness gates by default in the paper path (recommendation: yes; fail-closed) | User approves | Tests for default path pass; opt-out explicit | Awaiting approval |
+| S3 | Decide default hub (I6): recommendation **IRT** | User approves | Regression test passes; config documented | Awaiting approval. Verified 2026-11-21: with `DEFAULT_HUBS = {IRR, USDT}`, a real `BTCIRT` market is rejected by `apply_market_policy` (only USDT-quoted routes survive). Fix changes `DEFAULT_HUBS` and migrates IRR-based fixtures in 28 test files; it is a contract change, so it waits for approval. |
+| S4 | Enable quarantine and liveness gates by default in the paper path (recommendation: yes; fail-closed) | User approves | Tests for default path pass; opt-out explicit | Awaiting approval. Verified: `run_paper_session` does not call `filter_for_discovery`; wiring it in changes paper behavior. |
 | S5 | D5 step alignment: write two options (floor legs to step in pricing vs keep rejection) with trade-offs; implement only the approved one | User approves design | Strict xfail removed only after approval and tests | Awaiting design choice |
 | S6 | Merge reviewed branch into `main` by PR (fixes I4) | User approves | CI green on `main` | Awaiting approval after S3–S5 |
 | S7 | Fee and symbol constraints | User (account or official confirmation) | Verified values replace UNVERIFIED placeholders | Blocked on external input |
