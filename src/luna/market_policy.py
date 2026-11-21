@@ -1,7 +1,6 @@
 """Two-hub market policy: only markets that touch a hub asset are permitted.
 
-Pure predicate and filter. Not yet wired into graph_builder: wiring changes
-discovery behaviour and needs explicit approval (gap R1).
+Pure predicate and filter. Wired into discovery (`discover` applies it before building edges).
 """
 from __future__ import annotations
 

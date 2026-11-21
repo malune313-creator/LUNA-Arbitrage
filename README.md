@@ -18,7 +18,7 @@ The reviewed local package contains:
 - Historical order-book replay and JSONL market-data archive.
 - Offline automated tests.
 
-**Validation snapshot:** 275 offline tests passed, 1 strict xfail (D5, pending design approval); run with `PYTHONPATH=src python3 -m pytest -q tests` or plain `python3 -m pytest -q` (pyproject sets pythonpath). These tests use fixtures/mocked transports and do not establish live Nobitex connectivity or strategy profitability.
+**Validation:** see `docs/nexus/STATUS.md` for the current test count (0 xfail); run with `PYTHONPATH=src python3 -m pytest -q tests` or plain `python3 -m pytest -q` (pyproject sets pythonpath). These tests use fixtures/mocked transports and do not establish live Nobitex connectivity or strategy profitability.
 
 ## Installation
 
@@ -36,7 +36,7 @@ pytest -q
 python -m compileall -q src tests
 ```
 
-See `docs/ENGINEERING_LOG.md` and the increment specifications in `docs/` for scope, assumptions, and limitations.
+See `docs/nexus/STATUS.md` (status), `docs/nexus/` (governance records), and the increment specifications in `docs/` for scope, assumptions, and limitations.
 
 
 ## 14-stage delivery governance

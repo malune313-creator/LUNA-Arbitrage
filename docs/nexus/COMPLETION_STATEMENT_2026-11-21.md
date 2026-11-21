@@ -1,7 +1,7 @@
 # NEXUS completion statement — LUNA paper pipeline (2026-11-21)
 
 Governance: NEXUS v4.2, G2 project. Decision supported: whether LUNA has enough evidence to move to an executability review. **No profit claim is made.**
-Branch: `mvp/paper-pipeline` (head `ae7bcd3`). Tests: 301 passed, 0 xfail. PR #5 to `main` is open and not merged.
+Branch: `mvp/paper-pipeline`. Test count and gate status: see `docs/nexus/STATUS.md`. PR #5 to `main` is open and not merged.
 
 ## 1. Done (verified in code and tests)
 - Two-hub policy (IRT, USDT), max 4 legs; origin-anchored cycles (D-01, D-04, D-10).
@@ -21,7 +21,7 @@ Branch: `mvp/paper-pipeline` (head `ae7bcd3`). Tests: 301 passed, 0 xfail. PR #5
 | Recording 3–6 h (S1) | User | Any replay conclusion, any 24 h figure |
 | Trading fee confirmed (S7) | User / Nobitex | Profit wording; 0.1% is a placeholder |
 | Quantity step, minimum quantity, minimum notional confirmed (S7) | User / Nobitex | Real sizing and minimum entry |
-| RDNT cross-rate outlier root cause (≈ −48%, top result +55% on 8.9 M rial) | Assistant (read-only) | Any sized-route report; re-run is on hold until approved |
+| RDNT cross-rate outlier: recorded ≈ −46% (RECORDED); root cause not established | Assistant (read-only) | Figures of −48%, +55% and 8.9 M rial in an earlier draft are not reproduced and are withdrawn |
 | Sizing objective: absolute profit vs ROI | User | Choice of route size |
 | `plan_concurrent` wired into `run_paper_session` | Assistant, needs approval | End-to-end paper run with concurrency |
 | Merge PR #5 into `main` (I4) | User | `main` is red today; CI state on PR not checked |

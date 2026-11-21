@@ -14,9 +14,9 @@ Decision supported: whether LUNA can move from paper research to a reviewed exec
 ## 2. Execution steps (ordered)
 | # | Step | Owner | Gate | Exit criterion | Status |
 |---|---|---|---|---|---|
-| E1 | Spread/liquidity check on mid-price used by the cross-rate monitor | Assistant | G2 | Test: wide-spread book does not feed quarantine; RDNT case reproduced | To do (approved) |
-| E2 | Paper portfolio ledger: balances in rial and USDT, positions, realized and unrealized PnL, fees | Assistant | G2 | Tests: a paper fill reduces source and adds target; PnL reconciles | To do |
-| E3 | Attach hunter to paper session with the portfolio ledger (paper only) | Assistant | G2 | End-to-end test on synthetic data | To do |
+| E1 | Spread/liquidity check on mid-price used by the cross-rate monitor | Assistant | G2 | Test: wide-spread book does not feed quarantine; RDNT case reproduced | Done (D-26) |
+| E2 | Paper portfolio ledger: balances in rial and USDT, positions, realized and unrealized PnL, fees | Assistant | G2 | Tests: a paper fill reduces source and adds target; PnL reconciles | Done (D-24; unrealized PnL and positions not built) |
+| E3 | Attach hunter to paper session with the portfolio ledger (paper only) | Assistant | G2 | End-to-end test on synthetic data | Done (D-25) |
 | E4 | Recorder for long runs with compact storage (see §4) | Assistant + user runs it | G2 | Storage estimate met; replay reads it | To do |
 | E5 | User records 3–6 h, then ≥30 days | User | — | Files delivered | Needs user action |
 | E6 | Full-window replay with fee grid 0 / 0.1% / 0.2% / 0.35% | Assistant | G2 | Per-day evidence, persistence report, REPLAYED labels | Blocked by E5 |

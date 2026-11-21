@@ -1,6 +1,6 @@
 # LUNA — project understanding (NEXUS v4.2 first-call record, 2026-11-21)
 
-Labels: **[CODE]** read from the repo; **[TEST]** from the suite (275 passed, 1 strict xfail); **[DATA]** from the single recording; **[DOC]** from Nobitex public docs in `docs/`; **[WEB-2ndary]** from a secondary web source, not verified; **[UNVERIFIED]** not established.
+Labels: **[CODE]** read from the repo; **[TEST]** from the suite (count in STATUS.md); **[DATA]** from the single recording; **[DOC]** from Nobitex public docs in `docs/`; **[WEB-2ndary]** from a secondary web source, not verified; **[UNVERIFIED]** not established.
 
 ## 1. What the project is
 - Deterministic, paper-only arbitrage research on Nobitex spot, with IRT and USDT as anchor hubs. No keys, no orders, no withdrawals. No LLM in trade decisions. Decimal arithmetic. [CODE] `README.md`, `docs/14_STEP_PROJECT_STATUS.md`.
@@ -9,12 +9,12 @@ Labels: **[CODE]** read from the repo; **[TEST]** from the suite (275 passed, 1 
 ## 2. Architecture (39 modules in `src/luna`)
 - **Market model:** `orderbook.py`, `market_registry.py`, `market_constraints.py`, `market_policy.py` (two-hub rule), `graph_builder.py`.
 - **Data intake:** `nobitex_rest.py` (public REST, budget-limited), `nobitex_options.py`, `request_budget.py`, `recorder.py` (GET `/v3/orderbook/all`, hourly files). [CODE]
-- **Gates before pricing:** `market_data_validation.py` (freshness, skew), `liquidity.py`, `leg_depth.py`, `data_quality.py` (liveness, content change, cross-rate quarantine; **opt-in, not wired into `paper_runner`**). [CODE]
+- **Gates before pricing:** `market_data_validation.py` (freshness, skew), `liquidity.py`, `leg_depth.py`, `data_quality.py` (liveness, content change, cross-rate quarantine, price-jump hold, denomination exclusion; required by `run_paper_session` unless `ungated=True`). [CODE]
 - **Discovery and pricing:** `cycles.py` → `discovery.py` → `conversion.py` → `stepped_pricing.py` / `cycle_pricing.py` → `selection.py`. `slippage.py`, `break_even.py`. [CODE]
 - **Admission and execution realism:** `constrained_admission.py`, `cycle_admission.py`, `cycle_execution_admission.py`, `execution_eval.py`, `recurrence.py`, `opportunities.py`. [CODE]
 - **Paper runtime:** `paper_runner.py` (session), `portfolio.py` (SQLite ledger), `risk.py`, `risk_controls.py` (kill switch, halts, audit), `settlement.py`, `cycle_state.py`, `accounting.py`, `controls.py`, `monitoring.py`. [CODE]
 - **Analysis:** `replay.py` (recording → gated discovery → execution evaluation, labels RECORDED → REPLAYED). [CODE]
-- **Tests:** 44 files, 275 passing. Almost all use synthetic fixtures or mocked transports. [TEST]
+- **Tests:** see `docs/nexus/STATUS.md` for the current count. Almost all use synthetic fixtures or mocked transports. [TEST]
 
 ## 3. Data actually observed
 - One recording (28.8 MB / 27.5 MiB, `ceb88283-nobitex_books.jsonl`), not in the repo. [DATA]
