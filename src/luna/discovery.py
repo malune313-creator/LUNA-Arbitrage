@@ -29,14 +29,14 @@ ZERO = Decimal("0")
 @dataclass(frozen=True, slots=True)
 class DiscoveryConfig:
     min_legs: int = 3
-    max_legs: int = 5
+    max_legs: int = 4  # two hubs: a simple cycle has at most 4 legs (M-4)
     capital_grid: tuple[Decimal, ...] = (Decimal("100"), Decimal("1000"), Decimal("10000"))
     hubs: frozenset[str] = DEFAULT_HUBS
     origins: frozenset[str] = DEFAULT_HUBS
 
     def __post_init__(self) -> None:
-        if not (3 <= self.min_legs <= self.max_legs <= 5):
-            raise ValueError("require 3 <= min_legs <= max_legs <= 5")
+        if not (3 <= self.min_legs <= self.max_legs <= 4):
+            raise ValueError("require 3 <= min_legs <= max_legs <= 4 (two-hub policy)")
         if not self.capital_grid:
             raise ValueError("capital_grid must not be empty")
         for amount in self.capital_grid:

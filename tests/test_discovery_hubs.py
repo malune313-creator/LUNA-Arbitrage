@@ -39,3 +39,11 @@ def test_custom_irt_hub_produces_cycles_when_configured():
 def test_default_irr_hub_rejects_irt_markets_as_before():
     result = discover(_markets(), _books(), _constraints(), DiscoveryConfig())
     assert result.cycles_considered == 0
+
+
+def test_default_max_legs_is_four_under_two_hub_policy():
+    import pytest
+    from luna.discovery import DiscoveryConfig
+    assert DiscoveryConfig().max_legs == 4
+    with pytest.raises(ValueError, match="<= 4"):
+        DiscoveryConfig(max_legs=5)

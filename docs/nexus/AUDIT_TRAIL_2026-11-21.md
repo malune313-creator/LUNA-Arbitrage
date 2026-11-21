@@ -59,6 +59,13 @@ Branch: `mvp/paper-pipeline`. Test status at this record: 273 passed, 1 xfailed 
 - D-07 (deferred): chaining; recommendation is not to build until a 4-leg replay shows value.
 - D-08 (cancelled): live mode for v1.
 - D-09 (repo): NEXUS packages reduced to v4.2 only. v3.4 removed from the working tree; it remains in git history.
+- D-10 (done, user-directed): pipeline leg limit set to 4 (`DiscoveryConfig.max_legs` default and bound). Two-hub policy: a simple cycle has at most 4 legs; the measured maximum in tests is 4. `find_cycles` keeps its generic bound of 5 for graph utilities. Regression test added (274 passed, 1 xfail).
+- D-11 (decided): S4 kept opt-in; default-on requires a stateful feed object (see NEXT_STAGE_PLAN S4).
+
+## Ownership boundary (set by user, 2026-11-21)
+- The assistant owns continuation of the project. It decides and executes reversible, non-contract work and documents each decision here.
+- Changes to contracts or to behavior the user has not approved wait for approval: S3 (hub default), D5 (step alignment design), merge to `main` (I4), and any default-on gate change.
+- Live use, keys, orders, withdrawals and any profit wording remain out of scope.
 
 ## 6. Open questions and residual risk register
 
