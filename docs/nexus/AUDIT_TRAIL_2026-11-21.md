@@ -1,7 +1,7 @@
 # NEXUS audit trail — LUNA paper pipeline (2026-11-21)
 
 Method: NEXUS v4.2 governance layer; operating method is the v4.1 methodology preserved in `skills/nexus-v4.2/references/nexus_v4_1_full_methodology.md`.
-Branch: `mvp/paper-pipeline`. Test status at this record: 273 passed, 1 xfailed (D5). This document changes no behavior.
+Branch: `mvp/paper-pipeline`. Test status at this record: 274 passed, 1 xfailed (D5). This document changes no behavior.
 
 ## 1. Decision contract
 
@@ -39,13 +39,13 @@ Branch: `mvp/paper-pipeline`. Test status at this record: 273 passed, 1 xfailed 
 
 | ID | Claim | Tier | Source |
 |---|---|---|---|
-| E1 | `/v3/orderbook/all` returns 524 symbols, all IRT or USDT | RECORDED | One 27.5 MB recording (not in repo) |
+| E1 | `/v3/orderbook/all` returns 524 symbols, all IRT or USDT | RECORDED | One 28.8 MB (27.5 MiB) recording (not in repo) |
 | E2 | `lastUpdate` is a poll stamp, not a change signal | RECORDED | Same recording; `docs/RECORDED_SNAPSHOT_ANALYSIS.md` |
 | E3 | Cross-rate median deviation 0.23%; RDNT ~−46% | RECORDED | Same recording |
-| E4 | Replay of 80 routes at indices 15/30/45/59: 79 ACCEPTED, latency changes no profit (leg 0 priced at t0) | REPLAYED | `replay.py`, fee 0.001 UNVERIFIED |
+| E4 | Replay of 80 routes at indices 15/30/45/59: 79 ACCEPTED; latency changes profit on 32 of 80 routes (example: PUMP→USDT→JUP route: 92.48 at 0 ms, 88.46 at 5 s, 92.48 at 10 s). One route (PROVE>USDT>KAITO) is infeasible at 5 s. The non-monotonic 0/5/10 s pattern is an OPEN question, not a finding. Acceptance still means quiet quotes, not executability. | REPLAYED | `replay.py`, fee 0.001 UNVERIFIED |
 | E5 | Public docs publish no fee schedule and no symbol constraints | SOURCE-CHECKED | `docs/api-verification.md`, `docs/research/NOBITEX_PROTOCOL.md` |
 | E6 | WebSocket endpoint and subscribe message | DOCUMENTED | `docs/NOBITEX_WEBSOCKET_SPEC.md`; frame envelope UNVERIFIED |
-| E7 | Test suite: 273 passed, 1 strict xfail | TESTED (synthetic fixtures) | `pytest`; proves code paths, not market profit |
+| E7 | Test suite: 274 passed, 1 strict xfail | TESTED (synthetic fixtures) | `pytest`; proves code paths, not market profit |
 | E8 | Profitability of any route | NOT ESTABLISHED | Blocked by E5-type gaps and a short recording |
 
 ## 5. Decision and cancellation log
@@ -80,7 +80,7 @@ Branch: `mvp/paper-pipeline`. Test status at this record: 273 passed, 1 xfailed 
 | R7 | Quarantine and liveness not default in paper path | Medium | Medium | Opt-in hooks exist | Decide default wiring |
 | R8 | D5 xfail: realistic prices rejected for step misalignment | Known | Medium | Strict xfail; design pending | Approve design |
 | R9 | `main` CI red; feature branch not merged | Known | Low | Feature branch tested locally | Approve merge |
-| R10 | docs/v2 (28 files) is historical: it describes branch `rebuild-v2`, CI run IDs not in this repo, and an older `src/arbitrage/` layout (9 cited paths missing). No current file depends on it. | Known | Low | Flag only; proposed move to `docs/archive/v2/` with a banner, awaiting approval | Approve the archive move |
+| R10 | docs/v2 (28 files) is historical: it describes branch `rebuild-v2`, CI run IDs not in this repo, and an older `src/arbitrage/` layout (9 cited code paths missing: 7 under src/arbitrage, 2 under tests). No current file depends on it. | Known | Low | Flag only; proposed move to `docs/archive/v2/` with a banner, awaiting approval | Approve the archive move |
 | R11 | Remote repo moved (GitHub notice) | Known | Low | Push still succeeds to configured URL | Update remote URL if desired |
 | R12 | NEXUS v4.2 behavioral validation not run on host; its link checker verifies nothing (0 Markdown links in package) | Known | Low | Treat NEXUS as method, not verified runtime | None |
 
@@ -113,8 +113,20 @@ Checked against v4.2 §2.9 (VoI), §2.13 (audit trail), §2.14 (AIO output), §9
 
 ### AIO completion statement (§2.14)
 - Researched: public Nobitex docs; one 60-snapshot recording; cross-rate and granularity analysis; replay on 4 indices; regulatory context from one secondary source.
-- Not researched: official fee schedule, official symbol constraints, Nobitex ToS on automated access, Iranian legal status for automated arbitrage (legal review is for the user), live latency.
+- Not researched: official fee schedule, official symbol constraints, Nobitex ToS on automated access (reviewed in docs/research/NOBITEX_PROTOCOL.md §6; interpretation only, not legal advice), Iranian legal status for automated arbitrage (legal review is for the user), live latency.
 - Stopped because: the remaining items need external data or user approval. Stop type: BLOCKED-UNVERIFIED for fee and constraints; PAUSED-RESOURCE-LIMITED for live latency (sandbox blocked).
 - Cancelled or deferred: chaining (trigger: S2 shows 4-leg value); live mode (cancelled for v1).
 - Residual risk: §6. Reopen triggers: a recording from S1, an official fee/constraints source, a Nobitex ToS change, or an approval.
 - Next decision: approve or reject S3, D5 design, and I4 merge; deliver S1 recording.
+
+## 9. Independent verification result (2026-11-21)
+
+A fresh reviewer checked the three NEXUS documents against the repository (read-only). Corrections applied in this commit:
+- Test count 273 → 274 (a regression test was added for the four-leg limit).
+- Latency claim corrected: latency changes profit on 32 of 80 replayed routes; example PUMP→USDT→JUP: 92.48 at 0 ms, 88.46 at 5 s, 92.48 at 10 s. One route (PROVE>USDT>KAITO) is infeasible at 5 s. The non-monotonic pattern is an OPEN question.
+- Recording size: 28.8 MB (27.5 MiB), not 27.5 MB.
+- Nobitex ToS: `docs/research/NOBITEX_PROTOCOL.md` §6 records it; earlier "not found" was wrong.
+- docs/v2 missing paths: 9 cited code paths (7 under `src/arbitrage`, 2 under `tests`).
+- Reviewer's claim that RDNT is not named in `tests/test_data_quality.py` is not correct: the test asserts `QUARANTINED_CROSS_RATE:RDNT` by name. No change.
+
+Open question added: why does the PUMP route return to 92.48 at 10 s? Needs a per-leg trace before any interpretation.

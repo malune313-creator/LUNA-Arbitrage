@@ -1,6 +1,6 @@
 # LUNA — project understanding (NEXUS v4.2 first-call record, 2026-11-21)
 
-Labels: **[CODE]** read from the repo; **[TEST]** from the suite (273 passed, 1 strict xfail); **[DATA]** from the single recording; **[DOC]** from Nobitex public docs in `docs/`; **[WEB-2ndary]** from a secondary web source, not verified; **[UNVERIFIED]** not established.
+Labels: **[CODE]** read from the repo; **[TEST]** from the suite (274 passed, 1 strict xfail); **[DATA]** from the single recording; **[DOC]** from Nobitex public docs in `docs/`; **[WEB-2ndary]** from a secondary web source, not verified; **[UNVERIFIED]** not established.
 
 ## 1. What the project is
 - Deterministic, paper-only arbitrage research on Nobitex spot, with IRT and USDT as anchor hubs. No keys, no orders, no withdrawals. No LLM in trade decisions. Decimal arithmetic. [CODE] `README.md`, `docs/14_STEP_PROJECT_STATUS.md`.
@@ -14,14 +14,14 @@ Labels: **[CODE]** read from the repo; **[TEST]** from the suite (273 passed, 1 
 - **Admission and execution realism:** `constrained_admission.py`, `cycle_admission.py`, `cycle_execution_admission.py`, `execution_eval.py`, `recurrence.py`, `opportunities.py`. [CODE]
 - **Paper runtime:** `paper_runner.py` (session), `portfolio.py` (SQLite ledger), `risk.py`, `risk_controls.py` (kill switch, halts, audit), `settlement.py`, `cycle_state.py`, `accounting.py`, `controls.py`, `monitoring.py`. [CODE]
 - **Analysis:** `replay.py` (recording → gated discovery → execution evaluation, labels RECORDED → REPLAYED). [CODE]
-- **Tests:** 44 files, 273 passing. Almost all use synthetic fixtures or mocked transports. [TEST]
+- **Tests:** 44 files, 274 passing. Almost all use synthetic fixtures or mocked transports. [TEST]
 
 ## 3. Data actually observed
-- One recording (~27.5 MB, `ceb88283-nobitex_books.jsonl`), not in the repo. [DATA]
+- One recording (28.8 MB / 27.5 MiB, `ceb88283-nobitex_books.jsonl`), not in the repo. [DATA]
 - 524 symbols, all IRT or USDT quoted. [DATA] `docs/RECORDED_SNAPSHOT_ANALYSIS.md`
 - `lastUpdate` changes on every poll; content is identical in ~47.7% of polls; 62 symbols never change. It is not a change signal. [DATA]
 - Cross-rate: median deviation 0.23%; one persistent outlier (RDNT, about −46%) quarantined in tests. [DATA]
-- Replay of 80 routes at 4 indices: 79 ACCEPTED under quiet-quote rules; latency changed no profit because leg 0 is priced at t0. Meaning: acceptance = quiet quotes, not executability. [DATA + REPLAYED]
+- Replay of 80 routes at 4 indices: 79 ACCEPTED under quiet-quote rules. latency changes profit on 32 of 80 routes (example: PUMP→USDT→JUP route: 92.48 at 0 ms, 88.46 at 5 s, 92.48 at 10 s). One route (PROVE>USDT>KAITO) is infeasible at 5 s. The non-monotonic 0/5/10 s pattern is an OPEN question, not a finding. Acceptance still means quiet quotes, not executability. [DATA + REPLAYED]
 
 ## 4. Exchange facts
 - Public REST: `GET /v3/orderbook/{SYMBOL}` documented at 300/min; `GET /v3/orderbook/all` exists, its limit is not stated (M-17). [DOC]
@@ -34,7 +34,7 @@ Labels: **[CODE]** read from the repo; **[TEST]** from the suite (273 passed, 1 
 - Central Bank has broad authority over the crypto market; rial payments to exchanges were halted in Jan 2025 (per the article); exchanges were asked for reserve proof and real-time customer data access. [WEB-2ndary]
 - Proposed daily price-move caps and a block on USDT buying if its price rises more than 4% in a day. These could cause trading halts and stale quotes on exactly the hubs LUNA uses. [WEB-2ndary]
 - This is **not legal advice**. Whether automated arbitrage is permitted for the user, and under which terms, is **UNVERIFIED** and must be checked by the user or a qualified adviser.
-- Nobitex terms of service on automated access were not found in search results. [UNVERIFIED]
+- Nobitex terms of API use are recorded in `docs/research/NOBITEX_PROTOCOL.md` §6 (VERIFIED from the official terms): only documented endpoints; respond to 429; abuse can cause IP blocks; no explicit prohibition found on automated read-only research. Interpretation, not legal advice. [DOC]
 
 ## 5b. Observed granularity (measured from the recording, not official)
 - Script: `analysis/observed_granularity.py`; output: `analysis/observed_granularity.csv`.
