@@ -12,8 +12,8 @@ from luna.hunt_session import run_hunt_session
 from luna.replay import _markets_and_constraints, load_snapshots
 
 FEE = D("0.001")  # UNVERIFIED placeholder (S7)
-CAPITAL = {"IRT": D("100000000"), "USDT": D("36.82")}   # 10,000,000 toman; 36.82 USDT equivalent (chosen)
-MIN_ENTRY = {"IRT": D("1000000"), "USDT": D("0.37")}    # 100,000 toman; USDT equivalent (derived)
+from luna.paper_config import HUNT_CAPITAL as CAPITAL  # paper account: 100,000,000 rial and 100 USDT
+from luna.paper_config import MIN_ENTRY  # 100,000 toman; USDT floor derived (UNVERIFIED)
 
 
 def main(recording: str, out: str) -> None:
