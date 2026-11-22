@@ -79,7 +79,7 @@ svg { width:100%; height:150px; display:block; }
   <div class="grid">
     <div><div class="label irt">IRT (rial)</div><div class="kpi irt" id="bal_irt">-</div><div class="note" id="pnl_irt"></div><div class="note" id="lim_irt"></div></div>
     <div><div class="label usdt">USDT</div><div class="kpi usdt" id="bal_usdt">-</div><div class="note" id="pnl_usdt"></div><div class="note" id="lim_usdt"></div></div>
-    <div><div class="label">Trades total</div><div class="kpi" id="trades_total">-</div><div class="note" id="trades_split"></div></div>
+    <div><div class="label">Trades total</div><div class="kpi" id="trades_total">-</div><div class="note">last hour: <span id="trades_hour">-</span></div></div>
   </div>
   <p class="note" style="margin-top:10px">Paper figures only. The fee and market constraints are UNVERIFIED placeholders. Replay and paper trades are not profit evidence.</p>
 </section>
@@ -92,6 +92,9 @@ svg { width:100%; height:150px; display:block; }
 
 <section class="card"><h2>Decision reasons (since start)</h2>
   <div class="scroll"><table><thead><tr><th>Rule</th><th>Meaning</th><th class="num">Count</th></tr></thead><tbody id="rules"></tbody></table></div>
+  <h2 style="margin-top:14px">Cool-down</h2>
+  <p class="note">After a trade, its markets cannot be reused for LUNA_MARKET_COOLDOWN_SECONDS, even if the book changes. This limits how often the same markets trade, because the paper model does not track real depth over time.</p>
+  <div class="scroll"><table><thead><tr><th>Market</th><th class="num">Time left</th></tr></thead><tbody id="cooldowns"></tbody></table></div>
 </section>
 
 <section class="card"><h2>Last snapshot</h2>
@@ -134,7 +137,11 @@ svg { width:100%; height:150px; display:block; }
     CYCLE_LOSS_LIMIT: "Loss of this cycle exceeds the per-cycle limit",
     CONSECUTIVE_FAILURES: "Too many consecutive feed failures; halted",
     UNPROFITABLE: "Not profitable after fees at this snapshot",
-    MISSING_BOOK: "A leg has no valid book in this snapshot"
+    MISSING_BOOK: "A leg has no valid book in this snapshot",
+    DAILY_LOSS_PLANNED: "Losses already planned in this snapshot would reach the daily limit",
+    STALE_AT_DECISION: "Books were older than the age limit when the decision was made",
+    NEGATIVE_NET_PROFIT: "No size is profitable after fees (price product not above 1)",
+    CROSS_RATE_UNCONFIRMED: "Cross-rate could not be confirmed for a market (gate)"
   };
   var TOKEN = new URLSearchParams(location.search).get("token");
   var FILTER = "ALL";
@@ -153,6 +160,12 @@ svg { width:100%; height:150px; display:block; }
     } catch (e) { return "-"; }
   }
   function num(v) { return v == null ? "" : String(v); }
+  // Display only: values stay Decimal strings in the status; this just formats them for reading.
+  function amt(v, dp) {
+    if (v == null || v === "") return "-";
+    var n = Number(v); if (!isFinite(n)) return String(v);
+    return n.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  }
   function cell(text, cls) { var td = document.createElement("td"); if (cls) td.className = cls; td.textContent = text == null ? "" : String(text); return td; }
   function row(cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { tr.appendChild(c); }); return tr; }
   function withToken(url) { return TOKEN ? url + (url.indexOf("?") < 0 ? "?" : "&") + "token=" + encodeURIComponent(TOKEN) : url; }
@@ -187,10 +200,14 @@ svg { width:100%; height:150px; display:block; }
     txt("polls", s.polls); txt("snaps", s.snapshots_admitted);
     note("lasterr", s.last_error ? "Last feed error: " + s.last_error : "");
     var b = s.balances || {}, r = s.realized || {}, lim = s.daily_loss_remaining || {};
-    txt("bal_irt", b.IRT); txt("bal_usdt", b.USDT);
-    note("pnl_irt", "realized: " + num(r.IRT)); note("pnl_usdt", "realized: " + num(r.USDT));
-    note("lim_irt", "daily loss room: " + num(lim.IRT)); note("lim_usdt", "daily loss room: " + num(lim.USDT));
+    txt("bal_irt", amt(b.IRT, 0)); txt("bal_usdt", amt(b.USDT, 4));
+    note("pnl_irt", "realized: " + amt(r.IRT, 0)); note("pnl_usdt", "realized: " + amt(r.USDT, 6));
+    note("lim_irt", "daily loss room: " + amt(lim.IRT, 0)); note("lim_usdt", "daily loss room: " + amt(lim.USDT, 4));
     txt("trades_total", s.trades_total);
+    txt("trades_hour", s.trades_last_hour == null ? "-" : s.trades_last_hour);
+    var cd = el("cooldowns"); cd.textContent = "";
+    (s.cooldowns || []).forEach(function (c) { cd.appendChild(row([cell(c.market), cell(c.seconds_left + " s", "num")])); });
+    if (!cd.childNodes.length) cd.appendChild(row([cell("no market is cooling down")]));
     var rules = s.rule_totals || {};
     var tb = el("rules"); tb.textContent = "";
     Object.keys(rules).sort(function (a, c) { return rules[c] - rules[a]; }).forEach(function (k) {

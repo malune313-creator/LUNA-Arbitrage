@@ -364,6 +364,11 @@ class LunaService:
             "balances": {k: str(self.ledger.balance(k)) for k in ("IRT", "USDT")},
             "realized": {k: str(self.ledger.realized(k)) for k in ("IRT", "USDT")},
             "trades_total": len(self.ledger.trades),
+            "trades_last_hour": sum(1 for t in self.ledger.trades if t["ts"] >= self._clock_ms() - 3_600_000),
+            "cooldowns": sorted(
+                [{"market": m, "seconds_left": int((until - self._clock_ms()) / 1000)}
+                 for m, until in self._cooldown.items() if until > self._clock_ms()],
+                key=lambda c: -c["seconds_left"])[:50],
             "rule_totals": dict(self._rule_totals),
             "snapshots_admitted": self.state.snapshots_admitted,
             "daily_loss_remaining": {
