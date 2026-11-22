@@ -366,3 +366,58 @@ def test_fresh_books_at_decision_time_are_applied(tmp_path, monkeypatch):
     svc.step(_payload(), 2_000_000)
     assert len(svc.ledger.trades) == 1
     svc.close()
+
+
+def _two_level_payload() -> dict:
+    p = _payload()
+    p["BTCIRT"] = {"bids": [["6000000000", "0.1"]],
+                   "asks": [["6000100000", "0.1"], ["6000200000", "0.1"]]}
+    return p
+
+
+def test_consumed_depth_is_removed_from_the_next_hunt_input(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg, clock_ms=lambda: 0)
+    seen = []
+
+    def fake_hunt(markets, books, constraints, feed_gate, *, now_ms, capital, min_entry, recorder=None, **kw):
+        seen.append(books)
+        return HuntReport(now_ms, tuple(routes_now), {}, {})
+
+    monkeypatch.setattr(svc_mod, "run_paper_hunt", fake_hunt)
+    routes_now = []
+    for i in range(4):
+        svc.step(_two_level_payload(), 1_000_000 + i * 1000)
+    # One applied route buys 0.15 BTC: 0.1 at the first ask level, 0.05 at the second.
+    routes_now = [PricedRoute(
+        route_id="R-DEPTH", origin="IRT", assets=("IRT", "BTC", "USDT", "IRT"), hop_count=3,
+        markets=frozenset({"BTCIRT", "BTCUSDT", "USDTIRT"}), best_amount=D("1000000"),
+        final_amount=D("1005000"), net_profit=D("5000"), capacity=D("10000000"),
+        leg_fills=(("BTCIRT", "ask", D("0.15")),),
+    )]
+    svc.step(_two_level_payload(), 2_000_000)
+    assert len(svc.ledger.trades) == 1
+    # Next snapshot: the first level is used up, the second has 0.05 left.
+    svc.step(_two_level_payload(), 2_001_000)
+    asks = seen[-1]["BTCIRT"].asks
+    assert [(str(l.price), str(l.quantity)) for l in asks] == [("6000200000", "0.05")]
+    svc.close()
+
+
+def test_depth_record_clears_when_its_level_leaves_the_book(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg, clock_ms=lambda: 0)
+    svc._level_used = {"BTCIRT": {("ask", "6000100000"): D("0.1")}}
+    seen = []
+
+    def fake_hunt(markets, books, constraints, feed_gate, *, now_ms, capital, min_entry, recorder=None, **kw):
+        seen.append(books)
+        return HuntReport(now_ms, (), {}, {})
+
+    monkeypatch.setattr(svc_mod, "run_paper_hunt", fake_hunt)
+    p = _payload()
+    p["BTCIRT"] = {"bids": [["6000000000", "0.1"]], "asks": [["6000300000", "0.1"]]}  # old level gone
+    svc.step(p, 1_000_000)
+    assert svc._level_used == {}
+    assert [(str(l.price), str(l.quantity)) for l in seen[-1]["BTCIRT"].asks] == [("6000300000", "0.1")]
+    svc.close()

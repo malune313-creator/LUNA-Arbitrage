@@ -108,6 +108,8 @@ class PricedRoute:
     final_amount: Decimal
     net_profit: Decimal
     capacity: Decimal
+    # (market, side, base quantity) per leg: side "ask" buys base from asks, "bid" sells base into bids.
+    leg_fills: tuple[tuple[str, str, Decimal], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,6 +212,13 @@ def _price_sized(cycle, config, permitted, books, constraints):
     if sized is None:
         return None, "NEGATIVE_NET_PROFIT", "no depth-feasible size within bounds is profitable"
     quote = sized.quote
+    fills = []
+    for leg in quote.legs:
+        spec = permitted[leg.market]
+        if leg.output_asset == spec.base_asset:
+            fills.append((leg.market, "ask", leg.gross_output))
+        else:
+            fills.append((leg.market, "bid", leg.input_amount))
     route = PricedRoute(
         route_id=cycle.route_id,
         origin=cycle.origin,
@@ -220,6 +229,7 @@ def _price_sized(cycle, config, permitted, books, constraints):
         final_amount=quote.final_amount,
         net_profit=sized.net_profit,
         capacity=sized.capacity,
+        leg_fills=tuple(fills),
     )
     return route, None, ""
 

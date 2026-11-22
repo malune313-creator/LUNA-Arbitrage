@@ -23,6 +23,7 @@ from luna.paper_ledger import PaperLedger
 from luna.paper_config import HUNT_CAPITAL, HUNT_MAX_BOOK_AGE_MS
 from luna.risk_controls import AuditLog, ControlConfig, HaltStore
 from luna.mvp.config import MvpConfig
+from luna.orderbook import Level, OrderBook
 from luna.mvp.feed import FeedError, books_from_poll, fetch_all, markets_for
 from luna.request_budget import RequestBudgetPolicy, SlidingWindowRequestBudget
 
@@ -86,6 +87,43 @@ def _ref_summary(book, now_ms: int) -> dict | None:
     }
 
 
+def _consume(book: OrderBook, side: str, base_qty: Decimal) -> list[tuple[str, Decimal]]:
+    """Levels a fill of base_qty takes, best price first (asks for a buy, bids for a sell)."""
+    levels = book.asks if side == "ask" else book.bids
+    taken: list[tuple[str, Decimal]] = []
+    remaining = base_qty
+    for level in levels:
+        if remaining <= 0:
+            break
+        amount = min(level.quantity, remaining)
+        taken.append((str(level.price), amount))
+        remaining -= amount
+    return taken
+
+
+def _depth_adjusted(book: OrderBook, used: dict) -> OrderBook | None:
+    """The book with depth already consumed by applied paper trades removed.
+
+    Conservative: a level keeps its consumed amount subtracted while it stays in the book, even if
+    the venue later shows a larger quantity at that price. Returns None when a side has no depth
+    left (the market is then not priced).
+    """
+    def remaining(levels, side):
+        out = []
+        for level in levels:
+            qty = level.quantity - used.get((side, str(level.price)), Decimal("0"))
+            if qty > 0:
+                out.append(Level(level.price, qty))
+        return tuple(out)
+
+    bids = remaining(book.bids, "bid")
+    asks = remaining(book.asks, "ask")
+    if not bids or not asks:
+        return None
+    return OrderBook(book.symbol, bids, asks, book.exchange_timestamp_ms,
+                     book.received_timestamp_ms, book.status)
+
+
 def _book_fp(book) -> str:
     return repr((tuple((str(l.price), str(l.quantity)) for l in book.bids),
                  tuple((str(l.price), str(l.quantity)) for l in book.asks)))
@@ -120,6 +158,8 @@ class LunaService:
         # model: overlapping routes cannot both book the same visible depth).
         self._consumed: dict[str, str] = {}
         self._cooldown: dict[str, int] = {}  # market -> ms until which it may not be reused
+        # market -> {(side, price string): base quantity already consumed by applied paper trades}
+        self._level_used: dict[str, dict[tuple[str, str], Decimal]] = {}
         self._load_dedupe()
         self._rule_totals: Counter = Counter()
         self._controls: dict[str, ControlConfig] = {
@@ -158,6 +198,10 @@ class LunaService:
             self._last_seen = {str(k): str(v) for k, v in doc["last_seen"].items()}
             self._consumed = {str(k): str(v) for k, v in doc["consumed"].items()}
             self._cooldown = {str(k): int(v) for k, v in doc["cooldown"].items()}
+            self._level_used = {
+                str(m): {(str(side), str(price)): Decimal(str(qty)) for side, price, qty in rows}
+                for m, rows in doc.get("level_used", {}).items()
+            }
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             # Fail closed: an unreadable memory means markets are treated as recently used.
             raise RuntimeError(f"dedupe state unreadable, refusing to start: {path}") from exc
@@ -167,6 +211,8 @@ class LunaService:
             "last_seen": self._last_seen,
             "consumed": self._consumed,
             "cooldown": self._cooldown,
+            "level_used": {m: [[side, price, str(qty)] for (side, price), qty in used.items()]
+                           for m, used in self._level_used.items()},
         })
 
     def kill_switch_on(self) -> bool:
@@ -177,12 +223,29 @@ class LunaService:
         books = books_from_poll(payload, received_ms)
         self.gate.observe(books, received_ms)
         markets, constraints = markets_for(books, self.cfg.fee_rate)
+        # Depth records of a level that is no longer in the book are cleared (the level was replaced).
+        for symbol in list(self._level_used):
+            book = books.get(symbol)
+            if book is None:
+                del self._level_used[symbol]
+                continue
+            live = {("bid", str(l.price)) for l in book.bids} | {("ask", str(l.price)) for l in book.asks}
+            used = self._level_used[symbol]
+            for key in [k for k in used if k not in live]:
+                del used[key]
+            if not used:
+                del self._level_used[symbol]
+        hunt_books = {}
+        for symbol, book in books.items():
+            adjusted = _depth_adjusted(book, self._level_used.get(symbol, {}))
+            if adjusted is not None:
+                hunt_books[symbol] = adjusted
         # Per-trade cap: the hunter sizes within this capital, so no trade takes the whole balance.
         capital = {"IRT": min(self.ledger.balance("IRT"), self.cfg.max_trade_irt),
                    "USDT": min(self.ledger.balance("USDT"), self.cfg.max_trade_usdt)}
         min_entry = {"IRT": self.cfg.min_entry_irt, "USDT": self.cfg.min_entry_usdt}
         report: HuntReport = run_paper_hunt(
-            markets, books, constraints, self.gate,
+            markets, hunt_books, constraints, self.gate,
             now_ms=received_ms, capital=capital, min_entry=min_entry,
             recorder=self.recorder,
         )
@@ -278,6 +341,11 @@ class LunaService:
             self._last_seen.update(allowed_fp)
             self._consumed.update(claimed)
             self._cooldown.update(cool_claim)
+            for route in allowed:
+                for market, side, base_qty in route.leg_fills:
+                    used = self._level_used.setdefault(market, {})
+                    for price, taken in _consume(hunt_books[market], side, base_qty):
+                        used[(side, price)] = used.get((side, price), Decimal("0")) + taken
         self._save_dedupe()
         for d in decisions:
             self._rule_totals[d["rule"]] += 1
