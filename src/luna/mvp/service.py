@@ -25,12 +25,13 @@ from luna.risk_controls import AuditLog, ControlConfig, HaltStore
 from luna.mvp.config import MvpConfig
 from luna.orderbook import Level, OrderBook
 from luna.mvp.feed import FeedError, books_from_poll, fetch_all, markets_for
+from luna.mvp.rules import load_verified_rules
 from luna.request_budget import RequestBudgetPolicy, SlidingWindowRequestBudget
 
 LABELS = {
     "mode": "PAPER ONLY",
     "fee": "official taker fee, base tier (nobitex.ir/pricing, 2026-11-22); VIP tiers not applied",
-    "constraints": "UNVERIFIED placeholder (S7)",
+    "constraints": "operator-verified rules only; markets without them are not executable",
     "evidence": "single 5.5-minute recording; replay trades are NOT profit evidence",
 }
 DAY_MS = 86_400_000
@@ -138,8 +139,10 @@ class LunaService:
         clock_ms: Callable[[], int] | None = None,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
+        rules: dict | None = None,
     ) -> None:
         self.cfg = cfg
+        self._rules = rules if rules is not None else load_verified_rules(cfg.market_rules_path)
         self._clock_ms = clock_ms if clock_ms is not None else (lambda: _now_ms())
         self._sleep = sleep
         cfg.state_dir.mkdir(parents=True, exist_ok=True)
@@ -225,7 +228,7 @@ class LunaService:
     def step(self, payload: dict, received_ms: int) -> dict:
         books = books_from_poll(payload, received_ms)
         self.gate.observe(books, received_ms)
-        markets, constraints = markets_for(books, self.cfg.fee_taker_irt, self.cfg.fee_taker_usdt)
+        markets, constraints = markets_for(books, self.cfg.fee_taker_irt, self.cfg.fee_taker_usdt, self._rules)
         # Depth records of a level that is no longer in the book are cleared (the level was replaced).
         for symbol in list(self._level_used):
             book = books.get(symbol)

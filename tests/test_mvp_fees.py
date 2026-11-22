@@ -1,7 +1,11 @@
 from decimal import Decimal as D
 
+from luna.market_constraints import MarketConstraints
 from luna.mvp.feed import markets_for
 from luna.orderbook import Level, OrderBook
+
+# SYNTHETIC rules for test books only; not exchange data.
+RULES = {s: MarketConstraints(D('1'), D('0.000001'), D('0.000001'), D('1')) for s in ('BTCIRT', 'ETHUSDT', 'XRPBTC')}
 
 
 def _book(symbol):
@@ -10,11 +14,11 @@ def _book(symbol):
 
 def test_each_market_takes_the_taker_fee_of_its_quote_hub():
     books = {"BTCIRT": _book("BTCIRT"), "ETHUSDT": _book("ETHUSDT")}
-    markets, _ = markets_for(books, D("0.0025"), D("0.0013"))
+    markets, _ = markets_for(books, D("0.0025"), D("0.0013"), RULES)
     assert markets["BTCIRT"].fee_rate == D("0.0025")
     assert markets["ETHUSDT"].fee_rate == D("0.0013")
 
 
 def test_markets_quoted_in_other_assets_are_dropped():
-    markets, constraints = markets_for({"XRPBTC": _book("XRPBTC")}, D("0.0025"), D("0.0013"))
+    markets, constraints = markets_for({"XRPBTC": _book("XRPBTC")}, D("0.0025"), D("0.0013"), RULES)
     assert markets == {} and constraints == {}

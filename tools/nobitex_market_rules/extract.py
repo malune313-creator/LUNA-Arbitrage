@@ -63,7 +63,7 @@ def build_rules(payload: dict, observed_at: str | None = None) -> dict:
             "verification": {
                 "precision": "OFFICIAL_DOCUMENTED (decimal places only)",
                 "tick_size": "UNKNOWN", "step_size": "UNKNOWN", "min_quantity": "UNKNOWN",
-                "min_notional": "OFFICIAL_DOCUMENTED (/v2/options minOrders)" if item.min_notional is not None else "UNKNOWN",
+                "min_notional": "OFFICIAL_DOCUMENTED" if item.min_notional is not None else "UNKNOWN",
             },
             "source": "GET /v2/options", "observed_at": stamp,
         })

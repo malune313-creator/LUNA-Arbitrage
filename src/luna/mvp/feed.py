@@ -54,18 +54,19 @@ def books_from_poll(payload: dict, received_ms: int) -> dict[str, OrderBook]:
 
 
 def markets_for(
-    books: dict[str, OrderBook], fee_irt: Decimal, fee_usdt: Decimal
+    books: dict[str, OrderBook], fee_irt: Decimal, fee_usdt: Decimal,
+    rules: dict[str, MarketConstraints],
 ) -> tuple[dict[str, MarketSpec], dict[str, MarketConstraints]]:
-    """Markets for symbols whose quote asset is IRT or USDT. Other quotes are dropped, not fatal.
+    """Executable markets: IRT or USDT quote AND verified constraints present. Others are dropped.
 
-    Each market takes the taker fee of its quote hub. Constraints are UNVERIFIED placeholders (S7);
-    the dashboard labels them.
+    Without verified rules nothing is executable (fail closed). No placeholder is ever used here.
     """
     fee_by_quote = {"IRT": fee_irt, "USDT": fee_usdt}
     markets: dict[str, MarketSpec] = {}
     constraints: dict[str, MarketConstraints] = {}
-    rule = MarketConstraints(Decimal("0.00000001"), Decimal("0.00000001"), Decimal("0"), Decimal("0"))  # UNVERIFIED placeholder
-    for symbol, book in books.items():
+    for symbol in books:
+        if symbol not in rules:
+            continue
         try:
             base, quote = _split(symbol)
         except ValueError:
@@ -73,5 +74,5 @@ def markets_for(
         if quote not in fee_by_quote:
             continue
         markets[symbol] = MarketSpec(symbol, base, quote, fee_by_quote[quote])
-        constraints[symbol] = rule
+        constraints[symbol] = rules[symbol]
     return markets, constraints

@@ -61,6 +61,7 @@ class MvpConfig:
     market_cooldown_seconds: Decimal = Decimal("300")     # no reuse of a market for this long after a trade
     max_silence_ms: int = 30_000                          # feed liveness per market
     log_max_bytes: int = 20_000_000                       # per live log file; one rotation kept
+    market_rules_path: Path | None = None                 # operator-verified rules; None = nothing executable
     dashboard_host: str = "127.0.0.1"
     dashboard_port: int = 8080
     dashboard_token: str | None = None                   # required when bound beyond loopback
@@ -107,6 +108,7 @@ class MvpConfig:
             poll_seconds=_dec(env, "LUNA_POLL_SECONDS", "5"),
             base_url=env.get("LUNA_BASE_URL", BASE_URL),
             allow_http=env.get("LUNA_ALLOW_HTTP", "0") == "1",
+            market_rules_path=Path(env["LUNA_MARKET_RULES_PATH"]) if env.get("LUNA_MARKET_RULES_PATH") else None,
             fee_taker_irt=_dec(env, "LUNA_FEE_TAKER_IRT", "0.0025"),
             fee_taker_usdt=_dec(env, "LUNA_FEE_TAKER_USDT", "0.0013"),
             max_cycle_loss_ratio=_dec(env, "LUNA_MAX_CYCLE_LOSS_RATIO", "0.005"),
