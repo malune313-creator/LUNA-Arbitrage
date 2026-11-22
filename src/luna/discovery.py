@@ -10,6 +10,8 @@ must have validated freshness upstream (market_data_validation).
 """
 from __future__ import annotations
 
+from collections import Counter
+
 from collections.abc import Mapping, Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -335,6 +337,9 @@ def discover(
         "rejected": len(rejections),
         "selected": len(selected),
     }
+    # Reason-code counts (reporting only): shows which guard rejects the cycles.
+    for code, count in sorted(Counter(r.code for r in rejections).items()):
+        diagnostics[f"rejected_{code}"] = count
     return DiscoveryResult(
         policy_rejected_markets=tuple(sorted([m.symbol for m in policy.rejected] + list(denominated))),
         cycles_considered=len(cycles),
