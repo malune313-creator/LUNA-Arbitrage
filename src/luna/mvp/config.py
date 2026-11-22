@@ -21,6 +21,14 @@ def _is_loopback(host: str) -> bool:
     return host in ("127.0.0.1", "localhost", "::1")
 
 
+def _int(env: Mapping[str, str], key: str, default: str) -> int:
+    raw = env.get(key, default)
+    try:
+        return int(raw)
+    except ValueError as exc:
+        raise ConfigError(f"{key} is not an integer: {raw!r}") from exc
+
+
 def _dec(env: Mapping[str, str], key: str, default: str) -> Decimal:
     raw = env.get(key, default)
     try:
@@ -99,13 +107,13 @@ class MvpConfig:
             max_cycle_loss_ratio=_dec(env, "LUNA_MAX_CYCLE_LOSS_RATIO", "0.005"),
             max_daily_loss_irt=_dec(env, "LUNA_MAX_DAILY_LOSS_IRT", "1000000"),
             max_daily_loss_usdt=_dec(env, "LUNA_MAX_DAILY_LOSS_USDT", "1"),
-            max_consecutive_failures=int(env.get("LUNA_MAX_CONSECUTIVE_FAILURES", "5")),
+            max_consecutive_failures=_int(env, "LUNA_MAX_CONSECUTIVE_FAILURES", "5"),
             max_trade_irt=_dec(env, "LUNA_MAX_TRADE_IRT", "10000000"),
             max_trade_usdt=_dec(env, "LUNA_MAX_TRADE_USDT", "10"),
             market_cooldown_seconds=_dec(env, "LUNA_MARKET_COOLDOWN_SECONDS", "300"),
-            log_max_bytes=int(env.get("LUNA_LOG_MAX_BYTES", "20000000")),
+            log_max_bytes=_int(env, "LUNA_LOG_MAX_BYTES", "20000000"),
             dashboard_host=env.get("LUNA_DASHBOARD_HOST", "127.0.0.1"),
-            dashboard_port=int(env.get("LUNA_DASHBOARD_PORT", "8080")),
+            dashboard_port=_int(env, "LUNA_DASHBOARD_PORT", "8080"),
             dashboard_token=(env.get("LUNA_DASHBOARD_TOKEN") or None),
         )
 

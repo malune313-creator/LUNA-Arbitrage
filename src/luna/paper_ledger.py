@@ -115,4 +115,9 @@ class PaperLedger:
         for asset in START:
             if balances.get(asset, START[asset]) != START[asset] + realized.get(asset, Decimal("0")):
                 raise ValueError(f"balance does not reconcile with realized PnL for {asset}")
+        # Trades are the audit trail: their net profit per origin must add up to realized PnL.
+        for asset in START:
+            total = sum((Decimal(t["net_profit"]) for t in doc["trades"] if t["origin"] == asset), Decimal("0"))
+            if total != realized.get(asset, Decimal("0")):
+                raise ValueError(f"trades do not reconcile with realized PnL for {asset}")
         return cls(balances, realized, doc["trades"])

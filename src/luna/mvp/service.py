@@ -161,6 +161,9 @@ class LunaService:
         # market -> {(side, price string): base quantity already consumed by applied paper trades}
         self._level_used: dict[str, dict[tuple[str, str], Decimal]] = {}
         self._load_dedupe()
+        if self.ledger.trades and not cfg.dedupe_path.exists():
+            # Without dedupe state, a restart would book the same opportunities again. Refuse to start.
+            raise RuntimeError("dedupe state missing while the ledger has trades; refusing to start")
         self._rule_totals: Counter = Counter()
         self._controls: dict[str, ControlConfig] = {
             "IRT": ControlConfig(cfg.max_cycle_loss_ratio, cfg.max_daily_loss_irt,
@@ -202,7 +205,7 @@ class LunaService:
                 str(m): {(str(side), str(price)): Decimal(str(qty)) for side, price, qty in rows}
                 for m, rows in doc.get("level_used", {}).items()
             }
-        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        except (KeyError, TypeError, ValueError, AttributeError, ArithmeticError) as exc:
             # Fail closed: an unreadable memory means markets are treated as recently used.
             raise RuntimeError(f"dedupe state unreadable, refusing to start: {path}") from exc
 
@@ -244,11 +247,16 @@ class LunaService:
         capital = {"IRT": min(self.ledger.balance("IRT"), self.cfg.max_trade_irt),
                    "USDT": min(self.ledger.balance("USDT"), self.cfg.max_trade_usdt)}
         min_entry = {"IRT": self.cfg.min_entry_irt, "USDT": self.cfg.min_entry_usdt}
-        report: HuntReport = run_paper_hunt(
-            markets, hunt_books, constraints, self.gate,
-            now_ms=received_ms, capital=capital, min_entry=min_entry,
-            recorder=self.recorder,
-        )
+        eligible = [o for o in ("IRT", "USDT") if capital[o] >= min_entry[o]]
+        if eligible:
+            report: HuntReport = run_paper_hunt(
+                markets, hunt_books, constraints, self.gate,
+                now_ms=received_ms, capital={o: capital[o] for o in eligible},
+                min_entry={o: min_entry[o] for o in eligible}, recorder=self.recorder,
+            )
+        else:
+            # Balance below minimum entry on both origins: idle, not an exception.
+            report = HuntReport(received_ms, (), {}, {})
         self.state.snapshots_admitted += 1
         # The hunt measures book age at the fetch time. The decision is made later (the hunt can take
         # tens of seconds on a small host), so the age is checked again at decision time.
@@ -327,10 +335,12 @@ class LunaService:
                     cool_claim[m] = received_ms + cooldown_ms
         applied = False
         ledger_error = None
+        if allowed and self.kill_switch_on():
+            ledger_error = "kill switch engaged before apply; nothing applied"
+            allowed = []
         if allowed:
             try:
-                self.ledger.apply_plan(allowed, ts=received_ms)  # atomic: all or nothing
-                self.ledger.save(self.cfg.ledger_path)
+                self.ledger.apply_plan(allowed, ts=received_ms)  # atomic in memory: all or nothing
                 applied = True
             except ValueError as exc:
                 ledger_error = str(exc)
@@ -347,6 +357,8 @@ class LunaService:
                     for price, taken in _consume(hunt_books[market], side, base_qty):
                         used[(side, price)] = used.get((side, price), Decimal("0")) + taken
         self._save_dedupe()
+        if applied:
+            self.ledger.save(self.cfg.ledger_path)
         for d in decisions:
             self._rule_totals[d["rule"]] += 1
         self.state.last_received_ms = received_ms
@@ -405,7 +417,9 @@ class LunaService:
     def replay(self, records: Iterable[dict]) -> Iterator[dict]:
         """Feed recorded lines ({received_ms, payload}) through the same step() path."""
         for record in records:
-            yield self.step(record["payload"], int(record["received_ms"]))
+            ms = int(record["received_ms"])
+            self._clock_ms = lambda ms=ms: ms  # the recording's own time, not the wall clock
+            yield self.step(record["payload"], ms)
 
     def run(self, *, cycles: int | None = None) -> None:
         done = 0

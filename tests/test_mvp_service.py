@@ -421,3 +421,58 @@ def test_depth_record_clears_when_its_level_leaves_the_book(tmp_path, monkeypatc
     assert svc._level_used == {}
     assert [(str(l.price), str(l.quantity)) for l in seen[-1]["BTCIRT"].asks] == [("6000300000", "0.1")]
     svc.close()
+
+
+def test_ledger_trades_must_reconcile_with_realized_pnl(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg, clock_ms=lambda: 0)
+    _warm(svc)
+    _force_routes(monkeypatch, [_route()])
+    svc.step(_payload(), 2_000_000)
+    svc.close()
+    doc = json.loads(cfg.ledger_path.read_text(encoding="utf-8"))
+    doc["trades"] = []  # erase the trade but keep balances and realized consistent with each other
+    cfg.ledger_path.write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(ValueError, match="trades do not reconcile"):
+        LunaService(cfg, clock_ms=lambda: 0)
+
+
+def test_restart_refused_when_trades_exist_but_dedupe_state_is_missing(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg, clock_ms=lambda: 0)
+    _warm(svc)
+    _force_routes(monkeypatch, [_route()])
+    svc.step(_payload(), 2_000_000)
+    svc.close()
+    cfg.dedupe_path.unlink()
+    with pytest.raises(RuntimeError, match="dedupe state missing"):
+        LunaService(cfg, clock_ms=lambda: 0)
+
+
+def test_balance_below_min_entry_is_idle_not_a_crash(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg, clock_ms=lambda: 0)
+    _warm(svc)
+    monkeypatch.setattr(svc.ledger, "balance", lambda asset: D("1"))
+    seen = []
+    def fake_hunt(markets, books, constraints, feed_gate, *, now_ms, capital, min_entry, recorder=None, **kw):
+        seen.append(dict(capital))
+        return HuntReport(now_ms, (), {}, {})
+    monkeypatch.setattr(svc_mod, "run_paper_hunt", fake_hunt)
+    doc = svc.step(_payload(), 2_000_000)  # must not raise
+    assert doc["status"] == "running"
+    assert all("IRT" not in c for c in seen) or seen == []
+    svc.close()
+
+
+def test_replay_uses_each_record_time_as_the_clock(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg, clock_ms=lambda: 10**13)  # wall clock far from the recording
+    _force_routes(monkeypatch, [_route()])
+    records = [{"received_ms": 1_000_000 + i * 1000, "payload": _payload()} for i in range(4)]
+    docs = list(svc.replay(records))
+    rules = {d["rule"] for doc in docs for d in doc["last_snapshot"]["decisions"]}
+    assert rules == {"ALLOWED", "MARKET_COOLDOWN", "UNCHANGED_BOOK", "DEPTH_CONSUMED"} & rules
+    assert "STALE_AT_DECISION" not in rules
+    assert "ALLOWED" in rules
+    svc.close()
