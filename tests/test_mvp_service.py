@@ -191,7 +191,10 @@ def test_changed_book_allows_the_route_again(tmp_path, monkeypatch):
     _force_routes(monkeypatch, [_route(profit=D("5000"))])
     svc.step(_payload(), 2_000_000)
     moved = _payload()
-    moved["USDTIRT"] = {"bids": [["100000", "9"]], "asks": [["100100", "10"]]}  # one leg's size changed
+    # Every leg changed: a route with any unchanged, consumed leg stays blocked (depth model).
+    moved["USDTIRT"] = {"bids": [["100000", "9"]], "asks": [["100100", "10"]]}
+    moved["BTCIRT"] = {"bids": [["6000000000", "0.09"]], "asks": [["6000100000", "0.1"]]}
+    moved["BTCUSDT"] = {"bids": [["60000", "0.09"]], "asks": [["60001", "0.1"]]}
     svc.step(moved, 2_005_000)
     assert len(svc.ledger.trades) == 2
     svc.close()
@@ -207,4 +210,39 @@ def test_denied_route_is_rechecked_not_remembered(tmp_path, monkeypatch):
     cfg.kill_switch_path.unlink()
     svc.step(_payload(), 2_005_000)  # same books, kill switch now off: must be allowed
     assert len(svc.ledger.trades) == 1
+    svc.close()
+
+
+def test_overlapping_routes_do_not_book_the_same_market(tmp_path, monkeypatch):
+    """Depth model: two routes sharing a market in one snapshot cannot both be booked."""
+    svc = LunaService(_cfg(tmp_path))
+    _warm(svc)
+    a = _route(amount=D("1000000"), profit=D("5000"))
+    b = PricedRoute(route_id="R-other", origin="IRT", assets=("IRT", "BTC", "USDT", "IRT"), hop_count=3,
+                    markets=frozenset({"BTCIRT", "USDTIRT"}), best_amount=D("1000000"),
+                    final_amount=D("1005000"), net_profit=D("4000"), capacity=D("10000000"))
+    _force_routes(monkeypatch, [a, b])
+    svc.step(_payload(), 2_000_000)
+    assert len(svc.ledger.trades) == 1
+    rules = {d["route_id"]: d["rule"] for d in svc.state.last_report["decisions"]}
+    assert rules[b.route_id] == "DEPTH_CONSUMED"
+    svc.close()
+
+
+def test_consumed_market_frees_when_its_book_changes(tmp_path, monkeypatch):
+    svc = LunaService(_cfg(tmp_path))
+    _warm(svc)
+    _force_routes(monkeypatch, [_route(profit=D("5000"))])
+    svc.step(_payload(), 2_000_000)
+    blocked = _payload()
+    blocked["BTCUSDT"] = {"bids": [["60000", "0.2"]], "asks": [["60001", "0.1"]]}  # one leg moved
+    svc.step(blocked, 2_005_000)
+    assert len(svc.ledger.trades) == 1  # other legs unchanged, still consumed
+    moved = _payload()
+    moved["BTCUSDT"] = {"bids": [["60000", "0.2"]], "asks": [["60001", "0.1"]]}
+    moved["BTCIRT"] = {"bids": [["6000000000", "0.2"]], "asks": [["6000100000", "0.1"]]}
+    moved["USDTIRT"] = {"bids": [["100000", "9"]], "asks": [["100100", "10"]]}
+    _force_routes(monkeypatch, [_route(profit=D("5000"))])
+    svc.step(moved, 2_010_000)
+    assert len(svc.ledger.trades) == 2
     svc.close()

@@ -73,6 +73,11 @@ def _fingerprint(route: PricedRoute, books: dict) -> str | None:
     return repr(parts)
 
 
+def _book_fp(book) -> str:
+    return repr((tuple((str(l.price), str(l.quantity)) for l in book.bids),
+                 tuple((str(l.price), str(l.quantity)) for l in book.asks)))
+
+
 class LunaService:
     def __init__(
         self,
@@ -97,6 +102,11 @@ class LunaService:
         self.state = ServiceState()
         # route_id -> fingerprint of its books at the last snapshot it was seen in (bounded to the current snapshot).
         self._last_seen: dict[str, str] = {}
+        # market -> book fingerprint at which an applied route used it. A market used by an applied
+        # route is not reused by another route until its book content changes (conservative depth
+        # model: overlapping routes cannot both book the same visible depth).
+        self._consumed: dict[str, str] = {}
+        self._rule_totals: Counter = Counter()
         self._controls: dict[str, ControlConfig] = {
             "IRT": ControlConfig(cfg.max_cycle_loss_ratio, cfg.max_daily_loss_irt,
                                  cfg.max_consecutive_failures, str(cfg.kill_switch_path)),
@@ -144,6 +154,10 @@ class LunaService:
         today = {o: self._realized_today(o, received_ms) for o in ("IRT", "USDT")}
         kept: dict[str, str] = {}      # routes still applied at these books (skipped as unchanged)
         allowed_fp: dict[str, str] = {}  # routes allowed now, with their fingerprint
+        book_fps = {symbol: _book_fp(book) for symbol, book in books.items()}
+        # Consumption expires as soon as a market's book changes.
+        self._consumed = {m: fp for m, fp in self._consumed.items() if book_fps.get(m) == fp}
+        claimed: dict[str, str] = {}   # markets claimed by routes allowed earlier in this snapshot
         for route in report.routes:
             fingerprint = _fingerprint(route, books)
             if fingerprint is None:
@@ -159,6 +173,14 @@ class LunaService:
                                   "rule": "UNCHANGED_BOOK", "reason": "books unchanged since last applied",
                                   "net_profit": str(route.net_profit)})
                 continue
+            busy = [m for m in route.markets
+                    if m in self._consumed or m in claimed]
+            if busy:
+                decisions.append({"route_id": route.route_id, "origin": route.origin, "allowed": False,
+                                  "rule": "DEPTH_CONSUMED",
+                                  "reason": "a market is already used by an applied route: " + ",".join(sorted(busy)),
+                                  "net_profit": str(route.net_profit)})
+                continue
             controls = self._controls_for(route.origin, today[route.origin])
             decision = controls.gate(route.route_id, allocated_capital=route.best_amount,
                                      net_profit=route.net_profit)
@@ -168,6 +190,8 @@ class LunaService:
             if decision.allowed:
                 allowed.append(route)
                 allowed_fp[route.route_id] = fingerprint
+                for m in route.markets:
+                    claimed[m] = book_fps[m]
         applied = False
         ledger_error = None
         if allowed:
@@ -182,6 +206,9 @@ class LunaService:
         self._last_seen = dict(kept)
         if applied:
             self._last_seen.update(allowed_fp)
+            self._consumed.update(claimed)
+        for d in decisions:
+            self._rule_totals[d["rule"]] += 1
         self.state.last_received_ms = received_ms
         self.state.last_report = {
             "received_ms": received_ms,
@@ -245,6 +272,12 @@ class LunaService:
             "balances": {k: str(self.ledger.balance(k)) for k in ("IRT", "USDT")},
             "realized": {k: str(self.ledger.realized(k)) for k in ("IRT", "USDT")},
             "trades_total": len(self.ledger.trades),
+            "rule_totals": dict(self._rule_totals),
+            "snapshots_admitted": self.state.snapshots_admitted,
+            "daily_loss_remaining": {
+                "IRT": str(self.cfg.max_daily_loss_irt + min(Decimal("0"), self._realized_today("IRT", self._clock_ms()))),
+                "USDT": str(self.cfg.max_daily_loss_usdt + min(Decimal("0"), self._realized_today("USDT", self._clock_ms()))),
+            },
             "last_snapshot": self.state.last_report,
         }
         _atomic_json(self.cfg.status_path, doc)
