@@ -20,7 +20,7 @@ from luna.data_quality import MarketFeedGate
 from luna.discovery import PricedRoute
 from luna.hunt_session import HuntReport, OpportunityRecorder, run_paper_hunt
 from luna.paper_ledger import PaperLedger
-from luna.paper_config import HUNT_CAPITAL
+from luna.paper_config import HUNT_CAPITAL, HUNT_MAX_BOOK_AGE_MS
 from luna.risk_controls import AuditLog, ControlConfig, HaltStore
 from luna.mvp.config import MvpConfig
 from luna.mvp.feed import FeedError, books_from_poll, fetch_all, markets_for
@@ -84,12 +84,12 @@ class LunaService:
         cfg: MvpConfig,
         *,
         opener: Callable | None = None,
-        clock_ms: Callable[[], int] = _now_ms,
+        clock_ms: Callable[[], int] | None = None,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self.cfg = cfg
-        self._clock_ms = clock_ms
+        self._clock_ms = clock_ms if clock_ms is not None else (lambda: _now_ms())
         self._sleep = sleep
         cfg.state_dir.mkdir(parents=True, exist_ok=True)
         self.ledger = PaperLedger.load(cfg.ledger_path) if cfg.ledger_path.exists() else PaperLedger.fresh()
@@ -174,6 +174,10 @@ class LunaService:
             recorder=self.recorder,
         )
         self.state.snapshots_admitted += 1
+        # The hunt measures book age at the fetch time. The decision is made later (the hunt can take
+        # tens of seconds on a small host), so the age is checked again at decision time.
+        decision_ms = self._clock_ms()
+        stale_at_decision = decision_ms - received_ms > HUNT_MAX_BOOK_AGE_MS
         decisions = []
         allowed: list[PricedRoute] = []
         # Daily realized P&L per origin, computed once per snapshot (not once per route).
@@ -201,6 +205,12 @@ class LunaService:
                 # opportunity many times. Skip it until a leg's book changes.
                 decisions.append({"route_id": route.route_id, "origin": route.origin, "allowed": False,
                                   "rule": "UNCHANGED_BOOK", "reason": "books unchanged since last applied",
+                                  "net_profit": str(route.net_profit)})
+                continue
+            if stale_at_decision:
+                decisions.append({"route_id": route.route_id, "origin": route.origin, "allowed": False,
+                                  "rule": "STALE_AT_DECISION",
+                                  "reason": "books older than the age limit when the decision was made",
                                   "net_profit": str(route.net_profit)})
                 continue
             cooling = [m for m in route.markets

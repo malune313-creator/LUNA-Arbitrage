@@ -14,6 +14,13 @@ from luna.mvp.config import MvpConfig
 from luna.mvp.service import LunaService
 
 
+@pytest.fixture(autouse=True)
+def _pin_wall_clock(monkeypatch):
+    # Books are given fixed fetch times; the decision-time clock is pinned so the age check is
+    # deterministic in tests that do not inject their own clock.
+    monkeypatch.setattr(svc_mod, "_now_ms", lambda: 0)
+
+
 def _payload() -> dict:
     return {
         "status": "ok",
@@ -329,3 +336,33 @@ def test_restart_does_not_rebook_a_route_on_unchanged_books(tmp_path, monkeypatc
     assert rules == {"UNCHANGED_BOOK"}
     assert len(restarted.ledger.trades) == 1
     restarted.close()
+
+
+def test_books_too_old_at_decision_time_are_not_applied(tmp_path, monkeypatch):
+    # The fetch happened at 1_000_000 ms; the decision is made 31 s later (slow step on a small host).
+    # Books older than HUNT_MAX_BOOK_AGE_MS at decision time must not be applied.
+    now = {"ms": 0}
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg, clock_ms=lambda: now["ms"])
+    now["ms"] = 1_000_000
+    _warm(svc)
+    _force_routes(monkeypatch, [_route()])
+    now["ms"] = 1_010_000 + 31_000
+    doc = svc.step(_payload(), 1_010_000)
+    rules = {d["rule"] for d in doc["last_snapshot"]["decisions"]}
+    assert rules == {"STALE_AT_DECISION"}
+    assert svc.ledger.trades == []
+    svc.close()
+
+
+def test_fresh_books_at_decision_time_are_applied(tmp_path, monkeypatch):
+    now = {"ms": 0}
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg, clock_ms=lambda: now["ms"])
+    now["ms"] = 2_000_000
+    _warm(svc, start=1_900_000)
+    _force_routes(monkeypatch, [_route()])
+    now["ms"] = 2_000_000 + 5_000
+    svc.step(_payload(), 2_000_000)
+    assert len(svc.ledger.trades) == 1
+    svc.close()
