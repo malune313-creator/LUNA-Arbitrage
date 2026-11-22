@@ -62,8 +62,11 @@ def parse_nobitex_options(
                 and asset_option_codes.get(quote, quote.lower()).upper() in active_set
             ),
             fee_rate=None,
-            price_tick=_decimal_field(price,symbol,"price precision"),
-            quantity_step=_decimal_field(amount,symbol,"amount precision"),
+            # Precisions are decimal-place counts, not tick or step sizes; they are never promoted.
+            price_tick=None,
+            quantity_step=None,
+            price_precision=_decimal_field(price,symbol,"price precision"),
+            amount_precision=_decimal_field(amount,symbol,"amount precision"),
             min_quantity=None,
             min_notional=min_notional,
             source="Nobitex GET /v2/options; market pair mapping supplied explicitly",

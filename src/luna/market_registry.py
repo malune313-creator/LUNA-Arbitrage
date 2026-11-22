@@ -22,6 +22,9 @@ class MarketMetadata:
     min_quantity: Decimal | None
     min_notional: Decimal | None
     source: str
+    # Decimal places published by the exchange. These are NOT tick or step sizes.
+    price_precision: Decimal | None = None
+    amount_precision: Decimal | None = None
 
     def __post_init__(self) -> None:
         if not self.symbol or not self.base_asset or not self.quote_asset:

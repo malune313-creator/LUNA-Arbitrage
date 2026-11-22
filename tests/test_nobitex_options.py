@@ -13,8 +13,9 @@ def test_options_metadata_is_normalized_without_guessing_fees_or_min_quantity():
   {"BTCIRT":("BTC","IRT"),"BTCUSDT":("BTC","USDT")},
   {"BTC":"btc","IRT":"rls","USDT":"usdt"})
  irr=registry.get("BTCIRT")
- assert irr.price_tick==Decimal("10")
- assert irr.quantity_step==Decimal("0.000001")
+ assert irr.price_precision==Decimal("10")
+ assert irr.amount_precision==Decimal("0.000001")
+ assert irr.price_tick is None and irr.quantity_step is None  # precision is never a tick or step
  assert irr.min_notional==Decimal("3000000")
  assert irr.fee_rate is None and irr.min_quantity is None
  assert registry.eligible()==()
