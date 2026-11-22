@@ -73,6 +73,19 @@ def _fingerprint(route: PricedRoute, books: dict) -> str | None:
     return repr(parts)
 
 
+def _ref_summary(book, now_ms: int) -> dict | None:
+    """Diagnostic only: status, age and top of book of the USDTIRT reference that gates every route."""
+    if book is None:
+        return None
+    return {
+        "status": book.status.name,
+        "age_ms": now_ms - book.received_timestamp_ms,
+        "bids": len(book.bids), "asks": len(book.asks),
+        "best_bid": str(book.bids[0].price) if book.bids else None,
+        "best_ask": str(book.asks[0].price) if book.asks else None,
+    }
+
+
 def _book_fp(book) -> str:
     return repr((tuple((str(l.price), str(l.quantity)) for l in book.bids),
                  tuple((str(l.price), str(l.quantity)) for l in book.asks)))
@@ -278,6 +291,8 @@ class LunaService:
             "gate": dict(Counter(report.gate_rejections.values())),
             "diag": dict(report.diagnostics),
             "markets": len(markets), "books": len(books),
+            "book_status": dict(Counter(str(b.status.name) for b in books.values())),
+            "ref_usdtirt": _ref_summary(books.get("USDTIRT"), received_ms),
         }, sort_keys=True, default=str), flush=True)
         self.state.last_report = {
             "received_ms": received_ms,
