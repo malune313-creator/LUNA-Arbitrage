@@ -300,6 +300,19 @@ def discover(
         if guard_on and reference_problem is not None:
             rejections.append(Rejection(cycle.route_id, cycle.origin, reference_problem[0], reference_problem[1]))
             continue
+        if guard_on and cycle.origin in config.size_bounds:
+            # Cheap lossless pre-filter first (same test _price_sized applies): a cycle that cannot be
+            # profitable is rejected before the costlier cross-rate guard runs. Routes are unchanged;
+            # only the reason code of a cycle that fails both checks can differ.
+            product = top_of_book_product(cycle, permitted, books)
+            if product is None:
+                rejections.append(Rejection(cycle.route_id, cycle.origin, "INVALID_ROUTE",
+                                            "missing market metadata, order book, or an empty side"))
+                continue
+            if product <= ZERO or product <= Decimal("1"):
+                rejections.append(Rejection(cycle.route_id, cycle.origin, "NEGATIVE_NET_PROFIT",
+                                            "best-price product after fees is not above 1"))
+                continue
         if guard_on:
             reason = cross_rate_check(cycle, permitted, books, config.max_cross_deviation,
                                       max_spread=config.max_spread)
