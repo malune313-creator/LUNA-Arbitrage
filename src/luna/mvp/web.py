@@ -99,7 +99,7 @@ svg { width:100%; height:150px; display:block; }
     <div><div class="label">Markets / books</div><div class="kpi" id="mk">-</div></div>
     <div><div class="label">Routes found / allowed</div><div class="kpi" id="rt">-</div></div>
     <div><div class="label">Applied to ledger</div><div class="kpi" id="applied">-</div></div>
-    <div><div class="label">Snapshot time (UTC)</div><div class="kpi" id="snaptime">-</div></div>
+    <div><div class="label">Snapshot time (Tehran)</div><div class="kpi" id="snaptime">-</div></div>
   </div>
   <p class="note" id="ledgererr"></p>
   <h2 style="margin-top:14px">Gate rejections</h2>
@@ -114,7 +114,7 @@ svg { width:100%; height:150px; display:block; }
     <button type="button" data-f="IRT" aria-pressed="false">IRT</button>
     <button type="button" data-f="USDT" aria-pressed="false">USDT</button>
   </div>
-  <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Time (UTC)</th><th>Origin</th><th class="num">Amount</th><th class="num">Net profit</th><th class="num">Balance after</th><th>Route</th></tr></thead><tbody id="tr"></tbody></table></div>
+  <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Time (Tehran)</th><th>Origin</th><th class="num">Amount</th><th class="num">Net profit</th><th class="num">Balance after</th><th>Route</th></tr></thead><tbody id="tr"></tbody></table></div>
 </section>
 
 <p class="note">Read-only view. No keys, no orders. Fee and constraints are UNVERIFIED placeholders.</p>
@@ -142,7 +142,16 @@ svg { width:100%; height:150px; display:block; }
   function el(id) { return document.getElementById(id); }
   function txt(id, v, cls) { var n = el(id); n.textContent = v == null ? "-" : String(v); n.className = (n.className.split(" ").filter(function(c){return c==="kpi"||c==="badge"||c==="label"||c==="irt"||c==="usdt";}).join(" ") + " " + (cls || "")).trim(); }
   function note(id, v) { el(id).textContent = v == null ? "" : String(v); }
-  function utc(ms) { try { return new Date(Number(ms)).toISOString().replace("T", " ").slice(0, 19); } catch (e) { return "-"; } }
+  // Times are shown in Iran time (Asia/Tehran, UTC+03:30; no DST since 2022).
+  function tehran(ms) {
+    try {
+      var parts = {};
+      new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+        .formatToParts(new Date(Number(ms))).forEach(function (x) { parts[x.type] = x.value; });
+      return parts.year + "-" + parts.month + "-" + parts.day + " " + parts.hour + ":" + parts.minute + ":" + parts.second;
+    } catch (e) { return "-"; }
+  }
   function num(v) { return v == null ? "" : String(v); }
   function cell(text, cls) { var td = document.createElement("td"); if (cls) td.className = cls; td.textContent = text == null ? "" : String(text); return td; }
   function row(cells) { var tr = document.createElement("tr"); cells.forEach(function (c) { tr.appendChild(c); }); return tr; }
@@ -192,7 +201,7 @@ svg { width:100%; height:150px; display:block; }
     txt("mk", (snap.markets == null ? "-" : snap.markets) + " / " + (snap.books == null ? "-" : snap.books));
     txt("rt", (snap.routes_found == null ? "-" : snap.routes_found) + " / " + (snap.routes_allowed == null ? "-" : snap.routes_allowed));
     txt("applied", snap.applied == null ? "-" : (snap.applied ? "yes" : "no"), snap.applied ? "ok" : "");
-    txt("snaptime", snap.received_ms ? utc(snap.received_ms) : "-");
+    txt("snaptime", snap.received_ms ? tehran(snap.received_ms) : "-");
     note("ledgererr", snap.ledger_error ? "Ledger rejected the plan: " + snap.ledger_error : "");
     var gt = el("gates"); gt.textContent = "";
     Object.keys(snap.gate_rejections || {}).forEach(function (k) { gt.appendChild(row([cell(k, "wrap"), cell(snap.gate_rejections[k], "num")])); });
@@ -208,7 +217,7 @@ svg { width:100%; height:150px; display:block; }
     var tb = el("tr"); tb.textContent = "";
     var list = (LAST.trades || []).filter(function (t) { return FILTER === "ALL" || t.origin === FILTER; }).slice().reverse();
     list.forEach(function (t) {
-      tb.appendChild(row([cell(utc(t.ts)), cell(t.origin, t.origin === "IRT" ? "irt" : "usdt"), cell(t.amount, "num"), cell(t.net_profit, "num"), cell(t.balance_after, "num"), cell(t.route_id, "wrap")]));
+      tb.appendChild(row([cell(tehran(t.ts)), cell(t.origin, t.origin === "IRT" ? "irt" : "usdt"), cell(t.amount, "num"), cell(t.net_profit, "num"), cell(t.balance_after, "num"), cell(t.route_id, "wrap")]));
     });
     if (!tb.childNodes.length) tb.appendChild(row([cell("no paper trades for this filter yet")]));
     renderChart(LAST.trades || []);
