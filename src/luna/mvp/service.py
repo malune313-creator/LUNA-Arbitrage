@@ -288,7 +288,7 @@ class LunaService:
             "received_ms": received_ms, "routes_found": len(report.routes), "allowed": len(allowed),
             "allowed_net_sum": str(allowed_net), "applied": applied,
             "rules": dict(Counter(d["rule"] for d in decisions)),
-            "gate": dict(Counter(report.gate_rejections.values())),
+            "gate": dict(Counter(str(v).split(":")[0] for v in report.gate_rejections.values())),
             "diag": dict(report.diagnostics),
             "markets": len(markets), "books": len(books),
             "book_status": dict(Counter(str(b.status.name) for b in books.values())),
