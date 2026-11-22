@@ -276,6 +276,7 @@ class LunaService:
     # ---- feed poll -----------------------------------------------------------
     def poll(self) -> dict:
         self.state.polls += 1
+        started = time.monotonic()
         try:
             payload, received = fetch_all(
                 base_url=self.cfg.base_url, budget=self.budget, clock_ms=self._clock_ms,
@@ -284,11 +285,14 @@ class LunaService:
         except FeedError as exc:
             self.state.consecutive_failures += 1
             self.state.last_error = str(exc)
+            # One line per poll: fetch time from this host (latency evidence, read from platform logs).
+            print(f"poll failed fetch_ms={int((time.monotonic() - started) * 1000)} reason={exc}", flush=True)
             if self.state.consecutive_failures >= self.cfg.max_consecutive_failures:
                 self.halts.halt(f"feed failures in a row: {self.state.consecutive_failures}")
             return self._publish_status()
         self.state.consecutive_failures = 0
         self.state.last_error = None
+        print(f"poll ok fetch_ms={int((time.monotonic() - started) * 1000)} received_ms={received}", flush=True)
         return self.step(payload, received)
 
     def replay(self, records: Iterable[dict]) -> Iterator[dict]:
