@@ -269,6 +269,13 @@ class LunaService:
         for d in decisions:
             self._rule_totals[d["rule"]] += 1
         self.state.last_received_ms = received_ms
+        # One evidence line per snapshot, readable from platform logs: what was found and decided.
+        allowed_net = sum((r.net_profit for r in allowed), Decimal("0"))
+        print("snapshot " + json.dumps({
+            "received_ms": received_ms, "routes_found": len(report.routes), "allowed": len(allowed),
+            "allowed_net_sum": str(allowed_net), "applied": applied,
+            "rules": dict(Counter(d["rule"] for d in decisions)),
+        }, sort_keys=True), flush=True)
         self.state.last_report = {
             "received_ms": received_ms,
             "markets": len(markets),
