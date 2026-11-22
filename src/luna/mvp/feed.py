@@ -12,7 +12,7 @@ from luna.cycle_pricing import MarketSpec
 from luna.market_constraints import MarketConstraints
 from luna.orderbook import OrderBook, books_from_all_payload
 from luna.recorder import PATH
-from luna.replay import _split, _markets_and_constraints  # noqa: F401 (same project; placeholders UNVERIFIED)
+from luna.replay import _split
 from luna.request_budget import RequestBudgetExceeded, SlidingWindowRequestBudget
 
 
@@ -54,18 +54,24 @@ def books_from_poll(payload: dict, received_ms: int) -> dict[str, OrderBook]:
 
 
 def markets_for(
-    books: dict[str, OrderBook], fee_rate: Decimal
+    books: dict[str, OrderBook], fee_irt: Decimal, fee_usdt: Decimal
 ) -> tuple[dict[str, MarketSpec], dict[str, MarketConstraints]]:
-    """Markets for symbols whose quote asset is known. Unknown quotes are dropped, not fatal.
+    """Markets for symbols whose quote asset is IRT or USDT. Other quotes are dropped, not fatal.
 
-    Constraints are UNVERIFIED placeholders (S7); the dashboard labels them.
+    Each market takes the taker fee of its quote hub. Constraints are UNVERIFIED placeholders (S7);
+    the dashboard labels them.
     """
-    known: dict[str, OrderBook] = {}
+    fee_by_quote = {"IRT": fee_irt, "USDT": fee_usdt}
+    markets: dict[str, MarketSpec] = {}
+    constraints: dict[str, MarketConstraints] = {}
+    rule = MarketConstraints(Decimal("0.00000001"), Decimal("0.00000001"), Decimal("0"), Decimal("0"))  # UNVERIFIED placeholder
     for symbol, book in books.items():
         try:
-            _split(symbol)
+            base, quote = _split(symbol)
         except ValueError:
             continue
-        known[symbol] = book
-    markets, constraints = _markets_and_constraints(known, fee_rate)
-    return dict(markets), dict(constraints)
+        if quote not in fee_by_quote:
+            continue
+        markets[symbol] = MarketSpec(symbol, base, quote, fee_by_quote[quote])
+        constraints[symbol] = rule
+    return markets, constraints

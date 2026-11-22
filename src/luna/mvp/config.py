@@ -46,7 +46,10 @@ class MvpConfig:
     poll_seconds: Decimal = Decimal("5")
     base_url: str = BASE_URL
     allow_http: bool = False
-    fee_rate: Decimal = Decimal("0.001")                  # UNVERIFIED placeholder (S7)
+    # Official Nobitex taker fee, base 30-day tier (nobitex.ir/pricing, read 2026-11-22). Arbitrage
+    # always takes liquidity, so the taker rate applies to every leg. Higher VIP tiers need volume we do not have.
+    fee_taker_irt: Decimal = Decimal("0.0025")            # 0.25% on rial (toman) markets
+    fee_taker_usdt: Decimal = Decimal("0.0013")           # 0.13% on USDT markets
     min_entry_irt: Decimal = MIN_ENTRY["IRT"]             # rial
     min_entry_usdt: Decimal = MIN_ENTRY["USDT"]
     max_cycle_loss_ratio: Decimal = Decimal("0.005")      # proposal, per cycle, of allocated capital
@@ -67,8 +70,9 @@ class MvpConfig:
             raise ConfigError("LUNA_POLL_SECONDS must be at least 1")
         if not self.base_url.startswith("https://") and not self.allow_http:
             raise ConfigError("LUNA_BASE_URL must be https (LUNA_ALLOW_HTTP=1 only for local tests)")
-        if not (Decimal("0") <= self.fee_rate < Decimal("1")):
-            raise ConfigError("LUNA_FEE_RATE must be in [0, 1)")
+        for name in ("fee_taker_irt", "fee_taker_usdt"):
+            if not (Decimal("0") <= getattr(self, name) < Decimal("1")):
+                raise ConfigError(f"{name} must be in [0, 1)")
         for name in ("min_entry_irt", "min_entry_usdt", "max_cycle_loss_ratio",
                      "max_daily_loss_irt", "max_daily_loss_usdt"):
             if getattr(self, name) <= 0:
@@ -103,7 +107,8 @@ class MvpConfig:
             poll_seconds=_dec(env, "LUNA_POLL_SECONDS", "5"),
             base_url=env.get("LUNA_BASE_URL", BASE_URL),
             allow_http=env.get("LUNA_ALLOW_HTTP", "0") == "1",
-            fee_rate=_dec(env, "LUNA_FEE_RATE", "0.001"),
+            fee_taker_irt=_dec(env, "LUNA_FEE_TAKER_IRT", "0.0025"),
+            fee_taker_usdt=_dec(env, "LUNA_FEE_TAKER_USDT", "0.0013"),
             max_cycle_loss_ratio=_dec(env, "LUNA_MAX_CYCLE_LOSS_RATIO", "0.005"),
             max_daily_loss_irt=_dec(env, "LUNA_MAX_DAILY_LOSS_IRT", "1000000"),
             max_daily_loss_usdt=_dec(env, "LUNA_MAX_DAILY_LOSS_USDT", "1"),

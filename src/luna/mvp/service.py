@@ -29,7 +29,7 @@ from luna.request_budget import RequestBudgetPolicy, SlidingWindowRequestBudget
 
 LABELS = {
     "mode": "PAPER ONLY",
-    "fee": "UNVERIFIED placeholder (S7)",
+    "fee": "official taker fee, base tier (nobitex.ir/pricing, 2026-11-22); VIP tiers not applied",
     "constraints": "UNVERIFIED placeholder (S7)",
     "evidence": "single 5.5-minute recording; replay trades are NOT profit evidence",
 }
@@ -225,7 +225,7 @@ class LunaService:
     def step(self, payload: dict, received_ms: int) -> dict:
         books = books_from_poll(payload, received_ms)
         self.gate.observe(books, received_ms)
-        markets, constraints = markets_for(books, self.cfg.fee_rate)
+        markets, constraints = markets_for(books, self.cfg.fee_taker_irt, self.cfg.fee_taker_usdt)
         # Depth records of a level that is no longer in the book are cleared (the level was replaced).
         for symbol in list(self._level_used):
             book = books.get(symbol)
