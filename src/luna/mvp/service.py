@@ -275,7 +275,10 @@ class LunaService:
             "received_ms": received_ms, "routes_found": len(report.routes), "allowed": len(allowed),
             "allowed_net_sum": str(allowed_net), "applied": applied,
             "rules": dict(Counter(d["rule"] for d in decisions)),
-        }, sort_keys=True), flush=True)
+            "gate": dict(Counter(report.gate_rejections.values())),
+            "diag": dict(report.diagnostics),
+            "markets": len(markets), "books": len(books),
+        }, sort_keys=True, default=str), flush=True)
         self.state.last_report = {
             "received_ms": received_ms,
             "markets": len(markets),
