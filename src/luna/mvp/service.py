@@ -292,8 +292,12 @@ class LunaService:
             return self._publish_status()
         self.state.consecutive_failures = 0
         self.state.last_error = None
-        print(f"poll ok fetch_ms={int((time.monotonic() - started) * 1000)} received_ms={received}", flush=True)
-        return self.step(payload, received)
+        fetch_ms = int((time.monotonic() - started) * 1000)
+        step_started = time.monotonic()
+        doc = self.step(payload, received)
+        print(f"poll ok fetch_ms={fetch_ms} step_ms={int((time.monotonic() - step_started) * 1000)} "
+              f"received_ms={received}", flush=True)
+        return doc
 
     def replay(self, records: Iterable[dict]) -> Iterator[dict]:
         """Feed recorded lines ({received_ms, payload}) through the same step() path."""
