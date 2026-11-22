@@ -47,11 +47,22 @@ class ControlDecision:
     reason: str
 
 
-class AuditLog:
-    """Append-only JSON Lines. Never writes secrets; callers pass only decision data."""
+def rotate_if_over(path: Path, max_bytes: int | None) -> None:
+    """Keep one previous file (<name>.1) once path reaches max_bytes. None means no cap."""
+    if max_bytes is None or not path.exists() or path.stat().st_size < max_bytes:
+        return
+    os.replace(path, path.with_name(path.name + ".1"))
 
-    def __init__(self, path: str | Path) -> None:
+
+class AuditLog:
+    """Append-only JSON Lines. Never writes secrets; callers pass only decision data.
+
+    max_bytes caps the live file; the previous file is kept as <name>.1 (older rotations are dropped).
+    """
+
+    def __init__(self, path: str | Path, *, max_bytes: int | None = None) -> None:
         self._path = Path(path)
+        self._max_bytes = max_bytes
 
     def write(self, cycle_id: str, decision: ControlDecision, inputs: Mapping[str, Any]) -> None:
         record = {
@@ -63,6 +74,7 @@ class AuditLog:
             "inputs": {k: str(v) for k, v in inputs.items()},
         }
         self._path.parent.mkdir(parents=True, exist_ok=True)
+        rotate_if_over(self._path, self._max_bytes)
         with self._path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
             fh.flush()

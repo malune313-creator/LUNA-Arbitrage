@@ -17,6 +17,7 @@ from luna.hunter import hunt_opportunities
 from luna.paper_config import HUNT_MAX_BOOK_AGE_MS
 from luna.market_constraints import MarketConstraints
 from luna.orderbook import OrderBook
+from luna.risk_controls import rotate_if_over
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,9 +31,10 @@ class HuntReport:
 class OpportunityRecorder:
     """Append-only JSON Lines record: one line per snapshot."""
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, *, max_bytes: int | None = None) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._max_bytes = max_bytes
 
     def write(self, report: HuntReport) -> None:
         line = {
@@ -52,6 +54,7 @@ class OpportunityRecorder:
             "gate_rejected": len(report.gate_rejections),
             "diagnostics": dict(report.diagnostics),
         }
+        rotate_if_over(self.path, self._max_bytes)
         with self.path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(line, sort_keys=True) + "\n")
 

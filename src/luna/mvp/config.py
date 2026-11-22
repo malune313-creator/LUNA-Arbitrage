@@ -49,6 +49,7 @@ class MvpConfig:
     max_trade_usdt: Decimal = Decimal("10")               # USDT per trade (NEXUS proposal: 10% of start)
     market_cooldown_seconds: Decimal = Decimal("300")     # no reuse of a market for this long after a trade
     max_silence_ms: int = 30_000                          # feed liveness per market
+    log_max_bytes: int = 20_000_000                       # per live log file; one rotation kept
     dashboard_host: str = "127.0.0.1"
     dashboard_port: int = 8080
     dashboard_token: str | None = None                   # required when bound beyond loopback
@@ -75,6 +76,8 @@ class MvpConfig:
             raise ConfigError("LUNA_MARKET_COOLDOWN_SECONDS must be >= 0")
         if self.max_consecutive_failures < 1:
             raise ConfigError("LUNA_MAX_CONSECUTIVE_FAILURES must be at least 1")
+        if self.log_max_bytes < 1_000:
+            raise ConfigError("LUNA_LOG_MAX_BYTES must be at least 1000")
         if self.max_silence_ms < 1:
             raise ConfigError("max_silence_ms must be positive")
         if not (0 <= self.dashboard_port <= 65535):
@@ -100,6 +103,7 @@ class MvpConfig:
             max_trade_irt=_dec(env, "LUNA_MAX_TRADE_IRT", "10000000"),
             max_trade_usdt=_dec(env, "LUNA_MAX_TRADE_USDT", "10"),
             market_cooldown_seconds=_dec(env, "LUNA_MARKET_COOLDOWN_SECONDS", "300"),
+            log_max_bytes=int(env.get("LUNA_LOG_MAX_BYTES", "20000000")),
             dashboard_host=env.get("LUNA_DASHBOARD_HOST", "127.0.0.1"),
             dashboard_port=int(env.get("LUNA_DASHBOARD_PORT", "8080")),
             dashboard_token=(env.get("LUNA_DASHBOARD_TOKEN") or None),
@@ -113,6 +117,8 @@ class MvpConfig:
     def records_path(self) -> Path: return self.state_dir / "opportunities.jsonl"
     @property
     def audit_path(self) -> Path: return self.state_dir / "audit.jsonl"
+    @property
+    def dedupe_path(self) -> Path: return self.state_dir / "dedupe.json"
     @property
     def halts_path(self) -> Path: return self.state_dir / "halts.sqlite"
     @property

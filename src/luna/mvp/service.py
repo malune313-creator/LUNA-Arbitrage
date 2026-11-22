@@ -95,8 +95,8 @@ class LunaService:
         self.ledger = PaperLedger.load(cfg.ledger_path) if cfg.ledger_path.exists() else PaperLedger.fresh()
         self.gate = MarketFeedGate(max_silence_ms=cfg.max_silence_ms)
         self.halts = HaltStore(cfg.halts_path)
-        self.audit = AuditLog(cfg.audit_path)
-        self.recorder = OpportunityRecorder(cfg.records_path)
+        self.audit = AuditLog(cfg.audit_path, max_bytes=cfg.log_max_bytes)
+        self.recorder = OpportunityRecorder(cfg.records_path, max_bytes=cfg.log_max_bytes)
         self.budget = SlidingWindowRequestBudget(RequestBudgetPolicy(300, 60.0), monotonic)
         self._opener = opener
         self.state = ServiceState()
@@ -107,6 +107,7 @@ class LunaService:
         # model: overlapping routes cannot both book the same visible depth).
         self._consumed: dict[str, str] = {}
         self._cooldown: dict[str, int] = {}  # market -> ms until which it may not be reused
+        self._load_dedupe()
         self._rule_totals: Counter = Counter()
         self._controls: dict[str, ControlConfig] = {
             "IRT": ControlConfig(cfg.max_cycle_loss_ratio, cfg.max_daily_loss_irt,
@@ -133,6 +134,28 @@ class LunaService:
             consecutive_failures=self.state.consecutive_failures,
         )
 
+    # Dedupe memory survives a restart (on a persistent disk), so a restart does not book an
+    # opportunity again on the same unchanged books. Written atomically after each snapshot.
+    def _load_dedupe(self) -> None:
+        path = self.cfg.dedupe_path
+        if not path.exists():
+            return
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            self._last_seen = {str(k): str(v) for k, v in doc["last_seen"].items()}
+            self._consumed = {str(k): str(v) for k, v in doc["consumed"].items()}
+            self._cooldown = {str(k): int(v) for k, v in doc["cooldown"].items()}
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            # Fail closed: an unreadable memory means markets are treated as recently used.
+            raise RuntimeError(f"dedupe state unreadable, refusing to start: {path}") from exc
+
+    def _save_dedupe(self) -> None:
+        _atomic_json(self.cfg.dedupe_path, {
+            "last_seen": self._last_seen,
+            "consumed": self._consumed,
+            "cooldown": self._cooldown,
+        })
+
     def kill_switch_on(self) -> bool:
         return self.cfg.kill_switch_path.exists()
 
@@ -155,6 +178,7 @@ class LunaService:
         allowed: list[PricedRoute] = []
         # Daily realized P&L per origin, computed once per snapshot (not once per route).
         today = {o: self._realized_today(o, received_ms) for o in ("IRT", "USDT")}
+        # Losses planned earlier in this same plan count against the daily limit too.
         kept: dict[str, str] = {}      # routes still applied at these books (skipped as unchanged)
         allowed_fp: dict[str, str] = {}  # routes allowed now, with their fingerprint
         book_fps = {symbol: _book_fp(book) for symbol, book in books.items()}
@@ -195,6 +219,13 @@ class LunaService:
                                   "reason": "a market is already used by an applied route: " + ",".join(sorted(busy)),
                                   "net_profit": str(route.net_profit)})
                 continue
+            limit = self._controls[route.origin].max_daily_loss
+            if route.net_profit < 0 and today[route.origin] + route.net_profit <= -limit:
+                decisions.append({"route_id": route.route_id, "origin": route.origin, "allowed": False,
+                                  "rule": "DAILY_LOSS_PLANNED",
+                                  "reason": "planned losses in this snapshot would reach the daily limit",
+                                  "net_profit": str(route.net_profit)})
+                continue
             controls = self._controls_for(route.origin, today[route.origin])
             decision = controls.gate(route.route_id, allocated_capital=route.best_amount,
                                      net_profit=route.net_profit)
@@ -203,6 +234,7 @@ class LunaService:
                               "reason": decision.reason, "net_profit": str(route.net_profit)})
             if decision.allowed:
                 allowed.append(route)
+                today[route.origin] += route.net_profit
                 allowed_fp[route.route_id] = fingerprint
                 for m in route.markets:
                     claimed[m] = book_fps[m]
@@ -223,6 +255,7 @@ class LunaService:
             self._last_seen.update(allowed_fp)
             self._consumed.update(claimed)
             self._cooldown.update(cool_claim)
+        self._save_dedupe()
         for d in decisions:
             self._rule_totals[d["rule"]] += 1
         self.state.last_received_ms = received_ms

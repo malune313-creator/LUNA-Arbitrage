@@ -281,3 +281,51 @@ def test_market_cooldown_blocks_reuse_then_expires(tmp_path, monkeypatch):
     svc.step(later, 2_000_000 + 301_000)  # after cooldown
     assert len(svc.ledger.trades) == 2
     svc.close()
+
+
+def _payload_eth() -> dict:
+    p = _payload()
+    p["ETHIRT"] = {"bids": [["300000000", "1"]], "asks": [["300100000", "1"]]}
+    p["ETHUSDT"] = {"bids": [["3000", "1"]], "asks": [["3001", "1"]]}
+    p["ETHBTC"] = {"bids": [["0.05", "1"]], "asks": [["0.0501", "1"]]}
+    return p
+
+
+def _eth_route(net: D) -> PricedRoute:
+    return PricedRoute(
+        route_id="R-ETH", origin="IRT", assets=("IRT", "ETH", "BTC", "IRT"),
+        hop_count=3, markets=frozenset({"ETHIRT", "ETHUSDT", "ETHBTC"}), best_amount=D("1000000"),
+        final_amount=D("1000000") + net, net_profit=net, capacity=D("10000000"),
+    )
+
+
+def test_daily_loss_counts_losses_already_planned_in_the_same_snapshot(tmp_path, monkeypatch):
+    # Each route is within the per-cycle limit (5,000 rial on 1,000,000), but together they
+    # exceed the daily limit of 5,000 rial. The second route must be denied.
+    cfg = _cfg(tmp_path, max_daily_loss_irt=D("5000"), market_cooldown_seconds=D("0"))
+    svc = LunaService(cfg)
+    for i in range(4):
+        svc.step(_payload_eth(), 1_000_000 + i * 1000)
+    _force_routes(monkeypatch, [_route(profit=D("-4000")), _eth_route(D("-4000"))])
+    doc = svc.step(_payload_eth(), 2_000_000)
+    rules = {d["route_id"]: d["rule"] for d in doc["last_snapshot"]["decisions"]}
+    assert rules[_route(profit=D("-4000")).route_id] == "ALLOWED"
+    assert rules["R-ETH"] == "DAILY_LOSS_PLANNED"
+    assert len(svc.ledger.trades) == 1
+    svc.close()
+
+
+def test_restart_does_not_rebook_a_route_on_unchanged_books(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg)
+    _warm(svc)
+    _force_routes(monkeypatch, [_route()])
+    svc.step(_payload(), 2_000_000)
+    assert len(svc.ledger.trades) == 1
+    svc.close()
+    restarted = LunaService(cfg)  # same state directory, same books
+    doc = restarted.step(_payload(), 3_000_000)
+    rules = {d["rule"] for d in doc["last_snapshot"]["decisions"]}
+    assert rules == {"UNCHANGED_BOOK"}
+    assert len(restarted.ledger.trades) == 1
+    restarted.close()
