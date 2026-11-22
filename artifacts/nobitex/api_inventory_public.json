@@ -1,0 +1,150 @@
+{
+  "schema_version": "1.0",
+  "exchange": "NOBITEX",
+  "scope": "public, spot, read-only",
+  "generated_at": "2026-11-22T13:38:09Z",
+  "source_revision": "d5330f026fda422f4f7c4ac3b8f1c8e9be3ee681",
+  "not_in_snapshot": [
+    "/v2/depth and /v2/trades are documented; no evidence of v1 or other market endpoints in this snapshot"
+  ],
+  "endpoints": [
+    {
+      "id": "options",
+      "method": "GET",
+      "endpoint": "/v2/options",
+      "access": "public",
+      "auth": "none",
+      "params": [],
+      "response": "keys: nobitex (system config: minOrders, amountPrecisions, pricePrecisions, activeCurrencies, ...), coins (per-coin and per-network settings)",
+      "rate_limit": "NOT_DOCUMENTED",
+      "luna_use": "market precision and minimum order values; NOT tick/step",
+      "doc_status": "OFFICIAL_DOCUMENTED",
+      "source": "github.com/nobitex/docs-api (local clone, rev d5330f026fda422f4f7c4ac3b8f1c8e9be3ee681) source/includes/_other.md",
+      "live": {
+        "attempted_at": "2026-11-22T13:38:09Z",
+        "result": "BLOCKED_BY_EGRESS_PROXY",
+        "detail": "CONNECT tunnel to apiv2.nobitex.ir failed with HTTP 403 from the sandbox proxy; not bypassed"
+      }
+    },
+    {
+      "id": "orderbook_symbol",
+      "method": "GET",
+      "endpoint": "/v3/orderbook/{SYMBOL}",
+      "access": "public",
+      "auth": "none",
+      "params": [
+        "SYMBOL"
+      ],
+      "response": "status, lastUpdate (ms), lastTradePrice, bids/asks [price,qty] strings",
+      "rate_limit": "300/min",
+      "luna_use": "REST snapshot per market (also WS bootstrap)",
+      "doc_status": "OFFICIAL_DOCUMENTED",
+      "source": "github.com/nobitex/docs-api (local clone, rev d5330f026fda422f4f7c4ac3b8f1c8e9be3ee681) source/includes/_market_data.md:33",
+      "live": "NOT_RUN (see options block)"
+    },
+    {
+      "id": "orderbook_all",
+      "method": "GET",
+      "endpoint": "/v3/orderbook/all",
+      "access": "public",
+      "auth": "none",
+      "params": [],
+      "response": "map symbol -> {bids, asks}; sample response documented",
+      "rate_limit": "NOT_DOCUMENTED",
+      "luna_use": "single-request poll of all markets (MVP feed)",
+      "doc_status": "OFFICIAL_DOCUMENTED (example only, no rate limit stated)",
+      "source": "github.com/nobitex/docs-api (local clone, rev d5330f026fda422f4f7c4ac3b8f1c8e9be3ee681) source/includes/_market_data.md:52",
+      "live": "NOT_RUN (see options block)"
+    },
+    {
+      "id": "depth_symbol",
+      "method": "GET",
+      "endpoint": "/v2/depth/{SYMBOL}",
+      "access": "public",
+      "auth": "none",
+      "params": [
+        "SYMBOL"
+      ],
+      "response": "order-book depth (structure to be compared with v3)",
+      "rate_limit": "300/min",
+      "luna_use": "candidate alternative; not used",
+      "doc_status": "OFFICIAL_DOCUMENTED",
+      "source": "github.com/nobitex/docs-api (local clone, rev d5330f026fda422f4f7c4ac3b8f1c8e9be3ee681) source/includes/_market_data.md:132",
+      "live": "NOT_RUN"
+    },
+    {
+      "id": "trades_symbol",
+      "method": "GET",
+      "endpoint": "/v2/trades/{SYMBOL}",
+      "access": "public",
+      "auth": "none",
+      "params": [
+        "SYMBOL"
+      ],
+      "response": "recent trades (time, price, volume, type)",
+      "rate_limit": "60/min",
+      "luna_use": "not used yet",
+      "doc_status": "OFFICIAL_DOCUMENTED",
+      "source": "github.com/nobitex/docs-api (local clone, rev d5330f026fda422f4f7c4ac3b8f1c8e9be3ee681) source/includes/_market_data.md:194",
+      "live": "NOT_RUN"
+    },
+    {
+      "id": "market_stats",
+      "method": "GET",
+      "endpoint": "/market/stats",
+      "access": "public",
+      "auth": "none",
+      "params": [
+        "srcCurrency (optional)",
+        "dstCurrency (optional)"
+      ],
+      "response": "per-market statistics; contains a deprecated global (Binance) block kept for compatibility",
+      "rate_limit": "20/min",
+      "luna_use": "market list and 24h context; not authoritative for rules",
+      "doc_status": "OFFICIAL_DOCUMENTED",
+      "source": "github.com/nobitex/docs-api (local clone, rev d5330f026fda422f4f7c4ac3b8f1c8e9be3ee681) source/includes/_market_data.md:249",
+      "live": "NOT_RUN"
+    },
+    {
+      "id": "udf_history",
+      "method": "GET",
+      "endpoint": "/market/udf/history",
+      "access": "public",
+      "auth": "none",
+      "params": [
+        "symbol",
+        "resolution (1,5,...,60,180,D,2D,...)",
+        "to (required, unix s)",
+        "from (optional)",
+        "countback (optional)",
+        "page (default 1)"
+      ],
+      "response": "OHLC arrays, max 500 candles per request, paginated by page; 1-minute candles only from 1401 (2022) onward",
+      "rate_limit": "NOT_DOCUMENTED",
+      "luna_use": "historical research only",
+      "doc_status": "OFFICIAL_DOCUMENTED",
+      "source": "github.com/nobitex/docs-api (local clone, rev d5330f026fda422f4f7c4ac3b8f1c8e9be3ee681) source/includes/_market_data.md:297-362",
+      "live": "NOT_RUN"
+    },
+    {
+      "id": "ws_public",
+      "method": "WSS",
+      "endpoint": "wss://ws.nobitex.ir/connection/websocket",
+      "access": "public channels need no token",
+      "channels": [
+        "public:orderbook-{SYMBOL}",
+        "public:trades-{SYMBOL}",
+        "public:candle-{SYMBOL}-{RES}",
+        "public:market-stats-{SYMBOL}",
+        "public:market-stats-all"
+      ],
+      "protocol": "Centrifugo; server ping, client must pong; optional delta 'fossil' (not enabled in LUNA)",
+      "limits": "100 connections per IP; 450 subscriptions per connection (documented)",
+      "luna_use": "not implemented (M-9)",
+      "doc_status": "OFFICIAL_DOCUMENTED",
+      "source": "github.com/nobitex/docs-api (local clone, rev d5330f026fda422f4f7c4ac3b8f1c8e9be3ee681) source/includes/_websocket.md",
+      "live": "NOT_RUN"
+    }
+  ],
+  "excluded_private": "auth, users, wallets, market/orders, margin, positions, withdrawals, cobank, gifts, referral, security, address book (documentation only; not used)"
+}
