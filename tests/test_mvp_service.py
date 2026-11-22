@@ -186,7 +186,7 @@ def test_unchanged_books_are_not_applied_twice(tmp_path, monkeypatch):
 
 
 def test_changed_book_allows_the_route_again(tmp_path, monkeypatch):
-    svc = LunaService(_cfg(tmp_path))
+    svc = LunaService(_cfg(tmp_path, market_cooldown_seconds=D("0")))  # isolate the depth rule
     _warm(svc)
     _force_routes(monkeypatch, [_route(profit=D("5000"))])
     svc.step(_payload(), 2_000_000)
@@ -215,7 +215,7 @@ def test_denied_route_is_rechecked_not_remembered(tmp_path, monkeypatch):
 
 def test_overlapping_routes_do_not_book_the_same_market(tmp_path, monkeypatch):
     """Depth model: two routes sharing a market in one snapshot cannot both be booked."""
-    svc = LunaService(_cfg(tmp_path))
+    svc = LunaService(_cfg(tmp_path, market_cooldown_seconds=D("0")))  # isolate the depth rule
     _warm(svc)
     a = _route(amount=D("1000000"), profit=D("5000"))
     b = PricedRoute(route_id="R-other", origin="IRT", assets=("IRT", "BTC", "USDT", "IRT"), hop_count=3,
@@ -230,7 +230,7 @@ def test_overlapping_routes_do_not_book_the_same_market(tmp_path, monkeypatch):
 
 
 def test_consumed_market_frees_when_its_book_changes(tmp_path, monkeypatch):
-    svc = LunaService(_cfg(tmp_path))
+    svc = LunaService(_cfg(tmp_path, market_cooldown_seconds=D("0")))  # isolate the depth rule
     _warm(svc)
     _force_routes(monkeypatch, [_route(profit=D("5000"))])
     svc.step(_payload(), 2_000_000)
@@ -244,5 +244,40 @@ def test_consumed_market_frees_when_its_book_changes(tmp_path, monkeypatch):
     moved["USDTIRT"] = {"bids": [["100000", "9"]], "asks": [["100100", "10"]]}
     _force_routes(monkeypatch, [_route(profit=D("5000"))])
     svc.step(moved, 2_010_000)
+    assert len(svc.ledger.trades) == 2
+    svc.close()
+
+
+def test_trade_size_is_capped_below_full_balance(tmp_path, monkeypatch):
+    """Sizing cap: the hunter receives at most max_trade_irt, never the whole balance."""
+    seen = {}
+    def fake_hunt(markets, books, constraints, feed_gate, *, now_ms, capital, min_entry, recorder=None, **kw):
+        seen.update(capital)
+        feed_gate.admit(markets, books, now_ms)
+        return HuntReport(now_ms, (), {}, {})
+    monkeypatch.setattr(svc_mod, "run_paper_hunt", fake_hunt)
+    svc = LunaService(_cfg(tmp_path, max_trade_irt=D("10000000"), max_trade_usdt=D("10")))
+    svc.step(_payload(), 1_000_000)
+    assert seen["IRT"] == D("10000000") and seen["USDT"] == D("10")
+    svc.close()
+
+
+def test_market_cooldown_blocks_reuse_then_expires(tmp_path, monkeypatch):
+    svc = LunaService(_cfg(tmp_path, market_cooldown_seconds=D("300")))
+    _warm(svc)
+    _force_routes(monkeypatch, [_route(profit=D("5000"))])
+    svc.step(_payload(), 2_000_000)
+    moved = _payload()
+    moved["USDTIRT"] = {"bids": [["100000", "9"]], "asks": [["100100", "10"]]}
+    moved["BTCIRT"] = {"bids": [["6000000000", "0.09"]], "asks": [["6000100000", "0.1"]]}
+    moved["BTCUSDT"] = {"bids": [["60000", "0.09"]], "asks": [["60001", "0.1"]]}
+    svc.step(moved, 2_010_000)  # 10 s later, books changed: cooldown still blocks
+    assert len(svc.ledger.trades) == 1
+    assert svc.state.last_report["decisions"][0]["rule"] == "MARKET_COOLDOWN"
+    later = _payload()
+    later["USDTIRT"] = {"bids": [["100000", "8"]], "asks": [["100100", "10"]]}
+    later["BTCIRT"] = {"bids": [["6000000000", "0.08"]], "asks": [["6000100000", "0.1"]]}
+    later["BTCUSDT"] = {"bids": [["60000", "0.08"]], "asks": [["60001", "0.1"]]}
+    svc.step(later, 2_000_000 + 301_000)  # after cooldown
     assert len(svc.ledger.trades) == 2
     svc.close()

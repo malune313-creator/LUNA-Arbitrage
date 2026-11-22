@@ -126,6 +126,7 @@ svg { width:100%; height:150px; display:block; }
     ALLOWED: "Passed all controls and was applied to the paper ledger",
     UNCHANGED_BOOK: "Books unchanged since this route was last applied (not booked twice)",
     DEPTH_CONSUMED: "A market is already used by an applied route until its book changes",
+    MARKET_COOLDOWN: "A market was traded recently; cooldown not yet over",
     KILL_SWITCH: "Kill switch file is present; trading blocked",
     HALTED: "A halt is active; trading blocked until an operator resets it",
     DAILY_LOSS_LIMIT: "Daily loss limit for this origin reached; halted",

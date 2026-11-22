@@ -106,6 +106,7 @@ class LunaService:
         # route is not reused by another route until its book content changes (conservative depth
         # model: overlapping routes cannot both book the same visible depth).
         self._consumed: dict[str, str] = {}
+        self._cooldown: dict[str, int] = {}  # market -> ms until which it may not be reused
         self._rule_totals: Counter = Counter()
         self._controls: dict[str, ControlConfig] = {
             "IRT": ControlConfig(cfg.max_cycle_loss_ratio, cfg.max_daily_loss_irt,
@@ -140,7 +141,9 @@ class LunaService:
         books = books_from_poll(payload, received_ms)
         self.gate.observe(books, received_ms)
         markets, constraints = markets_for(books, self.cfg.fee_rate)
-        capital = {"IRT": self.ledger.balance("IRT"), "USDT": self.ledger.balance("USDT")}
+        # Per-trade cap: the hunter sizes within this capital, so no trade takes the whole balance.
+        capital = {"IRT": min(self.ledger.balance("IRT"), self.cfg.max_trade_irt),
+                   "USDT": min(self.ledger.balance("USDT"), self.cfg.max_trade_usdt)}
         min_entry = {"IRT": self.cfg.min_entry_irt, "USDT": self.cfg.min_entry_usdt}
         report: HuntReport = run_paper_hunt(
             markets, books, constraints, self.gate,
@@ -158,6 +161,9 @@ class LunaService:
         # Consumption expires as soon as a market's book changes.
         self._consumed = {m: fp for m, fp in self._consumed.items() if book_fps.get(m) == fp}
         claimed: dict[str, str] = {}   # markets claimed by routes allowed earlier in this snapshot
+        cooldown_ms = int(self.cfg.market_cooldown_seconds * 1000)
+        self._cooldown = {m: until for m, until in self._cooldown.items() if until > received_ms}
+        cool_claim: dict[str, int] = {}
         for route in report.routes:
             fingerprint = _fingerprint(route, books)
             if fingerprint is None:
@@ -171,6 +177,14 @@ class LunaService:
                 # opportunity many times. Skip it until a leg's book changes.
                 decisions.append({"route_id": route.route_id, "origin": route.origin, "allowed": False,
                                   "rule": "UNCHANGED_BOOK", "reason": "books unchanged since last applied",
+                                  "net_profit": str(route.net_profit)})
+                continue
+            cooling = [m for m in route.markets
+                       if self._cooldown.get(m, 0) > received_ms or cool_claim.get(m, 0) > received_ms]
+            if cooling:
+                decisions.append({"route_id": route.route_id, "origin": route.origin, "allowed": False,
+                                  "rule": "MARKET_COOLDOWN",
+                                  "reason": "market traded recently: " + ",".join(sorted(cooling)),
                                   "net_profit": str(route.net_profit)})
                 continue
             busy = [m for m in route.markets
@@ -192,6 +206,7 @@ class LunaService:
                 allowed_fp[route.route_id] = fingerprint
                 for m in route.markets:
                     claimed[m] = book_fps[m]
+                    cool_claim[m] = received_ms + cooldown_ms
         applied = False
         ledger_error = None
         if allowed:
@@ -207,6 +222,7 @@ class LunaService:
         if applied:
             self._last_seen.update(allowed_fp)
             self._consumed.update(claimed)
+            self._cooldown.update(cool_claim)
         for d in decisions:
             self._rule_totals[d["rule"]] += 1
         self.state.last_received_ms = received_ms

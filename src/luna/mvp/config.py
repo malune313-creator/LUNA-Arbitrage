@@ -45,6 +45,9 @@ class MvpConfig:
     max_daily_loss_irt: Decimal = Decimal("1000000")      # rial, proposal
     max_daily_loss_usdt: Decimal = Decimal("1")           # USDT, proposal
     max_consecutive_failures: int = 5
+    max_trade_irt: Decimal = Decimal("10000000")          # rial per trade (NEXUS proposal: 10% of start)
+    max_trade_usdt: Decimal = Decimal("10")               # USDT per trade (NEXUS proposal: 10% of start)
+    market_cooldown_seconds: Decimal = Decimal("300")     # no reuse of a market for this long after a trade
     max_silence_ms: int = 30_000                          # feed liveness per market
     dashboard_host: str = "127.0.0.1"
     dashboard_port: int = 8080
@@ -63,6 +66,13 @@ class MvpConfig:
                 raise ConfigError(f"{name} must be positive")
         if not (Decimal("0") < self.max_cycle_loss_ratio < Decimal("1")):
             raise ConfigError("max_cycle_loss_ratio must be in (0, 1)")
+        for name in ("max_trade_irt", "max_trade_usdt"):
+            if getattr(self, name) <= 0:
+                raise ConfigError(f"{name} must be positive")
+        if self.max_trade_irt < self.min_entry_irt or self.max_trade_usdt < self.min_entry_usdt:
+            raise ConfigError("per-trade caps must be at least the minimum entry")
+        if self.market_cooldown_seconds < 0:
+            raise ConfigError("LUNA_MARKET_COOLDOWN_SECONDS must be >= 0")
         if self.max_consecutive_failures < 1:
             raise ConfigError("LUNA_MAX_CONSECUTIVE_FAILURES must be at least 1")
         if self.max_silence_ms < 1:
@@ -87,6 +97,9 @@ class MvpConfig:
             max_daily_loss_irt=_dec(env, "LUNA_MAX_DAILY_LOSS_IRT", "1000000"),
             max_daily_loss_usdt=_dec(env, "LUNA_MAX_DAILY_LOSS_USDT", "1"),
             max_consecutive_failures=int(env.get("LUNA_MAX_CONSECUTIVE_FAILURES", "5")),
+            max_trade_irt=_dec(env, "LUNA_MAX_TRADE_IRT", "10000000"),
+            max_trade_usdt=_dec(env, "LUNA_MAX_TRADE_USDT", "10"),
+            market_cooldown_seconds=_dec(env, "LUNA_MARKET_COOLDOWN_SECONDS", "300"),
             dashboard_host=env.get("LUNA_DASHBOARD_HOST", "127.0.0.1"),
             dashboard_port=int(env.get("LUNA_DASHBOARD_PORT", "8080")),
             dashboard_token=(env.get("LUNA_DASHBOARD_TOKEN") or None),
