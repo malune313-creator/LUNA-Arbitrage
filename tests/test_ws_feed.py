@@ -70,6 +70,20 @@ def test_feed_subscribes_in_chunks_answers_keepalive_and_applies_books(monkeypat
     assert conn.closed
 
 
+def test_each_slot_subscribes_only_its_slice_and_slices_stay_under_limit():
+    store = WsBookStore()
+    symbols = [f"M{i:03d}IRT" for i in range(700)]
+    store.set_symbols(symbols)
+    conns = []
+    for slot in range(3):
+        conn = ScriptedConn([])
+        conns.append(conn)
+        WsBookFeed(store, connect=lambda url, c=conn: c, clock_ms=lambda: 1, sleep=lambda s: None).run(max_sessions=1, slot=slot)
+    counts = [sum('"subscribe"' in m for m in c.sent) for c in conns]
+    assert counts == [300, 300, 100]
+    assert all(c <= 450 for c in counts)
+
+
 def test_feed_waits_for_symbols_and_retries_connect_errors():
     store = WsBookStore()
     attempts = []

@@ -18,6 +18,7 @@ from luna.mvp.feed import books_from_all_payload  # validation shared with the R
 
 PREFIX = "public:orderbook-"
 CHUNK = 300  # documented limit is 450 channels per connection; keep headroom
+MAX_SLOTS = 4  # one connection per slot; 4 x 300 covers the current ~466 markets with headroom
 DEFAULT_URL = "wss://ws.nobitex.ir/connection/websocket"
 
 
@@ -90,29 +91,32 @@ class WsBookFeed:
         self._sleep = sleep
         self._max_backoff = max_backoff_s
         self._stop = threading.Event()
-        self._thread: threading.Thread | None = None
+        self._threads: list[threading.Thread] = []
 
     def _connect_default(self, url: str):
         from luna.mvp.wsclient import WsConnection  # local import keeps tests free of sockets
         return WsConnection.connect(url)
 
     def start(self) -> None:
-        if self._thread and self._thread.is_alive():
+        """One thread and one connection per slot. Each slot owns a fixed slice of the sorted market list."""
+        if self._threads:
             return
         self._stop.clear()
-        self._thread = threading.Thread(target=self.run, name="luna-ws-feed", daemon=True)
-        self._thread.start()
+        for slot in range(MAX_SLOTS):
+            t = threading.Thread(target=self.run, kwargs={"slot": slot}, name=f"luna-ws-feed-{slot}", daemon=True)
+            t.start()
+            self._threads.append(t)
 
     def stop(self) -> None:
         self._stop.set()
 
-    def run(self, max_sessions: int | None = None) -> None:
+    def run(self, max_sessions: int | None = None, slot: int = 0) -> None:
         attempt = 0
         sessions = 0
         while not self._stop.is_set() and (max_sessions is None or sessions < max_sessions):
-            symbols = self.store.symbols()
+            symbols = self.store.symbols()[slot * CHUNK:(slot + 1) * CHUNK]
             if not symbols:
-                self._sleep(1.0)  # wait for the REST bootstrap to publish the market list
+                self._sleep(1.0)  # no market list yet, or this slot has no markets
                 continue
             sessions += 1
             try:
@@ -126,10 +130,9 @@ class WsBookFeed:
             try:
                 conn.send_text(json.dumps({"id": 1, "connect": {}}))
                 msg_id = 2
-                for i in range(0, len(symbols), CHUNK):
-                    for sym in symbols[i:i + CHUNK]:
-                        conn.send_text(json.dumps({"id": msg_id, "subscribe": {"channel": PREFIX + sym}}))
-                        msg_id += 1
+                for sym in symbols:
+                    conn.send_text(json.dumps({"id": msg_id, "subscribe": {"channel": PREFIX + sym}}))
+                    msg_id += 1
                 attempt = 0
                 while not self._stop.is_set():
                     kind, text = conn.recv_message()
