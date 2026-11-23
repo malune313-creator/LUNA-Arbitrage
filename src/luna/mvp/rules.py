@@ -11,6 +11,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from luna.market_constraints import MarketConstraints
+from luna.min_notional_floor import quote_of, strict_min_notional
 
 ACCEPTED = frozenset({"VERIFIED", "OPERATOR_CONFIRMED"})
 # min_notional is published in the official /v2/options minOrders field, so an official-documented
@@ -52,7 +53,8 @@ def load_verified_rules(path: Path | None) -> dict[str, MarketConstraints]:
             continue
         try:
             out[symbol] = MarketConstraints(values["tick_size"], values["step_size"],
-                                            values["min_quantity"], values["min_notional"])
+                                            values["min_quantity"],
+                                            strict_min_notional(quote_of(symbol), values["min_notional"]))
         except ValueError:
             continue
     return out
