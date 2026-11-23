@@ -474,6 +474,7 @@ class LunaService:
             "polls": self.state.polls,
             "last_error": self.state.last_error,
             "warm_up_required_observations": self.gate.consecutive,
+            "execution_blocked_reason": None if self._rules else "NO_VERIFIED_MARKET_RULES: tick, step and minimum quantity are not verified, so no market is executable",
             "feed": {"mode": self.cfg.feed_mode, "source": self._source,
                      "ws_connected": bool(self._ws_store.connected) if self._ws else False,
                      "ws_fresh_books": len(self._ws_store.fresh(self._clock_ms(), self.cfg.ws_max_age_ms)) if self._ws else 0,
