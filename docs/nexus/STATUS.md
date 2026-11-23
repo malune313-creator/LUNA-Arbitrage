@@ -1,46 +1,61 @@
 # LUNA — status (single source of truth)
 
-Updated 2026-11-21 after the NEXUS remediation (plan: REMEDIATION_PLAN_2026-11-21.md). Other documents link here instead of repeating counts.
+Updated 2026-11-23 (full-project NEXUS review). All other status documents are superseded by this file and link here. Counts are not repeated elsewhere.
 
-- Branch: `mvp/paper-pipeline` (paper only; no keys, no orders).
-- Tests: 411 passed, 0 xfail. Test files: 62.
-- Run: `PYTHONPATH=src:tests python3 -m pytest -q`.
+- Branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals, no live trading path.
+- Head at review: `608af82` (rules evidence, fee and unit notes). Remote and local in sync.
+- Tests: 492 passed, 0 xfail, 71 test files. Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests`.
+- CI: `.github/workflows/ci.yml` runs pytest and compileall on Python 3.12 and 3.13 for `main` and `mvp/paper-pipeline`.
+- Deploy: Render, free plan, Frankfurt. Blueprint `render.yaml`, Python 3.12.7, start `python -m luna.mvp all`. Ephemeral state.
 
-## Gates in the paper path
-| Gate | State |
-|---|---|
-| Feed gate (`MarketFeedGate`): warm-up, liveness, content (opt-in), cross-rate quarantine, price-jump hold, denomination exclusion | Required by `run_paper_session`; opt-out only with `ungated=True` |
-| Risk controls (`RunControls`): kill switch, halts, cycle loss, daily loss, failure streak, audit | Required by `run_paper_session`; opt-out only with `ungated=True` |
-| Cross-rate guard (deviation band from half-spreads; freshness and status of USDTIRT) | On in the hunter (5%) |
-| Hard spread gate (`max_spread`) | Opt-in; off (rejects most altcoin cycles at 1%) |
-| Book freshness on the hunter path (`HUNT_MAX_BOOK_AGE_MS`) | On |
-| Cross-rate tolerance band | Half-spread band capped at 5% (tolerance at most 10% with the default guard) |
-| Hunt session (`run_hunt_session`) | Records only; places no trades; no kill switch or loss limits (no trading path exists to protect yet) |
-| Paper ledger (`apply_plan`) | Not wired to any runner; controls must be wired before it is |
+## Gates in the paper path (verified in code, 2026-11-23)
+
+| Gate | State | Where |
+|---|---|---|
+| Feed gate (`MarketFeedGate`): warm-up, liveness, cross-rate quarantine, price-jump hold, denomination exclusion | Wired in the MVP service | `src/luna/mvp/service.py`, `src/luna/data_quality.py` |
+| Risk controls (`RunControls`): kill switch, halts, cycle loss, daily loss, failure streak, audit | Wired in the MVP service; kill switch checked before ledger apply | `src/luna/mvp/service.py`, `src/luna/controls.py` |
+| Paper ledger (`apply_plan`) | Wired in the MVP service, atomic in memory | `src/luna/mvp/service.py` |
+| Market rules gate (fail closed) | Excludes every market unless tick, step, min quantity and min notional are verified or operator-confirmed. Today: no market is executable | `src/luna/mvp/rules.py`, `LUNA_MARKET_RULES_PATH` unset |
+| Fees | Taker: IRT 0.25%, USDT 0.13% (official base tier, `nobitex.ir/pricing`, operator copy 2026-11-23). Env: `LUNA_FEE_TAKER_IRT`, `LUNA_FEE_TAKER_USDT` | `src/luna/mvp/config.py` |
+| Feed source | REST by default; WebSocket when `LUNA_FEED_MODE=ws` (Centrifugo, per-slot connections of at most 300, documented limit 450 per connection) | `src/luna/mvp/ws_feed.py`, `wsclient.py` |
+| Cross-rate guard, freshness, hard spread gate | As before; spread gate opt-in | `src/luna/hunter.py`, `src/luna/paper_runner.py` |
+
+## Verified facts used by the rules layer
+
+- API prices for IRT markets are in rial. The app shows toman (1 toman = 10 rial). Observed 2026-11-23.
+- `minOrders` (live, `/v2/options`): 500000 rial and 0.5 USDT. Applying it to every market of a quote is INFERRED.
+- Precisions (`amountPrecisions`, `pricePrecisions`) are not tick or step. BTCIRT price grid observed at 10 rial in one live book snapshot.
+- tick, step and min quantity: UNKNOWN for every market.
+
+Details and sources: `docs/nexus/MARKET_RULES_EVIDENCE_2026-11-23.md`.
 
 ## Evidence
-- One recording of 5.5 minutes (60 snapshots), RECORDED. Not in the repo; sha256 b999e140… matches the window store. Path: /mnt/user-data/attachments/…/ceb88283-nobitex_books.jsonl.
-- Replay record `analysis/hunt_record_2026-11-21.jsonl` (60 lines, 20 distinct routes, 58 snapshots with routes). Best unit-free return: IRT 1.245%, USDT 1.212%. RDNT: no routes.
-- Largest snapshot-to-snapshot mid move in the recording: 2.8%. No move above 5%, so the jump hold has no evidence on this file.
-- 1K_/1M_ markets are present in the recording and are excluded until their scale is verified.
+- One recording of 5.5 minutes (60 snapshots), RECORDED, 2026-11-21. Not in the repo; sha256 b999e140… matches the window store.
+- Replay record `analysis/hunt_record_2026-11-21.jsonl` (60 lines, 20 distinct routes). Best unit-free return: IRT 1.245%, USDT 1.212%. These are per-snapshot numbers on one short recording. No profit is claimed.
+- Live WebSocket connected on Render (log evidence 2026-11-22). Fresh books per window: about 150 to 250 of 466 markets; the freshness window is an owner decision.
 
 ## Known limits (recorded, not fixed)
-- Price-jump hold does not catch slow drift (each mid is compared with the previous one).
-- Denomination exclusion is prefix-only (`1K_`, `1M_`); other scale conventions are UNVERIFIED.
+- Price-jump hold does not catch slow drift.
+- Denomination exclusion is prefix-only (`1K_`, `1M_`).
 - `hunt_opportunities` defaults `now_ms=None`, which skips the age check; `run_paper_hunt` passes it.
-- `RequestBudgetExceeded` is a RuntimeError, not a NobitexRestError (refusal is intentional; no caller in src or analysis).
+- `RequestBudgetExceeded` is a RuntimeError, not a NobitexRestError (intentional).
+- Render log gap 2026-11-22 18:03 UTC is not explained (no failure event found).
 
-## Not done (owner)
+## Not done (owner or approval needed)
+
 | Item | Owner | Blocks |
 |---|---|---|
-| Long recording (3–6 h or 30 days) | User | Persistence, latency, fee-grid replay |
-| Fee and symbol constraints (S7) | User / Nobitex | Any profit wording; 0.1% fee is a placeholder |
-| Fee-grid replay (0, 0.1, 0.2, 0.35%) with REPLAYED labels | Assistant | Needs long recording |
-| Public-read latency measurement | Assistant (read-only) | Needs approval of run |
-| Dashboard (E8) | Assistant | Needs approval of scope |
-| API keys and live micro-test | User + rule change + G3 review | Excluded by standing rules |
-| LICENSE | User (owner choice) | Redistribution |
-| PR #5 (unrelated histories, 3 conflicts) | User approval | Merge to main |
+| tick, step, min quantity per market (order form and/or written confirmation) | Operator | Any executable market; any profit wording |
+| Confirm `minOrders` applies per quote for non-hub markets | Operator | Min notional for altcoins |
+| Market Rules Intelligence module (`src/luna/market_intelligence/`) | Owner decision | Does not exist; not started |
+| Long recording (3 to 6 h or 30 days) | Operator | Persistence, latency, fee-grid replay |
+| Public-read latency measurement | Operator (run locally) | Latency assumptions |
+| Persistent storage for ledger and recordings | Owner | Render free plan is ephemeral |
+| Account fee tier (VIP) | Operator (account data) | Tier-specific fees; base tier used |
+| LUNA_WS_MAX_AGE_MS for quiet markets | Owner | Fresh-book coverage |
+| API keys, orders, live micro-test, release gate G3 | Owner, explicit approval | Excluded by standing rules |
+| LICENSE | Owner | Redistribution |
+| PR #5 (unrelated histories, 3 conflicts) | Owner approval | Merge to main |
 
 ## Not a profit claim
-No profit is claimed. Results are per snapshot, on one 5.5-minute recording, with placeholder fees.
+No profit is claimed. Results are per snapshot, on short recordings, with official base-tier taker fees and no slippage model validated on live fills.

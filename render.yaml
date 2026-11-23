@@ -12,15 +12,17 @@ services:
     healthCheckPath: /healthz
     envVars:
       - key: PYTHON_VERSION
-        value: "3.11.9"
+        value: "3.12.7"
       - key: LUNA_STATE_DIR
         value: /tmp/luna-state
       - key: LUNA_BASE_URL
         value: https://apiv2.nobitex.ir
       - key: LUNA_POLL_SECONDS
         value: "5"
-      - key: LUNA_FEE_RATE
-        value: "0.001"
+      - key: LUNA_FEE_TAKER_IRT
+        value: "0.0025"
+      - key: LUNA_FEE_TAKER_USDT
+        value: "0.0013"
       - key: LUNA_DASHBOARD_HOST
         value: 0.0.0.0
       - key: LUNA_DASHBOARD_TOKEN

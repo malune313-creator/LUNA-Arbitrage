@@ -1,5 +1,7 @@
 # LUNA — 14-Step Project Status
 
+> SUPERSEDED. Dated record from 2026-11-08. Current status: `docs/nexus/STATUS.md`.
+
 Review date: 2026-11-08
 
 ## Product boundary

@@ -1,5 +1,7 @@
 # LUNA — Master Delivery Plan and 14-Stage Governance
 
+> Plan and governance rules. Test counts and stage states in this file are historical; the current status is `docs/nexus/STATUS.md`.
+
 ## Product boundary
 LUNA is a deterministic, event-driven, single-exchange spot-arbitrage research and paper-trading system for Nobitex. The initial release is read-only with respect to the exchange: it consumes public market data and simulates orders locally, but must not place, amend, cancel, or withdraw real funds. Cross-exchange arbitrage and live execution are out of scope until separately specified and approved.
 

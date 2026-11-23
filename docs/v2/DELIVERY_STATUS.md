@@ -1,4 +1,7 @@
 # LUNA V2 — 14-Stage Delivery Status
+
+> SUPERSEDED for the current MVP. Status is in `docs/nexus/STATUS.md`. This record covers the rebuild-v2 branch as of 2026-11-08.
+
 **Date:** 2026-11-08  
 **Branch:** rebuild-v2  
 **Rule:** No stage is complete without documented evidence and its exit criteria.

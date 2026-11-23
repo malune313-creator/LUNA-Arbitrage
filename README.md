@@ -18,7 +18,7 @@ The reviewed local package contains:
 - Historical order-book replay and JSONL market-data archive.
 - Offline automated tests.
 
-**Validation:** see `docs/nexus/STATUS.md` for the current test count (0 xfail); run with `PYTHONPATH=src python3 -m pytest -q tests` or plain `python3 -m pytest -q` (pyproject sets pythonpath). These tests use fixtures/mocked transports and do not establish live Nobitex connectivity or strategy profitability.
+**Validation:** see `docs/nexus/STATUS.md` (single source of truth for status, counts and open items). Run with `PYTHONPATH=src:tests python -m pytest -q`. These tests use fixtures and mocked transports; they do not establish strategy profitability.
 
 ## Installation
 
@@ -41,6 +41,6 @@ See `docs/nexus/STATUS.md` (status), `docs/nexus/` (governance records), and the
 
 ## 14-stage delivery governance
 
-The mandatory lifecycle and release gates are documented in [PROJECT_MASTER_PLAN.md](docs/PROJECT_MASTER_PLAN.md). Current local baseline: 275 offline tests passing, 1 strict xfail (D5). The next planned increments are runtime orchestration (1.7), end-to-end paper integration (1.8), observability (1.9), read-only dashboard/API (2.0), real-archive evidence (2.1), and release hardening (2.2). None of these future increments should be marked complete until implementation and acceptance tests exist.
+The mandatory lifecycle and release gates are documented in [PROJECT_MASTER_PLAN.md](docs/PROJECT_MASTER_PLAN.md). Current baseline and open items are in `docs/nexus/STATUS.md`. Remaining planned increments include long-duration stability evidence, observability, and release hardening. An increment is complete only when its implementation and acceptance tests exist.
 
-Live Nobitex connectivity, long-duration stability, and empirical profitability are not yet validated.
+Public REST and WebSocket reads have run from the Render deployment. Long-duration stability and empirical profitability are not yet validated. Market tick, step and minimum quantity are not verified for any market, so no market is executable (fail closed).

@@ -1,5 +1,7 @@
 # LUNA — Project status, 2026-11-23
 
+> SUPERSEDED. The current status is in `docs/nexus/STATUS.md` (492 tests, head `608af82`). This file is kept as a dated record of the 2026-11-23 state at head `95e3d25`.
+
 Scope: paper-only, read-only public Nobitex data. No orders, keys, withdrawals. Branch `mvp/paper-pipeline`, head `95e3d25`, 480 tests passing.
 
 ## Completed (verified in repo or live logs)
