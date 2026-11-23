@@ -52,3 +52,10 @@ Scope: paper-only, read-only public Nobitex data. No orders, keys, withdrawals. 
 ## Completion estimate
 
 About 50% of engineering packages (weighted, rough). About 15 to 20% toward the goal of making a real arbitrage decision, because tick and step, live WebSocket, measured latency and long recordings are still missing.
+
+## Update 2026-11-23 (later): WebSocket connected
+
+- `LUNA_FEED_MODE=ws` set on Render (deploy `dep-dc231fe8bjmc73b67j60`, then the connection-limit fix). Live logs show `poll ok source=ws` with 153 to 244 fresh books per poll. Render can reach `ws.nobitex.ir`; the sandbox cannot.
+- Subscriptions are split across connections of at most 300 markets (documented limit 450 per connection). An earlier version put all markets on one connection; that is fixed in `9c93cee`.
+- About 230 of 466 markets are fresh within `LUNA_WS_MAX_AGE_MS` (10 s). The others are quiet: the venue publishes only on change, so a quiet market is treated as stale. Changing this window is a decision for the owner.
+- Still no paper trades: tick and step are not verified for any market (fail-closed).
