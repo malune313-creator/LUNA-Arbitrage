@@ -1,0 +1,123 @@
+import json
+from decimal import Decimal as D
+from pathlib import Path
+
+import pytest
+
+from luna.mvp import service as svc_mod
+from luna.mvp.config import ConfigError, MvpConfig
+from luna.mvp.service import LunaService
+from luna.mvp.ws_feed import PREFIX, WsBookFeed, WsBookStore, parse_publication
+
+GOOD = {"asks": [["3", "1"]], "bids": [["2", "1"]], "lastTradePrice": "2", "lastUpdate": 1}
+CROSSED = {"asks": [["2", "1"]], "bids": [["3", "1"]], "lastTradePrice": "2", "lastUpdate": 1}
+
+
+def test_valid_publication_is_stored_and_crossed_one_retires_old_book():
+    store = WsBookStore()
+    assert store.apply(PREFIX + "BTCIRT", GOOD, 1000) is True
+    assert store.apply(PREFIX + "BTCIRT", CROSSED, 1100) is False
+    assert "BTCIRT" not in store.fresh(1100, 10_000)  # invalid update removed the stale book
+
+
+def test_wrong_channel_is_dropped():
+    store = WsBookStore()
+    assert store.apply("public:trades-BTCIRT", GOOD, 1) is False and store.dropped == 1
+
+
+def test_fresh_filters_by_receive_age():
+    store = WsBookStore()
+    store.apply(PREFIX + "BTCIRT", GOOD, 1000)
+    assert set(store.fresh(5000, 10_000)) == {"BTCIRT"}
+    assert store.fresh(20_000, 10_000) == {}  # older than max age: never used
+
+
+def test_parse_publication_handles_push_and_ignores_others():
+    text = json.dumps({"push": {"channel": PREFIX + "BTCIRT", "pub": {"data": GOOD}}})
+    assert parse_publication(text) == (PREFIX + "BTCIRT", GOOD)
+    assert parse_publication('{"id":1,"connect":{}}') is None
+    assert parse_publication("not json") is None
+
+
+class ScriptedConn:
+    def __init__(self, frames):
+        self.frames = list(frames)
+        self.sent = []
+        self.closed = False
+    def send_text(self, text):
+        self.sent.append(text)
+    def recv_message(self):
+        if not self.frames:
+            return "close", ""
+        return "text", self.frames.pop(0)
+    def close_quietly(self):
+        self.closed = True
+
+
+def test_feed_subscribes_in_chunks_answers_keepalive_and_applies_books(monkeypatch):
+    store = WsBookStore()
+    store.set_symbols(["BTCIRT", "ETHIRT"])
+    pub = json.dumps({"push": {"channel": PREFIX + "BTCIRT", "pub": {"data": GOOD}}})
+    conn = ScriptedConn(["{}", pub])
+    feed = WsBookFeed(store, connect=lambda url: conn, clock_ms=lambda: 1000, sleep=lambda s: None)
+    feed.run(max_sessions=1)
+    sent = [json.loads(m) if m != "{}" else {} for m in conn.sent]
+    assert sent[0] == {"id": 1, "connect": {}}
+    subs = [m["subscribe"]["channel"] for m in sent[1:] if "subscribe" in m]
+    assert subs == [PREFIX + "BTCIRT", PREFIX + "ETHIRT"]
+    assert "{}" in conn.sent  # keepalive reply
+    assert set(store.fresh(1000, 10_000)) == {"BTCIRT"}
+    assert conn.closed
+
+
+def test_feed_waits_for_symbols_and_retries_connect_errors():
+    store = WsBookStore()
+    attempts = []
+    def failing(url):
+        attempts.append(url)
+        raise OSError("refused")
+    sleeps = []
+    feed = WsBookFeed(store, connect=failing, sleep=sleeps.append, max_backoff_s=4)
+    store.set_symbols(["BTCIRT"])
+    feed.run(max_sessions=3)
+    assert len(attempts) == 3 and max(sleeps) <= 4
+    assert store.last_error == "OSError"
+
+
+def _cfg(tmp_path, **kw):
+    base = dict(state_dir=tmp_path / "state", base_url="https://example.invalid", max_consecutive_failures=2)
+    base.update(kw)
+    return MvpConfig(**base)
+
+
+def test_invalid_feed_mode_is_refused(tmp_path):
+    with pytest.raises(ConfigError):
+        _cfg(tmp_path, feed_mode="udp")
+
+
+def test_default_mode_is_rest_and_no_ws_thread(tmp_path):
+    svc = LunaService(_cfg(tmp_path), rules={})
+    assert svc.cfg.feed_mode == "rest" and svc._ws is None
+    svc.start_ws()  # no-op in rest mode
+    svc.close()
+
+
+def test_ws_books_are_used_when_enough_are_fresh(tmp_path, monkeypatch):
+    svc = LunaService(_cfg(tmp_path, feed_mode="ws", ws_min_books=2, ws_max_age_ms=10_000), rules={},
+                      clock_ms=lambda: 5000)
+    for sym in ("BTCIRT", "ETHIRT"):
+        svc._ws_store.apply(PREFIX + sym, GOOD, 4000)
+    called = {}
+    monkeypatch.setattr(svc, "step_books", lambda books, ms: called.update(books=set(books), ms=ms) or {"ok": True})
+    doc = svc.poll()
+    assert svc._source == "ws" and called["books"] == {"BTCIRT", "ETHIRT"} and called["ms"] == 5000
+    svc.close()
+
+
+def test_rest_is_used_when_ws_books_are_too_few(tmp_path, monkeypatch):
+    svc = LunaService(_cfg(tmp_path, feed_mode="ws", ws_min_books=5), rules={}, clock_ms=lambda: 5000,
+                      opener=lambda req, timeout: (_ for _ in ()).throw(OSError("offline")))
+    svc._ws_store.apply(PREFIX + "BTCIRT", GOOD, 4000)
+    svc.poll()
+    assert svc._source == "rest"
+    svc.close()

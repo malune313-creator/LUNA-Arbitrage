@@ -11,8 +11,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "nobitex_ws_recorder"))
 import recorder  # noqa: E402
-import wsclient  # noqa: E402
-from wsclient import WsConnection, WsError, encode_frame  # noqa: E402
+from luna.mvp import wsclient  # noqa: E402
+from luna.mvp.wsclient import WsConnection, WsError, encode_frame  # noqa: E402
 
 # Test-only local server: plain ws:// on 127.0.0.1. It never contacts the exchange.
 

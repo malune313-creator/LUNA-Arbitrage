@@ -26,6 +26,7 @@ from luna.mvp.config import MvpConfig
 from luna.orderbook import Level, OrderBook
 from luna.mvp.feed import FeedError, books_from_poll, fetch_all, markets_for
 from luna.mvp.rules import load_verified_rules
+from luna.mvp.ws_feed import WsBookFeed, WsBookStore
 from luna.request_budget import RequestBudgetPolicy, SlidingWindowRequestBudget
 
 LABELS = {
@@ -145,6 +146,9 @@ class LunaService:
         self._rules = rules if rules is not None else load_verified_rules(cfg.market_rules_path)
         self._clock_ms = clock_ms if clock_ms is not None else (lambda: _now_ms())
         self._sleep = sleep
+        self._ws_store = WsBookStore()
+        self._ws = WsBookFeed(self._ws_store, url=cfg.ws_url, clock_ms=self._clock_ms, sleep=sleep) if cfg.feed_mode == "ws" else None
+        self._source = "rest"
         cfg.state_dir.mkdir(parents=True, exist_ok=True)
         self.ledger = PaperLedger.load(cfg.ledger_path) if cfg.ledger_path.exists() else PaperLedger.fresh()
         self.gate = MarketFeedGate(max_silence_ms=cfg.max_silence_ms)
@@ -226,7 +230,9 @@ class LunaService:
 
     # ---- one snapshot --------------------------------------------------------
     def step(self, payload: dict, received_ms: int) -> dict:
-        books = books_from_poll(payload, received_ms)
+        return self.step_books(books_from_poll(payload, received_ms), received_ms)
+
+    def step_books(self, books: dict, received_ms: int) -> dict:
         self.gate.observe(books, received_ms)
         markets, constraints = markets_for(books, self.cfg.fee_taker_irt, self.cfg.fee_taker_usdt, self._rules)
         # Depth records of a level that is no longer in the book are cleared (the level was replaced).
@@ -392,8 +398,29 @@ class LunaService:
         return self._publish_status()
 
     # ---- feed poll -----------------------------------------------------------
+    def start_ws(self) -> None:
+        """Start the WebSocket reader (ws mode only). Safe to call in any mode."""
+        if self._ws is not None:
+            self._ws.start()
+
+    def _ws_books(self, now_ms: int):
+        if self._ws is None:
+            return None
+        books = self._ws_store.fresh(now_ms, self.cfg.ws_max_age_ms)
+        return books if len(books) >= self.cfg.ws_min_books else None
+
     def poll(self) -> dict:
         self.state.polls += 1
+        now = self._clock_ms()
+        ws_books = self._ws_books(now)
+        if ws_books is not None:
+            self._source = "ws"
+            self.state.consecutive_failures = 0
+            self.state.last_error = None
+            doc = self.step_books(ws_books, now)
+            print(f"poll ok source=ws books={len(ws_books)} received_ms={now}", flush=True)
+            return doc
+        self._source = "rest"
         started = time.monotonic()
         try:
             payload, received = fetch_all(
@@ -412,6 +439,7 @@ class LunaService:
         self.state.last_error = None
         fetch_ms = int((time.monotonic() - started) * 1000)
         step_started = time.monotonic()
+        self._ws_store.set_symbols(k for k in payload if k != "status")
         doc = self.step(payload, received)
         print(f"poll ok fetch_ms={fetch_ms} step_ms={int((time.monotonic() - step_started) * 1000)} "
               f"received_ms={received}", flush=True)
@@ -446,6 +474,11 @@ class LunaService:
             "polls": self.state.polls,
             "last_error": self.state.last_error,
             "warm_up_required_observations": self.gate.consecutive,
+            "feed": {"mode": self.cfg.feed_mode, "source": self._source,
+                     "ws_connected": bool(self._ws_store.connected) if self._ws else False,
+                     "ws_fresh_books": len(self._ws_store.fresh(self._clock_ms(), self.cfg.ws_max_age_ms)) if self._ws else 0,
+                     "ws_publications": self._ws_store.publications, "ws_dropped": self._ws_store.dropped,
+                     "ws_last_error": self._ws_store.last_error},
             "balances": {k: str(self.ledger.balance(k)) for k in ("IRT", "USDT")},
             "realized": {k: str(self.ledger.realized(k)) for k in ("IRT", "USDT")},
             "trades_total": len(self.ledger.trades),

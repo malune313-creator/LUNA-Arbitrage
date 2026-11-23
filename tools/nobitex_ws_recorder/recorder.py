@@ -17,9 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-import sys
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from wsclient import WsConnection, WsError  # noqa: E402
+from luna.mvp.wsclient import WsConnection, WsError
 
 WS_URL = "wss://ws.nobitex.ir/connection/websocket"
 MAX_CHANNELS_PER_CONNECTION = 450  # documented

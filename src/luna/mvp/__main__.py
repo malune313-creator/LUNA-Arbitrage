@@ -62,6 +62,7 @@ def cmd_all(cfg: MvpConfig, args) -> int:
     def poll_loop() -> None:
         # The service (SQLite halt store) must be created on the thread that uses it.
         svc = LunaService(cfg)
+        svc.start_ws()
         try:
             svc.run()
         except BaseException as exc:  # noqa: BLE001 - any poller death must stop the process
