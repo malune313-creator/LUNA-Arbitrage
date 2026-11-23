@@ -4,7 +4,7 @@ Every item here is not established by a live or recorded source. Nothing below m
 
 | ID | Input or claim | Current handling | What would verify it |
 |---|---|---|---|
-| D3 | Trading fee schedule | Break-even fee module reports thresholds only; no profit is claimed at any fee. Research 2026-11-20: the official Nobitex fee page could not be fetched; search results were third-party sites only (not used as facts) | Official fee confirmation from Nobitex, or account fee data |
+| D3 | Trading fee schedule | PARTLY RESOLVED 2026-11-23. Official page nobitex.ir/pricing (operator copy) gives the base 30-day tier taker rates: IRT 0.25%, USDT 0.13%; maker IRT 0.25%, USDT 0.10%. Used as taker in the model. Still open: the tier applies per account 30-day volume, so VIP tiers are not modelled; the page's maker rates are not used because arbitrage takes liquidity. Break-even fee module still reports thresholds only; no profit is claimed. | Confirm the page is current on the day of any run, or account fee data for tier |
 | I6 | IRT/IRR naming and conversion ratio | Names kept as in market symbols; no ratio is applied. Research 2026-11-20: no official ratio statement found in docs-api; the snapshot's quote assets are IRT and USDT only | Official statement of the ratio; market list with asset codes |
 | M-1 | Live market list | Documentary snapshot only (`_symbols.md`) | Live GET of the market list from an allowed network |
 | M-2 | USDT/IRR direct market (`USDTIRR`) | Present in the snapshot, assumed usable | Live listing and order book |

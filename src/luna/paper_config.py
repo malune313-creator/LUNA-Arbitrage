@@ -1,6 +1,6 @@
 """Paper account configuration. Paper only: these are simulated balances, not exchange data.
 
-IRT is stored in rial (Nobitex API unit, D-12). 1 toman = 10 rial (operator-confirmed, not official, I8).
+IRT is stored in rial (Nobitex API unit, D-12). 1 toman = 10 rial. Observed 2026-11-23: the live /v3/orderbook lastTradePrice (rial) matches the app price (displayed in toman) within market movement; not an official statement (I8).
 """
 from decimal import Decimal
 

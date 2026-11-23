@@ -50,7 +50,7 @@ class MvpConfig:
     ws_min_books: int = 100                               # below this many fresh WS books, fall back to REST
     base_url: str = BASE_URL
     allow_http: bool = False
-    # Official Nobitex taker fee, base 30-day tier (nobitex.ir/pricing, read 2026-11-22). Arbitrage
+    # Official Nobitex taker fee, base 30-day tier (nobitex.ir/pricing; operator copy read 2026-11-23). Arbitrage
     # always takes liquidity, so the taker rate applies to every leg. Higher VIP tiers need volume we do not have.
     fee_taker_irt: Decimal = Decimal("0.0025")            # 0.25% on rial (toman) markets
     fee_taker_usdt: Decimal = Decimal("0.0013")           # 0.13% on USDT markets
