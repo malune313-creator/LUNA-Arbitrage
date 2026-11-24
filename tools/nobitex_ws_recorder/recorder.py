@@ -89,6 +89,14 @@ class RawWriter:
         self._fh.close()
 
 
+def _is_push_part(part: str) -> bool:
+    try:
+        msg = json.loads(part)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(msg, dict) and "push" in msg
+
+
 def _classify(text: str) -> tuple[str, bool]:
     """Return (event_type, parsed_ok). The raw text is always stored unchanged."""
     if text == "{}":
@@ -96,6 +104,10 @@ def _classify(text: str) -> tuple[str, bool]:
     try:
         msg = json.loads(text)
     except json.JSONDecodeError:
+        # Centrifugo may send several JSON objects in one frame, separated by newlines.
+        # The raw text is stored unchanged; the frame counts as a publication when any part is a push.
+        if any(_is_push_part(part) for part in text.split("\n")):
+            return "publication", True
         return "unparsed", False
     if not isinstance(msg, dict):
         return "unparsed", False

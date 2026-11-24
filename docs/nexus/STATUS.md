@@ -4,8 +4,10 @@ Updated 2026-11-23 (full-project NEXUS review). All other status documents are s
 
 - Branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals, no live trading path.
 - Head at review: `608af82` (rules evidence, fee and unit notes). Remote and local in sync.
-- Tests: 501 passed, 0 xfail, 73 test files. Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
+- Tests: 506 passed, 0 xfail, 75 test files. Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
 - Minimum order value: the paper path uses the stricter of the live `minOrders` and the documented `SmallOrder` floor (3,000,000 rial; 11 USDT). Code: `src/luna/min_notional_floor.py`. Decision approved by owner 2026-11-23.
+- Recorder (read-only, public channels): multi-message WebSocket frames are now classified as publications (fixed 2026-11-24). Known weakness: on mobile networks the connection times out often and the reconnect budget can end a session early. Use a stable connection and check the `reconnect_budget_exhausted` event before trusting a recording's duration.
+- Live observation 2026-11-24 (1 h, trades and market status): price gap 10 rial (BTCIRT) and 0.01 USDT (BTCUSDT); volume grid 0.000001 BTC; `isClosed` false. Observed only, see `docs/nexus/MARKET_RULES_EVIDENCE_2026-11-23.md`.
 - Market observation (no order is ever sent): `tools/nobitex_market_rules/observe.py` reads recordings from the WebSocket recorder and reports observed price and volume grids from `public:trades-SYMBOL`, and `isClosed` from `public:market-stats-SYMBOL`. Output is OBSERVED only.
 - CI: `.github/workflows/ci.yml` runs pytest and compileall on Python 3.12 and 3.13 for `main` and `mvp/paper-pipeline`.
 - Deploy: Render, free plan, Frankfurt. Blueprint `render.yaml`, Python 3.12.7, start `python -m luna.mvp all`. Ephemeral state.
