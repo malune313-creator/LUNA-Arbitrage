@@ -1,0 +1,75 @@
+{
+  "schema": "luna.market_rules.candidate.v1",
+  "status_note": "CANDIDATE ONLY. Not loadable as executable: tick_size, step_size and min_quantity are null because none is verified. Observed values live under 'observed' and are never read by the loader.",
+  "built": "2026-11-24",
+  "sources": [
+    "GET apiv2.nobitex.ir/v2/options (live, 2026-11-23): minOrders, amountPrecisions, pricePrecisions",
+    "nobitex.ir/pricing (official base tier fees, operator copy 2026-11-23)",
+    "docs-api SmallOrder error table: 3,000,000 rial and 11 USDT",
+    "Operator-run WebSocket recording, 1 h, 2026-11-24 (public:trades and public:market-stats)"
+  ],
+  "markets": [
+    {
+      "symbol": "BTCIRT",
+      "tick_size": null,
+      "step_size": null,
+      "min_quantity": null,
+      "min_notional": "3000000",
+      "verification": {
+        "tick_size": "OBSERVED",
+        "step_size": "OBSERVED",
+        "min_quantity": "UNKNOWN",
+        "min_notional": "OFFICIAL_DOCUMENTED"
+      },
+      "observed": {
+        "price_gap_min_rial": "10",
+        "price_gcd_rial": "10",
+        "volume_gcd_btc": "0.000001",
+        "is_closed_seen": false,
+        "amount_precision": "0.000001",
+        "price_precision_rial": "10",
+        "min_notional_live_rial": "500000"
+      }
+    },
+    {
+      "symbol": "BTCUSDT",
+      "tick_size": null,
+      "step_size": null,
+      "min_quantity": null,
+      "min_notional": "11",
+      "verification": {
+        "tick_size": "OBSERVED",
+        "step_size": "OBSERVED",
+        "min_quantity": "UNKNOWN",
+        "min_notional": "OFFICIAL_DOCUMENTED"
+      },
+      "observed": {
+        "price_gap_min_usdt": "0.01",
+        "price_gcd_usdt": "0.01",
+        "volume_gcd_btc": "0.000001",
+        "is_closed_seen": false,
+        "amount_precision": "0.000001",
+        "price_precision_usdt": "0.01",
+        "min_notional_live_usdt": "0.5"
+      }
+    },
+    {
+      "symbol": "ETHIRT",
+      "tick_size": null,
+      "step_size": null,
+      "min_quantity": null,
+      "min_notional": "3000000",
+      "verification": {
+        "tick_size": "UNKNOWN",
+        "step_size": "UNKNOWN",
+        "min_quantity": "UNKNOWN",
+        "min_notional": "INFERRED"
+      },
+      "observed": {
+        "amount_precision": "0.00001",
+        "price_precision_rial": "10",
+        "note": "No recording for ETHIRT yet."
+      }
+    }
+  ]
+}
