@@ -57,3 +57,15 @@ Not reachable from the sandbox and not fetched: `apidocs.nobitex.ir/getting-star
 - Screenshot or text of the order form error or minimum after a very small amount is entered and the button is not pressed (no order is placed).
 - A second live book snapshot to confirm the 10-rial price grid over time.
 - Operator confirmation of `minOrders` for one non-hub market (e.g., ADAUSDT or ADAIRT).
+
+## Live observation, 2026-11-24 (one hour, WebSocket, operator's phone)
+
+Source: `recorder.py` on channels `public:trades-BTCIRT`, `public:trades-BTCUSDT`, `public:market-stats-BTCIRT`, `public:market-stats-BTCUSDT`. Raw file `20261124T124155Z_a091d7_000.jsonl` (operator device, not in the repo). Analysed by `tools/nobitex_market_rules/observe.py`. 569 frames, 21 reconnects, 43 errors during the run; error details not yet reviewed. Status of every line below: OBSERVED only.
+
+| Market | Trades frames | Distinct prices | Smallest price gap | gcd of prices | Smallest volume | gcd of volumes |
+|---|---|---|---|---|---|---|
+| BTCIRT | 235 | 117 | 10 rial | 10 rial | 0.000001 BTC | 0.000001 BTC |
+| BTCUSDT | 93 | 54 | 0.01 USDT | 0.01 USDT | 0.000005 BTC | 0.000001 BTC |
+
+- Market status (`isClosed`): False in every frame for both markets over the hour (BTCIRT 39 frames, BTCUSDT 38 frames).
+- Interpretation: the price grid is consistent with tick 10 rial and 0.01 USDT (the tick divides the gcd). The volume grid is consistent with a step at or below 0.000001 BTC (the step divides the gcd). Executed volumes are not order minimums, so the minimum quantity is still UNKNOWN.
