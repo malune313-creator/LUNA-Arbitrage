@@ -41,20 +41,39 @@ def gcd_dec(values) -> Fraction:
     return g
 
 
+def _messages(raw: str) -> Iterator[dict]:
+    """Each JSON object in a raw WebSocket frame. Centrifugo can send several objects in one frame,
+    separated by newlines; the recorder stores such frames as 'unparsed', so they are split here."""
+    for part in raw.split("\n"):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            msg = json.loads(part)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(msg, dict):
+            yield msg
+
+
 def iter_publications(path: Path) -> Iterator[tuple[str, dict]]:
-    """(channel, data) for every parsed push frame. Frames the recorder could not parse are skipped."""
+    """(channel, data) for every push message, including those inside multi-message frames.
+    Frames that are not JSON objects are skipped."""
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         record = json.loads(line)
-        if record.get("event") != "publication" or not record.get("parsed"):
+        if record.get("event") not in ("publication", "unparsed"):
             continue
-        push = json.loads(record["raw"]).get("push", {})
-        channel = push.get("channel")
-        pub = push.get("pub", {})
-        data = pub.get("data", pub)
-        if isinstance(channel, str) and isinstance(data, dict):
-            yield channel, data
+        for msg in _messages(record.get("raw", "")):
+            push = msg.get("push")
+            if not isinstance(push, dict):
+                continue
+            channel = push.get("channel")
+            pub = push.get("pub", {})
+            data = pub.get("data", pub) if isinstance(pub, dict) else None
+            if isinstance(channel, str) and isinstance(data, dict):
+                yield channel, data
 
 
 def analyse(paths: list[Path]) -> tuple[dict, dict]:
