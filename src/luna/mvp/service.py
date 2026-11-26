@@ -31,7 +31,7 @@ from luna.request_budget import RequestBudgetPolicy, SlidingWindowRequestBudget
 
 LABELS = {
     "mode": "PAPER ONLY",
-    "fee": "official taker fee, base tier (nobitex.ir/pricing, 2026-11-22); VIP tiers not applied",
+    "fee": "official taker fee, base tier (nobitex.ir/pricing, 2026-11-23); VIP tiers not applied",
     "constraints": "operator-verified rules only; markets without them are not executable",
     "evidence": "single 5.5-minute recording; replay trades are NOT profit evidence",
 }
