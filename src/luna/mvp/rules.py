@@ -2,7 +2,8 @@
 
 A market is executable only when its tick, step, minimum quantity and minimum notional are all
 present in a rules file AND each carries a verification status of VERIFIED or OPERATOR_CONFIRMED.
-Precision values, placeholders and UNKNOWN fields never qualify.
+Precision values, placeholders and UNKNOWN fields never qualify. A market also needs a non-empty
+`source` text; without it the market is excluded.
 """
 from __future__ import annotations
 
@@ -50,6 +51,11 @@ def load_verified_rules(path: Path | None) -> dict[str, MarketConstraints]:
         if values["tick_size"] <= 0 or values["step_size"] <= 0 or values["min_notional"] <= 0 or values["min_quantity"] < 0:
             continue
         if any(verification.get(name) not in ACCEPTED_BY_FIELD[name] for name in REQUIRED):
+            continue
+        # Every accepted rule needs a written source (order-form screenshot, support reply, or
+        # official page with its date). The source text is not parsed; its presence is required.
+        source = item.get("source")
+        if not isinstance(source, str) or not source.strip():
             continue
         try:
             out[symbol] = MarketConstraints(values["tick_size"], values["step_size"],

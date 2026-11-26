@@ -13,7 +13,7 @@ def _book(symbol):
 
 def _doc(path, **overrides):
     item = {"symbol": "BTCIRT", "tick_size": "1", "step_size": "0.000001", "min_quantity": "0.000001",
-            "min_notional": "3000000",
+            "min_notional": "3000000", "source": "test fixture: order-form screenshot 2026-11-27",
             "verification": {"tick_size": "OPERATOR_CONFIRMED", "step_size": "OPERATOR_CONFIRMED",
                              "min_quantity": "OPERATOR_CONFIRMED", "min_notional": "OFFICIAL_DOCUMENTED"}}
     item.update(overrides)
@@ -60,3 +60,14 @@ def test_only_verified_symbols_pass_markets_for(tmp_path):
     books = {"BTCIRT": _book("BTCIRT"), "BTCUSDT": _book("BTCUSDT")}
     markets, constraints = markets_for(books, D("0.0025"), D("0.0013"), rules)
     assert set(markets) == {"BTCIRT"} and set(constraints) == {"BTCIRT"}
+
+
+def test_market_without_a_source_is_excluded(tmp_path):
+    assert load_verified_rules(_doc(tmp_path / "s1.json", source=None)) == {}
+    assert load_verified_rules(_doc(tmp_path / "s2.json", source="   ")) == {}
+    item = {"symbol": "BTCIRT", "tick_size": "1", "step_size": "0.000001", "min_quantity": "0.000001",
+            "min_notional": "3000000",
+            "verification": {"tick_size": "OPERATOR_CONFIRMED", "step_size": "OPERATOR_CONFIRMED",
+                             "min_quantity": "OPERATOR_CONFIRMED", "min_notional": "OFFICIAL_DOCUMENTED"}}
+    (tmp_path / "s3.json").write_text(json.dumps({"markets": [item]}), encoding="utf-8")
+    assert load_verified_rules(tmp_path / "s3.json") == {}

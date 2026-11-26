@@ -60,3 +60,31 @@ def test_env_read_is_confined_to_mvp_entrypoint_and_luna_keys():
     keys = re.findall(r"""(?:env\.get\(|_dec\(env, )\s*["']([A-Z_]+)["']""", config_text)
     assert keys, "config must read at least one key"
     assert all(k.startswith("LUNA_") for k in keys), keys
+
+
+# tools/ holds read-only recorders and offline analysers. The same standing rules apply, with the
+# public WebSocket host added to the allow list. They read no environment variables.
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
+TOOLS_ALLOWED_HOSTS = {"apiv2.nobitex.ir", "ws.nobitex.ir"}
+
+
+def _tool_sources():
+    return [p for p in TOOLS.rglob("*.py") if "__pycache__" not in p.parts]
+
+
+def test_tools_have_no_forbidden_pattern():
+    hits = []
+    for path in _tool_sources():
+        text = path.read_text(encoding="utf-8")
+        for label, pattern in FORBIDDEN.items():
+            for match in pattern.finditer(text):
+                line = text.count("\n", 0, match.start()) + 1
+                hits.append(f"{path.relative_to(TOOLS).as_posix()}:{line} {label}: {match.group(0)!r}")
+    assert not hits, "standing rule crossed in tools/:\n" + "\n".join(hits)
+
+
+def test_tools_hosts_are_on_the_allow_list():
+    hosts = set()
+    for path in _tool_sources():
+        hosts |= {m.group(1) for m in re.finditer(r"(?:https?|wss?)://([A-Za-z0-9.-]+)", path.read_text(encoding="utf-8"))}
+    assert hosts <= TOOLS_ALLOWED_HOSTS, f"unexpected host(s) in tools/: {sorted(hosts - TOOLS_ALLOWED_HOSTS)}"

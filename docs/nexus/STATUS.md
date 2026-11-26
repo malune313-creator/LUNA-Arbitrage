@@ -1,10 +1,10 @@
 # LUNA — status (single source of truth)
 
-Updated 2026-11-25 (status sync after candidate rules commit). All other status documents are superseded by this file and link here. Counts are not repeated elsewhere.
+Updated 2026-11-27 (review: market rules now require a written `source`; tools/ covered by the paper-only guard). All other status documents are superseded by this file and link here. Counts are not repeated elsewhere.
 
 - Branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals, no live trading path.
-- Head at review: `daadefe` (candidate market rules, not executable). Remote and local in sync.
-- Tests: 511 passed, 0 xfail. Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
+- Head: the tip of `mvp/paper-pipeline` (see `git log`); this file does not repeat the hash. No market is executable.
+- Tests: 514 passed, 0 xfail (verified 2026-11-27). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
 - Minimum order value: the paper path uses the stricter of the live `minOrders` and the documented `SmallOrder` floor (3,000,000 rial; 11 USDT). Code: `src/luna/min_notional_floor.py`. Decision approved by owner 2026-11-23.
 - Recorder (read-only, public channels): multi-message WebSocket frames are now classified as publications (fixed 2026-11-24). Known weakness: on mobile networks the connection times out often and the reconnect budget can end a session early. Use a stable connection and check the `reconnect_budget_exhausted` event before trusting a recording's duration.
 - Live observation 2026-11-24 (1 h, trades and market status): price gap 10 rial (BTCIRT) and 0.01 USDT (BTCUSDT); volume grid 0.000001 BTC; `isClosed` false. Observed only, see `docs/nexus/MARKET_RULES_EVIDENCE_2026-11-23.md`.
@@ -19,7 +19,7 @@ Updated 2026-11-25 (status sync after candidate rules commit). All other status 
 | Feed gate (`MarketFeedGate`): warm-up, liveness, cross-rate quarantine, price-jump hold, denomination exclusion | Wired in the MVP service | `src/luna/mvp/service.py`, `src/luna/data_quality.py` |
 | Risk controls (`RunControls`): kill switch, halts, cycle loss, daily loss, failure streak, audit | Wired in the MVP service; kill switch checked before ledger apply | `src/luna/mvp/service.py`, `src/luna/controls.py` |
 | Paper ledger (`apply_plan`) | Wired in the MVP service, atomic in memory | `src/luna/mvp/service.py` |
-| Market rules gate (fail closed) | Excludes every market unless tick, step, min quantity and min notional are verified or operator-confirmed. Today: no market is executable | `src/luna/mvp/rules.py`, `LUNA_MARKET_RULES_PATH` unset |
+| Market rules gate (fail closed) | Excludes every market unless tick, step, min quantity and min notional are verified or operator-confirmed AND the market carries a non-empty `source`. Today: no market is executable | `src/luna/mvp/rules.py`, `LUNA_MARKET_RULES_PATH` unset |
 | Fees | Taker: IRT 0.25%, USDT 0.13% (official base tier, `nobitex.ir/pricing`, operator copy 2026-11-23). Env: `LUNA_FEE_TAKER_IRT`, `LUNA_FEE_TAKER_USDT` | `src/luna/mvp/config.py` |
 | Feed source | REST by default; WebSocket when `LUNA_FEED_MODE=ws` (Centrifugo, per-slot connections of at most 300, documented limit 450 per connection) | `src/luna/mvp/ws_feed.py`, `wsclient.py` |
 | Cross-rate guard, freshness, hard spread gate | As before; spread gate opt-in | `src/luna/hunter.py`, `src/luna/paper_runner.py` |
