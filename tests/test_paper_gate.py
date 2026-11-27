@@ -37,7 +37,7 @@ def _controls(tmp_path):
 
 
 def _run(b, cycles, tmp_path=None, **extra):
-    permitted = {s: m for s, m in markets().items() if s != "BTCBNB"}
+    permitted = markets()
     kwargs = dict(initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=NOW)
     if tmp_path is not None and "controls" not in extra and "ungated" not in extra:
         kwargs["controls"] = _controls(tmp_path)
