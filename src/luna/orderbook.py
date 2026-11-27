@@ -36,6 +36,12 @@ class OrderBook:
     exchange_timestamp_ms: int
     received_timestamp_ms: int
     status: BookStatus = BookStatus.VALID
+    exchange: str = "unknown"
+    base_asset: str | None = None
+    quote_asset: str | None = None
+    source: str = "UNKNOWN"
+    snapshot_id: str | None = None
+    schema_version: str = "1.0"
 
     def __post_init__(self) -> None:
         if not self.symbol:
