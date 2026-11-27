@@ -100,14 +100,18 @@ def books_from_all_payload(payload: dict, received_ms: int) -> dict[str, OrderBo
 
     books: dict[str, OrderBook] = {}
     for sym, value in payload.items():
-        if sym == "status" or not isinstance(value, dict) or not value.get("bids") or not value.get("asks"):
+        if (sym == "status" or not isinstance(value, dict) or not value.get("bids")
+                or not value.get("asks") or value.get("lastUpdate") is None):
             continue
         try:
+            exchange_ms = int(value["lastUpdate"])
+            if exchange_ms <= 0:
+                continue
             books[sym] = OrderBook(
                 sym,
                 tuple(Level(_D(a), _D(q)) for a, q in value["bids"]),
                 tuple(Level(_D(a), _D(q)) for a, q in value["asks"]),
-                received_ms, received_ms, BookStatus.VALID,
+                exchange_ms, received_ms, BookStatus.VALID,
             )
         except (ValueError, TypeError, ArithmeticError):
             continue
