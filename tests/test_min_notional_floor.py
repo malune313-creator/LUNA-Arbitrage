@@ -24,3 +24,10 @@ def test_quote_of_symbols():
     assert quote_of("BTCIRT") == "IRT"
     assert quote_of("ETHUSDT") == "USDT"
     assert quote_of("BTCEUR") is None
+
+
+def test_owner_minimum_buy_is_fifty_thousand_toman_and_half_a_tether():
+    # Owner, 2026-11-27: minimum buy value 50,000 toman (1 toman = 10 rial) and 0.5 USDT.
+    toman_in_rial = Decimal("10")
+    assert strict_min_notional("IRT", Decimal("50000") * toman_in_rial) == Decimal("500000")
+    assert strict_min_notional("USDT", Decimal("0.5")) == Decimal("0.5")

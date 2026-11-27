@@ -4,7 +4,7 @@ Updated 2026-11-27 (review: market rules now require a written `source`; tools/ 
 
 - Branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals, no live trading path.
 - Head: the tip of `mvp/paper-pipeline` (see `git log`); this file does not repeat the hash. No market is executable.
-- Tests: 571 passed, 0 xfail (verified 2026-11-27). Includes a regression test on the owner-supplied `/v2/options` excerpt: `analysis/nobitex_options/nobitex_options_excerpt_2026-11-27.json` (7 in-scope symbols only, not the full response). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
+- Tests: 572 passed, 0 xfail (verified 2026-11-27). Includes a regression test on the owner-supplied `/v2/options` excerpt: `analysis/nobitex_options/nobitex_options_excerpt_2026-11-27.json` (7 in-scope symbols only, not the full response). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
 - Minimum order value: the paper path uses the stricter of the live `minOrders` and the documented `SmallOrder` floor (3,000,000 rial; 11 USDT). Code: `src/luna/min_notional_floor.py`. Decision approved by owner 2026-11-23.
 - Recorder (read-only, public channels): multi-message WebSocket frames are now classified as publications (fixed 2026-11-24). Known weakness: on mobile networks the connection times out often and the reconnect budget can end a session early. Use a stable connection and check the `reconnect_budget_exhausted` event before trusting a recording's duration.
 - Live observation 2026-11-24 (1 h, trades and market status): price gap 10 rial (BTCIRT) and 0.01 USDT (BTCUSDT); volume grid 0.000001 BTC; `isClosed` false. Observed only, see `docs/nexus/MARKET_RULES_EVIDENCE_2026-11-23.md`.
@@ -49,7 +49,7 @@ Details and sources: `docs/nexus/MARKET_RULES_EVIDENCE_2026-11-23.md`.
 ## Owner decisions recorded 2026-11-27
 
 - DECISION-3: amountPrecisions = quantity_step; pricePrecisions = price_tick. Source: owner statement on the public `/v2/options` response, OPERATOR_CONFIRMED. Artifact: `analysis/nobitex_options/owner_rules_2026-11-27.json`.
-- DECISION-4: min_notional = live `minOrders` (500000 rial, 0.5 USDT). This supersedes the 2026-11-23 "stricter of live and floor" decision.
+- DECISION-4: min_notional = live `minOrders`: 500000 rial = 50,000 toman (1 toman = 10 rial), and 0.5 USDT. Owner restated 2026-11-27. This supersedes the 2026-11-23 "stricter of live and floor" decision.
 - min_quantity: still not published. It stays UNKNOWN, so no market is executable (verified: the real rules loader returns zero markets).
 - Options refresh (2026-11-27, owner approved): the production `run` loop fetches `https://apiv2.nobitex.ir/v2/options` with one GET every 6 hours (`src/luna/mvp/options_refresh.py`). It writes `options_snapshot.json` to the state directory and reports the hash, the market count, the diff since the previous fetch in this process, and any base-fee mismatch in `/status` under `options_snapshot`. A failure is reported and changes nothing. It never runs from `poll()`, so tests do not touch the network. Render's state directory is ephemeral, so history does not survive a restart.
 - Owner approval 2026-11-27 covers only this read-only refresh. Trading, rules and eligibility are unchanged.
