@@ -10,7 +10,9 @@ def market(**kw):
         quote_asset="IRT", quote_unit="RLS", status=MarketStatus.ACTIVE,
         price_tick=D("1"), quantity_step=D("0.001"), min_quantity=D("0.001"),
         min_notional=D("3000000"), fee_rate=D("0.0035"), fee_asset="OUTPUT",
-        fee_source="operator-confirmed profile snapshot", source="operator-verified market catalog")
+        fee_source="operator-confirmed profile snapshot", fee_observed_ms=1700000000000,
+        fee_profile_id="profile-42", price_precision=D("2"), amount_precision=D("6"),
+        source="operator-verified market catalog")
     values.update(kw)
     return CanonicalMarket(**values)
 
