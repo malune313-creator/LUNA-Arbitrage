@@ -51,7 +51,7 @@ class MarketMetadata:
 
     @property
     def missing_fields(self) -> tuple[str, ...]:
-        names = ("fee_rate", "fee_asset", "fee_source", "price_tick", "quantity_step", "min_quantity", "min_notional")
+        names = ("fee_rate", "fee_asset", "fee_source", "fee_observed_ms", "price_tick", "quantity_step", "min_quantity", "min_notional")
         return tuple(name for name in names if getattr(self, name) is None)
 
     @property
