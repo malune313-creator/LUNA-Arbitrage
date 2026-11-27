@@ -8,7 +8,7 @@ def market(**overrides):
         is_spot=True, is_active=True, fee_rate=D("0.001"),
         price_tick=D("1"), quantity_step=D("0.00001"),
         min_quantity=D("0.0001"), min_notional=D("100000"),
-        source="operator-verified fixture")
+        source="operator-verified fixture", fee_asset="OUTPUT", fee_source="operator-confirmed fee profile", fee_observed_ms=1700000000000)
     values.update(overrides)
     return MarketMetadata(**values)
 
