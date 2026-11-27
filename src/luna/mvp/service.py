@@ -27,6 +27,7 @@ from luna.orderbook import Level, OrderBook
 from luna.mvp.feed import FeedError, books_from_poll, fetch_all, markets_for_registry
 from luna.mvp.rules import load_verified_rules
 from luna.market_metadata import load_market_registry
+from luna.market_registry import MarketRegistry
 from luna.mvp.ws_feed import WsBookFeed, WsBookStore
 from luna.request_budget import RequestBudgetPolicy, SlidingWindowRequestBudget
 
@@ -146,10 +147,11 @@ class LunaService:
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
         rules: dict | None = None,
+        market_registry: MarketRegistry | None = None,
     ) -> None:
         self.cfg = cfg
         self._rules = rules if rules is not None else load_verified_rules(cfg.market_rules_path)
-        self._market_registry = load_market_registry(cfg.market_metadata_path)
+        self._market_registry = market_registry if market_registry is not None else load_market_registry(cfg.market_metadata_path)
         self._clock_ms = clock_ms if clock_ms is not None else (lambda: _now_ms())
         self._sleep = sleep
         self._ws_store = WsBookStore()
