@@ -36,7 +36,10 @@ def _cfg(tmp_path, **kw) -> MvpConfig:
     metadata_path = tmp_path / "canonical-markets.json"
     symbols = (("BTCIRT", "BTC", "IRT", "3000000"),
                ("BTCUSDT", "BTC", "USDT", "11"),
-               ("USDTIRT", "USDT", "IRT", "3000000"))
+               ("USDTIRT", "USDT", "IRT", "3000000"),
+               ("ETHIRT", "ETH", "IRT", "3000000"),
+               ("ETHUSDT", "ETH", "USDT", "11"),
+               ("ETHBTC", "ETH", "BTC", "1"))
     rules = []
     markets = []
     for symbol, base_asset, quote_asset, min_notional in symbols:
