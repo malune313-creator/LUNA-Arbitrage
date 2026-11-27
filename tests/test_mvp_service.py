@@ -9,6 +9,7 @@ import pytest
 
 from luna.discovery import PricedRoute
 from luna.hunt_session import HuntReport
+from luna.market_constraints import MarketConstraints
 from luna.mvp import service as svc_mod
 from luna.mvp.config import MvpConfig
 from luna.mvp.service import LunaService
@@ -488,7 +489,8 @@ def test_ws_uses_rest_snapshot_when_fresh_reference_market_is_missing(tmp_path):
 
     now = 2_000_000
     cfg = _cfg(tmp_path, feed_mode="ws", ws_min_books=2, ws_max_age_ms=10_000)
-    svc = LunaService(cfg, opener=lambda request, timeout: Resp(), clock_ms=lambda: now)
+    rules = {"BTCIRT": MarketConstraints(D("1"), D("0.000001"), D("0.000001"), D("1"))}
+    svc = LunaService(cfg, opener=lambda request, timeout: Resp(), clock_ms=lambda: now, rules=rules)
     svc._ws_store.apply("public:orderbook-BTCIRT", _payload()["BTCIRT"], now)
     svc._ws_store.apply("public:orderbook-BTCUSDT", _payload()["BTCUSDT"], now)
 
