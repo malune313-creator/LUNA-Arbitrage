@@ -80,7 +80,7 @@ Unification means common contracts, source revision, security, observability, an
 
 ### LUNA-DATA-04 — Critical reference completeness
 
-- A fresh WebSocket snapshot is eligible for the paper pipeline only when it contains at least `ws_min_books` fresh books **and** a fresh `USDTIRT` reference book.
+- When operator-verified market rules are loaded (and the paper hunter can evaluate routes), a WebSocket snapshot is eligible only when it contains at least `ws_min_books` fresh books **and** a fresh `USDTIRT` reference book. With no verified rules, no routes are eligible and the reference requirement does not force unnecessary REST polling.
 - If the reference is absent, the service falls back to one complete REST `/v3/orderbook/all` snapshot instead of passing a partial WS set to the cross-rate guard.
 - The fallback reason is exposed in status as `feed.ws_fallback_reason` (`INSUFFICIENT_FRESH_BOOKS` or `MISSING_USDTIRT_REFERENCE`).
 - This does not weaken the cross-rate gate. If the REST snapshot also lacks the reference or another required pair, the opportunity remains rejected.
