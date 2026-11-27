@@ -14,7 +14,7 @@ def test_page_uses_no_innerhtml_and_no_external_resources():
     assert "innerHTML" not in PAGE
     assert not re.search(r'<script[^>]+src=', PAGE)
     assert not re.search(r'<link[^>]+href=', PAGE)
-    urls = set(re.findall(r'https?://[^\\s"\\')]+', PAGE))
+    urls = set(re.findall(r"""https?://[^\\s"')]+""", PAGE))
     assert urls <= {"http://www.w3.org/2000/svg"}, urls
 
 
