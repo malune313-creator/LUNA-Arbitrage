@@ -51,8 +51,8 @@ def make_handler(cfg: MvpConfig):
             token = cfg.dashboard_token
             if not token:
                 return True
-            authorization = self.headers.get("Authorization", "")
-            given = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
+            auth_header = self.headers.get("Authorization", "")
+            given = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
             if not given:
                 given = self.headers.get("X-LUNA-Token", "")
             return secrets.compare_digest(given.encode("utf-8"), token.encode("utf-8"))
