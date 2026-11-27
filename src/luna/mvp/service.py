@@ -123,8 +123,12 @@ def _depth_adjusted(book: OrderBook, used: dict) -> OrderBook | None:
     asks = remaining(book.asks, "ask")
     if not bids or not asks:
         return None
-    return OrderBook(book.symbol, bids, asks, book.exchange_timestamp_ms,
-                     book.received_timestamp_ms, book.status)
+    return OrderBook(
+        book.symbol, bids, asks, book.exchange_timestamp_ms,
+        book.received_timestamp_ms, book.status, book.exchange,
+        book.base_asset, book.quote_asset, book.source, book.snapshot_id,
+        book.schema_version,
+    )
 
 
 def _book_fp(book) -> str:
