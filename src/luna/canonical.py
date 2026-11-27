@@ -61,6 +61,7 @@ class CanonicalOrderBook:
     symbol: str
     base_asset: str
     quote_asset: str
+    quote_unit: str
     bids: tuple[Level, ...]
     asks: tuple[Level, ...]
     exchange_ts_ms: int
@@ -85,7 +86,7 @@ def normalize_orderbook(book: OrderBook, market: CanonicalMarket, *, source: str
     return CanonicalOrderBook(
         exchange=market.exchange, symbol=market.symbol,
         base_asset=market.base_asset, quote_asset=market.quote_asset,
-        bids=book.bids, asks=book.asks,
+        quote_unit=market.quote_unit, bids=book.bids, asks=book.asks,
         exchange_ts_ms=book.exchange_timestamp_ms,
         received_ts_ms=book.received_timestamp_ms,
         source=source, snapshot_id=f"{market.exchange}:{market.symbol}:{book.exchange_timestamp_ms}:{book.received_timestamp_ms}",
@@ -101,7 +102,7 @@ def to_internal_orderbook(book: CanonicalOrderBook) -> OrderBook:
         received_timestamp_ms=book.received_ts_ms,
         status=BookStatus.VALID, exchange=book.exchange,
         base_asset=book.base_asset, quote_asset=book.quote_asset,
-        source=book.source, snapshot_id=book.snapshot_id,
+        quote_unit=book.quote_unit, source=book.source, snapshot_id=book.snapshot_id,
         schema_version=book.schema_version,
     )
 
