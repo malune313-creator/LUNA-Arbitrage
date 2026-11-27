@@ -129,6 +129,32 @@ def test_intermediate_pair_can_complete_a_four_leg_anchor_cycle():
     assert all(route.origin == "IRT" for route in result.priced)
 
 
+def test_user_usdt_btc_irt_eth_usdt_route_is_discovered():
+    specs = {
+        "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", D("0")),
+        "BTCIRT": MarketSpec("BTCIRT", "BTC", "IRT", D("0")),
+        "ETHIRT": MarketSpec("ETHIRT", "ETH", "IRT", D("0")),
+        "ETHUSDT": MarketSpec("ETHUSDT", "ETH", "USDT", D("0")),
+    }
+
+    def ob(symbol, bid, ask):
+        return OrderBook(symbol, (Level(D(bid), D("1000")),), (Level(D(ask), D("1000")),), 1000, 1000)
+
+    depth = {
+        "BTCUSDT": ob("BTCUSDT", "999", "1000"),
+        "BTCIRT": ob("BTCIRT", "100000", "100500"),
+        "ETHIRT": ob("ETHIRT", "4900", "5000"),
+        "ETHUSDT": ob("ETHUSDT", "51", "52"),
+    }
+    rules = {symbol: RULE for symbol in specs}
+    config = DiscoveryConfig(capital_grid=(D("1000"),), origins=frozenset({"USDT"}))
+    result = discover(specs, depth, rules, config)
+
+    expected = ("USDT", "BTC", "IRT", "ETH", "USDT")
+    assert any(route.assets == expected and route.net_profit > 0 for route in result.priced)
+    assert all(route.origin == "USDT" for route in result.priced)
+
+
 def test_only_hub_origins_are_selected():
     result = discover(markets(), books(), constraints())
     assert result.selected and all(c.origin in {"IRT", "USDT"} for c in result.selected_cycles)
