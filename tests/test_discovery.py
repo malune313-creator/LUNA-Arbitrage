@@ -44,11 +44,9 @@ def test_profitable_triangle_is_discovered_and_selected():
     assert selected, "at least one profitable route must be selected"
     assert all(rid in routes for rid in selected)
 
-def test_policy_rejects_intermediate_market_and_routes_avoid_it():
+def test_intermediate_market_is_not_rejected_by_anchor_policy():
     result = discover(markets(), books(), constraints())
-    assert result.policy_rejected_markets == ("BTCBNB",)  # BNBIRT is hub-quoted (IRT), so permitted
-    for r in result.priced:
-        assert "BTCBNB" not in r.markets and "BNBIRT" not in r.markets
+    assert result.policy_rejected_markets == ()
 
 def test_stale_book_rejects_dependent_routes():
     stale = books(USDTIRT=book("USDTIRT", "101", "102", received=1))
@@ -102,6 +100,34 @@ def test_now_and_age_must_be_supplied_together():
 def test_config_validation(kwargs):
     with pytest.raises(ValueError):
         DiscoveryConfig(**kwargs)
+
+def test_intermediate_pair_can_complete_a_four_leg_anchor_cycle():
+    specs = {
+        "BTCIRT": MarketSpec("BTCIRT", "BTC", "IRT", D("0")),
+        "BTCETH": MarketSpec("BTCETH", "BTC", "ETH", D("0")),
+        "ETHUSDT": MarketSpec("ETHUSDT", "ETH", "USDT", D("0")),
+        "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRT", D("0")),
+    }
+
+    def ob(symbol, bid, ask):
+        return OrderBook(symbol, (Level(D(bid), D("1000")),), (Level(D(ask), D("1000")),), 1000, 1000)
+
+    depth = {
+        "BTCIRT": ob("BTCIRT", "99", "100"),
+        "BTCETH": ob("BTCETH", "2", "2.1"),
+        "ETHUSDT": ob("ETHUSDT", "1.1", "1.2"),
+        "USDTIRT": ob("USDTIRT", "101", "102"),
+    }
+    rules = {symbol: RULE for symbol in specs}
+    config = DiscoveryConfig(capital_grid=(D("100"),), origins=frozenset({"IRT"}))
+    result = discover(specs, depth, rules, config)
+
+    expected = ("IRT", "BTC", "ETH", "USDT", "IRT")
+    assert result.policy_rejected_markets == ()
+    assert result.cycles_considered >= 1
+    assert any(route.assets == expected and route.net_profit > 0 for route in result.priced)
+    assert all(route.origin == "IRT" for route in result.priced)
+
 
 def test_only_hub_origins_are_selected():
     result = discover(markets(), books(), constraints())
