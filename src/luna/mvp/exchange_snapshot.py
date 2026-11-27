@@ -149,12 +149,11 @@ def _options_object(doc: dict) -> dict:
 
     Same envelope as luna.nobitex_options.parse_nobitex_options, so both readers agree on one shape.
     """
-    if doc.get("status") != "ok":
-        raise SnapshotError("status is not ok")
-    nobitex = doc.get("nobitex")
-    if not isinstance(nobitex, dict):
-        raise SnapshotError("missing nobitex object")
-    return nobitex
+    from luna.nobitex_options import NobitexOptionsError, options_object
+    try:
+        return dict(options_object(doc))
+    except NobitexOptionsError as exc:
+        raise SnapshotError(str(exc)) from exc
 
 
 def parse_rules_snapshot(doc: object, *, endpoint: str, fetched_at_ms: int) -> RulesSnapshot:

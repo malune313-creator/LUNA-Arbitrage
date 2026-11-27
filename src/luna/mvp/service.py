@@ -463,9 +463,15 @@ class LunaService:
             yield self.step(record["payload"], ms)
 
     def run(self, *, cycles: int | None = None) -> None:
+        from luna.mvp.options_refresh import OptionsRefresher
+        refresher = OptionsRefresher(self.cfg.state_dir, clock_ms=self._clock_ms,
+                                     taker_irt=self.cfg.fee_taker_irt, taker_usdt=self.cfg.fee_taker_usdt)
         done = 0
         while cycles is None or done < cycles:
             self.poll()
+            refreshed = refresher.refresh_if_due()
+            if refreshed is not None:
+                self._options_summary = refreshed
             done += 1
             if cycles is None or done < cycles:
                 self._sleep(float(self.cfg.poll_seconds))
@@ -494,6 +500,7 @@ class LunaService:
                      "ws_ref_drops": dict(self._ws_store.ref_drops),
                      "ws_ref_book_removed": self._ws_store.ref_book_removed,
                      "ws_ref_publications": self._ws_store.ref_publications},
+            "options_snapshot": getattr(self, "_options_summary", None),
             "balances": {k: str(self.ledger.balance(k)) for k in ("IRT", "USDT")},
             "realized": {k: str(self.ledger.realized(k)) for k in ("IRT", "USDT")},
             "trades_total": len(self.ledger.trades),

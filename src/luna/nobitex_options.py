@@ -25,6 +25,15 @@ def _decimal_field(mapping: Mapping, key: str, label: str) -> Decimal | None:
         raise NobitexOptionsError(f"{label} must be finite and positive for {key}")
     return value
 
+def options_object(payload: Mapping) -> Mapping:
+    """The public envelope {"status": "ok", ..., "nobitex": {...}}. Shared by every reader of /v2/options."""
+    if payload.get("status") != "ok":
+        raise NobitexOptionsError("Nobitex options response status is not ok")
+    nobitex=payload.get("nobitex")
+    if not isinstance(nobitex, Mapping):
+        raise NobitexOptionsError("missing nobitex options object")
+    return nobitex
+
 def parse_nobitex_options(
     payload: Mapping,
     market_assets: Mapping[str, tuple[str,str]],
@@ -37,11 +46,7 @@ def parse_nobitex_options(
     quote_option_codes explicitly maps normalized quote assets (e.g. IRT) to
     the key used by Nobitex minOrders (e.g. rls).
     """
-    if payload.get("status") != "ok":
-        raise NobitexOptionsError("Nobitex options response status is not ok")
-    nobitex=payload.get("nobitex")
-    if not isinstance(nobitex, Mapping):
-        raise NobitexOptionsError("missing nobitex options object")
+    nobitex=options_object(payload)
     active=nobitex.get("activeCurrencies")
     amount=nobitex.get("amountPrecisions")
     price=nobitex.get("pricePrecisions")
