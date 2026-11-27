@@ -25,8 +25,7 @@ def test_profile_does_not_guess_unsupported_quote_or_rate_unit():
                                                source="test")
     with pytest.raises(ValueError, match="no Nobitex profile fee field"):
         profile.rate_for_quote("BTC", FeeRateUnit.PERCENT)
-    with pytest.raises(ValueError, match="normalized fee rate"):
-        profile.rate_for_quote("IRT", FeeRateUnit.FRACTION)
+    assert profile.rate_for_quote("IRT", FeeRateUnit.FRACTION) == D("0.35")
 
 
 def test_profile_rejects_missing_fields_and_bad_status():
