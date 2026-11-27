@@ -45,9 +45,9 @@ A market may therefore participate in topology discovery but still be rejected a
 
 The discovery core now admits intermediate/intermediate markets and restricts cycle origins to IRT/USDT. Tests include a four-leg path using BTC/ETH as intermediate conversion assets.
 
-The current live MVP market builder (`src/luna/mvp/feed.py::markets_for`) still creates `MarketSpec` only for pairs whose quote asset is IRT or USDT. This is intentional fail-closed behavior: the live configuration currently supplies only the IRT-quoted and USDT-quoted fee rates, and does not yet supply verified per-market fee metadata (including fee-asset semantics) for arbitrary intermediate/intermediate pairs.
+The current live MVP market builder (`src/luna/mvp/feed.py::markets_for`) still creates `MarketSpec` only for pairs whose quote asset is IRT or USDT. This is intentional fail-closed behavior: the live configuration currently supplies only the IRT-quoted and USDT-quoted fee rates, and does not yet supply verified per-market fee metadata (including fee-asset semantics) for arbitrary intermediate/intermediate pairs. It also does not yet join an authoritative active/closed market-status catalog into `MarketSpec`; the presence of a symbol in an order-book response alone is not accepted as proof that a market is active.
 
-Consequently, the topology change is implemented and testable in the core, but live service discovery of BTC/ETH-style intermediate pairs remains **BLOCKED / NOT VERIFIED** until fee metadata and the corresponding feed-to-canonical-market mapping are implemented and tested. Do not substitute zero fees or infer a fee from the quote asset.
+Consequently, the topology change is implemented and testable in the core, but live service discovery of BTC/ETH-style intermediate pairs remains **BLOCKED / NOT VERIFIED** until authoritative market status, per-market fee metadata/fee-asset semantics, and the corresponding feed-to-canonical-market mapping are implemented and tested. Do not substitute zero fees or infer a fee from the quote asset.
 
 ## Acceptance criteria
 
