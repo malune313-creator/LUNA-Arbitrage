@@ -93,6 +93,10 @@ def markets_for_registry(
                 fee_rate=item.fee_rate,
                 fee_asset=item.fee_asset,
                 fee_source=item.fee_source,
+                fee_observed_ms=item.fee_observed_ms,
+                fee_profile_id=item.fee_profile_id,
+                price_precision=item.price_precision,
+                amount_precision=item.amount_precision,
                 source=item.source,
             )
         except (ValueError, TypeError):
