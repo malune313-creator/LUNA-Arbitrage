@@ -39,6 +39,10 @@ class CanonicalMarket:
     fee_rate: Decimal | None
     fee_asset: str | None
     fee_source: str | None
+    fee_observed_ms: int | None
+    fee_profile_id: str | None
+    price_precision: Decimal | None
+    amount_precision: Decimal | None
     source: str
     schema_version: str = CANONICAL_SCHEMA_VERSION
 
@@ -51,6 +55,7 @@ class CanonicalMarket:
                 self.min_notional, self.fee_rate
             ))
             and self.fee_asset == "OUTPUT"
+            and self.fee_observed_ms is not None and self.fee_observed_ms > 0
             and bool(self.fee_source and self.source)
         )
 
@@ -114,7 +119,7 @@ def normalize_book_set(
     normalized: dict[str, CanonicalOrderBook] = {}
     for symbol, book in sorted(books.items()):
         market = markets.get(symbol)
-        if market is None or market.status is not MarketStatus.ACTIVE:
+        if market is None or not market.eligible:
             continue
         normalized[symbol] = normalize_orderbook(book, market, source=source)
     return normalized
