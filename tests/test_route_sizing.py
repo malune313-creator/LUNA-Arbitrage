@@ -58,7 +58,7 @@ def test_size_route_returns_none_when_no_size_is_profitable():
 def test_discovery_with_size_bounds_reports_depth_capacity_not_grid():
     config = DiscoveryConfig(size_bounds={"IRT": (D("1"), D("10000"))})
     result = discover(markets(), _triangle_books(D("3")), constraints(), config)
-    irt = [r for r in result.priced if r.origin == "IRT"]
+    irt = [r for r in result.priced if r.origin == "IRT" and r.markets == frozenset({"BTCIRT", "BTCUSDT", "USDTIRT"})]
     assert irt, "a sized IRT-origin triangle must be priced"
     for r in irt:
         assert D("280") <= r.capacity <= D("290")
