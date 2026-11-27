@@ -16,7 +16,7 @@ AMOUNTS = {"IRT": D("1000"), "USDT": D("10")}
 def _session(execution_check=None):
     b = {s: type(v)(v.symbol, v.bids, v.asks, NOW, NOW, v.status) for s, v in books().items()}
     result = discover(markets(), b, constraints(), now_ms=NOW, max_book_age_ms=500)
-    permitted = {s: m for s, m in markets().items() if s != "BTCBNB"}
+    permitted = markets()
     return run_paper_session(list(result.selected_cycles), permitted, b, constraints(),
                              initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ,
                              now_ms=NOW, execution_check=execution_check, ungated=True)
