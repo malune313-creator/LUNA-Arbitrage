@@ -39,6 +39,7 @@ class OrderBook:
     exchange: str = "unknown"
     base_asset: str | None = None
     quote_asset: str | None = None
+    quote_unit: str | None = None
     source: str = "UNKNOWN"
     snapshot_id: str | None = None
     schema_version: str = "1.0"
