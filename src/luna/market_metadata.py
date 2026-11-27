@@ -45,6 +45,8 @@ def load_market_registry(path: Path | None) -> MarketRegistry:
                 min_quantity=_decimal(row.get("min_quantity")),
                 min_notional=_decimal(row.get("min_notional")),
                 source=str(row.get("source") or ""),
+                price_precision=_decimal(row.get("price_precision")),
+                amount_precision=_decimal(row.get("amount_precision")),
                 exchange=str(row.get("exchange") or "nobitex"),
                 fee_asset=row.get("fee_asset"),
                 fee_source=row.get("fee_source"),
