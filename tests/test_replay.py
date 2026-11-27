@@ -23,12 +23,13 @@ def _write(path, n=3, step_ms=5_000):
                                  "payload": _payload(1.0 + 0.001 * i)}) + "\n")
 
 
-def test_loader_builds_books_with_received_time_base(tmp_path):
+def test_loader_preserves_exchange_time_separately_from_receive_time(tmp_path):
     path = tmp_path / "rec.jsonl"
     _write(path)
     snaps = load_snapshots(path)
     assert [s.received_ms for s in snaps] == [10_000, 15_000, 20_000]
-    assert all(b.exchange_timestamp_ms == s.received_ms for s in snaps for b in s.books.values())
+    assert all(b.exchange_timestamp_ms == 1 for s in snaps for b in s.books.values())
+    assert all(b.received_timestamp_ms == s.received_ms for s in snaps for b in s.books.values())
     hist = build_history(snaps)
     assert len(hist["USDTIRT"]) == 3
 
