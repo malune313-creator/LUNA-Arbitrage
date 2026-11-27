@@ -413,7 +413,7 @@ class LunaService:
             return None
         # The route cross-rate guard requires a fresh USDTIRT reference for every candidate.
         # A large partial WS set is not sufficient: use one complete REST snapshot instead.
-        if "USDTIRT" not in books:
+        if self._rules and "USDTIRT" not in books:
             self._ws_fallback_reason = "MISSING_USDTIRT_REFERENCE"
             return None
         self._ws_fallback_reason = None
