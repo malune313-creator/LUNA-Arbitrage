@@ -48,3 +48,14 @@ Live Nobitex connectivity, long-duration stability, and empirical profitability 
 
 See [NOBITEX_SPOT_ARBITRAGE_DATA_REFERENCE.md](docs/NOBITEX_SPOT_ARBITRAGE_DATA_REFERENCE.md) for the official API research register, endpoint inventory, market-data semantics, rate limits, precision/minimum-order caveats, fee evidence requirements, and outstanding validation items.
 - [Nobitex public-data capture runbook](docs/NOBITEX_PUBLIC_DATA_CAPTURE_RUNBOOK.md)
+### Nobitex read-only capture utility
+
+A standard-library collector for unauthenticated public REST snapshots is available at [`tools/nobitex_public_capture.py`](tools/nobitex_public_capture.py). It captures `/v2/options`, `/v3/orderbook/all`, `/market/stats`, and per-symbol order books/trades, retaining raw JSON, timestamps, request latency, API-level status, SHA-256 hashes, and a manifest. It never calls private or order-writing endpoints.
+
+Example (run only from an allowed network environment):
+
+```bash
+python tools/nobitex_public_capture.py --output-dir nobitex_capture_first --symbols BTCIRT BTCUSDT
+```
+
+The collector has mocked unit tests in `tests/test_nobitex_public_capture.py`. These tests do not prove live endpoint compatibility. The script does not collect WebSocket frames; use the separate capture runbook for that stage.
