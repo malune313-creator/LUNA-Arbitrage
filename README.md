@@ -47,3 +47,4 @@ Live Nobitex connectivity, long-duration stability, and empirical profitability 
 ## Nobitex data reference
 
 See [NOBITEX_SPOT_ARBITRAGE_DATA_REFERENCE.md](docs/NOBITEX_SPOT_ARBITRAGE_DATA_REFERENCE.md) for the official API research register, endpoint inventory, market-data semantics, rate limits, precision/minimum-order caveats, fee evidence requirements, and outstanding validation items.
+- [Nobitex public-data capture runbook](docs/NOBITEX_PUBLIC_DATA_CAPTURE_RUNBOOK.md)
