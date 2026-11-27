@@ -10,6 +10,8 @@ from urllib.request import Request, urlopen
 
 from luna.cycle_pricing import MarketSpec
 from luna.market_constraints import MarketConstraints
+from luna.market_registry import MarketRegistry
+from luna.canonical import CanonicalMarket, MarketStatus, normalize_book_set, to_internal_orderbook
 from luna.orderbook import OrderBook, books_from_all_payload
 from luna.recorder import PATH
 from luna.replay import _split
@@ -51,6 +53,53 @@ def fetch_all(
 
 def books_from_poll(payload: dict, received_ms: int) -> dict[str, OrderBook]:
     return books_from_all_payload(payload, received_ms)
+
+
+def markets_for_registry(
+    books: dict[str, OrderBook],
+    registry: MarketRegistry,
+    *,
+    source: str,
+) -> tuple[dict[str, MarketSpec], dict[str, MarketConstraints], dict[str, OrderBook]]:
+    """Build executable specs only from explicit canonical metadata and normalize their books.
+
+    No fee rates are inferred from quote currency or process defaults. Markets without
+    active status, verified constraints, fee rate, fee asset or provenance are excluded.
+    """
+    specs: dict[str, MarketSpec] = {}
+    constraints: dict[str, MarketConstraints] = {}
+    canonical_markets: dict[str, CanonicalMarket] = {}
+    for item in registry.eligible():
+        if item.symbol not in books:
+            continue
+        try:
+            specs[item.symbol] = item.to_market_spec()
+            constraints[item.symbol] = item.to_constraints()
+            canonical_markets[item.symbol] = CanonicalMarket(
+                exchange=item.exchange,
+                symbol=item.symbol,
+                base_asset=item.base_asset,
+                quote_asset=item.quote_asset,
+                quote_unit=item.quote_unit or ("RLS" if item.quote_asset == "IRT" else item.quote_asset),
+                status=MarketStatus.ACTIVE,
+                price_tick=item.price_tick,
+                quantity_step=item.quantity_step,
+                min_quantity=item.min_quantity,
+                min_notional=item.min_notional,
+                fee_rate=item.fee_rate,
+                fee_asset=item.fee_asset,
+                fee_source=item.fee_source,
+                source=item.source,
+            )
+        except (ValueError, TypeError):
+            specs.pop(item.symbol, None)
+            constraints.pop(item.symbol, None)
+            canonical_markets.pop(item.symbol, None)
+    normalized = normalize_book_set(books, canonical_markets, source=source)
+    specs = {s: m for s, m in specs.items() if s in normalized}
+    constraints = {s: c for s, c in constraints.items() if s in normalized}
+    internal_books = {s: to_internal_orderbook(b) for s, b in normalized.items()}
+    return specs, constraints, internal_books
 
 
 def markets_for(
