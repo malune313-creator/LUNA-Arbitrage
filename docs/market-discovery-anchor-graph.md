@@ -39,7 +39,7 @@ Graph admission is not execution eligibility. Every leg still requires:
 - fresh, synchronized, non-crossed depth sufficient for the requested amount;
 - deterministic Decimal pricing, correct bid/ask direction and net-profit calculation.
 
-A market may therefore participate in topology discovery but still be rejected at pricing or risk admission.
+A market may therefore participate in topology discovery but still be rejected at pricing or risk admission. Cross-rate warm-up/quarantine is required only for assets with both direct IRT- and USDT-quoted markets. An asset with only one anchor market (for example BNBIRT without BNBUSDT) cannot produce an independent direct cross-rate comparison; it remains subject to liveness, book-integrity, freshness, constraints and pricing gates.
 
 ## Current implementation boundary
 
