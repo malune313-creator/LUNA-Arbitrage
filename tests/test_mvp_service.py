@@ -25,9 +25,9 @@ def _pin_wall_clock(monkeypatch):
 def _payload() -> dict:
     return {
         "status": "ok",
-        "BTCIRT": {"bids": [["6000000000", "0.1"]], "asks": [["6000100000", "0.1"]]},
-        "BTCUSDT": {"bids": [["60000", "0.1"]], "asks": [["60001", "0.1"]]},
-        "USDTIRT": {"bids": [["100000", "10"]], "asks": [["100100", "10"]]},
+        "BTCIRT": {"lastUpdate": 1000000, "bids": [["6000000000", "0.1"]], "asks": [["6000100000", "0.1"]]},
+        "BTCUSDT": {"lastUpdate": 1000000, "bids": [["60000", "0.1"]], "asks": [["60001", "0.1"]]},
+        "USDTIRT": {"lastUpdate": 1000000, "bids": [["100000", "10"]], "asks": [["100100", "10"]]},
     }
 
 
@@ -326,9 +326,9 @@ def test_market_cooldown_blocks_reuse_then_expires(tmp_path, monkeypatch):
 
 def _payload_eth() -> dict:
     p = _payload()
-    p["ETHIRT"] = {"bids": [["300000000", "1"]], "asks": [["300100000", "1"]]}
-    p["ETHUSDT"] = {"bids": [["3000", "1"]], "asks": [["3001", "1"]]}
-    p["ETHBTC"] = {"bids": [["0.05", "1"]], "asks": [["0.0501", "1"]]}
+    p["ETHIRT"] = {"lastUpdate": 1000000, "bids": [["300000000", "1"]], "asks": [["300100000", "1"]]}
+    p["ETHUSDT"] = {"lastUpdate": 1000000, "bids": [["3000", "1"]], "asks": [["3001", "1"]]}
+    p["ETHBTC"] = {"lastUpdate": 1000000, "bids": [["0.05", "1"]], "asks": [["0.0501", "1"]]}
     return p
 
 
