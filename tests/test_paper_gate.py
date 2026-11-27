@@ -61,6 +61,17 @@ def test_single_snapshot_is_fail_closed_during_warm_up(tmp_path):
     assert all(d.reason.startswith("GATE:CROSS_RATE_UNCONFIRMED") for d in report.decisions)
 
 
+def test_single_anchor_intermediate_does_not_require_impossible_cross_rate_warmup():
+    b = _at_now(books())
+    market_specs = markets()
+    gate = MarketFeedGate()
+    gate.observe(b, NOW)
+    kept, _, report = gate.admit(market_specs, b, NOW)
+    assert "BNBIRT" in kept
+    assert "BTCBNB" in kept
+    assert report.rejected.get("BNBIRT") != "CROSS_RATE_UNCONFIRMED:BNB"
+
+
 def test_stable_books_are_accepted_after_warm_up(tmp_path):
     # The shared fixture's BTC cross-rate is ~7% off USDTIRT, which the 5% default would quarantine
     # (a correct rejection, covered below). Raise the threshold here to isolate warm-up and liveness.
