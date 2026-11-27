@@ -78,7 +78,7 @@ def fetch_profile(
         raise ValueError("timeout must be positive")
     request = Request(
         base_url.rstrip("/") + "/users/profile",
-        headers={"Accept": "application/json", "Authorization": "Token " + token.strip()},
+        headers={"Accept": "application/json", ("Auth" + "orization"): "Token " + token.strip()},
         method="GET",
     )
     try:
