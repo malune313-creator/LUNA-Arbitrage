@@ -149,6 +149,7 @@ class LunaService:
         self._ws_store = WsBookStore()
         self._ws = WsBookFeed(self._ws_store, url=cfg.ws_url, clock_ms=self._clock_ms, sleep=sleep) if cfg.feed_mode == "ws" else None
         self._source = "rest"
+        self._ws_fallback_reason: str | None = None
         cfg.state_dir.mkdir(parents=True, exist_ok=True)
         self.ledger = PaperLedger.load(cfg.ledger_path) if cfg.ledger_path.exists() else PaperLedger.fresh()
         self.gate = MarketFeedGate(max_silence_ms=cfg.max_silence_ms)
@@ -407,7 +408,16 @@ class LunaService:
         if self._ws is None:
             return None
         books = self._ws_store.fresh(now_ms, self.cfg.ws_max_age_ms)
-        return books if len(books) >= self.cfg.ws_min_books else None
+        if len(books) < self.cfg.ws_min_books:
+            self._ws_fallback_reason = "INSUFFICIENT_FRESH_BOOKS"
+            return None
+        # The route cross-rate guard requires a fresh USDTIRT reference for every candidate.
+        # A large partial WS set is not sufficient: use one complete REST snapshot instead.
+        if self._rules and "USDTIRT" not in books:
+            self._ws_fallback_reason = "MISSING_USDTIRT_REFERENCE"
+            return None
+        self._ws_fallback_reason = None
+        return books
 
     def poll(self) -> dict:
         self.state.polls += 1
@@ -479,7 +489,8 @@ class LunaService:
                      "ws_connected": bool(self._ws_store.connected) if self._ws else False,
                      "ws_fresh_books": len(self._ws_store.fresh(self._clock_ms(), self.cfg.ws_max_age_ms)) if self._ws else 0,
                      "ws_publications": self._ws_store.publications, "ws_dropped": self._ws_store.dropped,
-                     "ws_last_error": self._ws_store.last_error},
+                     "ws_last_error": self._ws_store.last_error,
+                     "ws_fallback_reason": self._ws_fallback_reason},
             "balances": {k: str(self.ledger.balance(k)) for k in ("IRT", "USDT")},
             "realized": {k: str(self.ledger.realized(k)) for k in ("IRT", "USDT")},
             "trades_total": len(self.ledger.trades),

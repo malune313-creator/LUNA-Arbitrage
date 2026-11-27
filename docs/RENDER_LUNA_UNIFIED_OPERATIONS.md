@@ -78,6 +78,13 @@ Unification means common contracts, source revision, security, observability, an
 - The readiness age threshold is at least 30 seconds or four configured poll intervals, whichever is larger.
 - A readiness response is not proof of verified market rules, profitable opportunities, or live-trading readiness.
 
+### LUNA-DATA-04 — Critical reference completeness
+
+- When operator-verified market rules are loaded (and the paper hunter can evaluate routes), a WebSocket snapshot is eligible only when it contains at least `ws_min_books` fresh books **and** a fresh `USDTIRT` reference book. With no verified rules, no routes are eligible and the reference requirement does not force unnecessary REST polling.
+- If the reference is absent, the service falls back to one complete REST `/v3/orderbook/all` snapshot instead of passing a partial WS set to the cross-rate guard.
+- The fallback reason is exposed in status as `feed.ws_fallback_reason` (`INSUFFICIENT_FRESH_BOOKS` or `MISSING_USDTIRT_REFERENCE`).
+- This does not weaken the cross-rate gate. If the REST snapshot also lacks the reference or another required pair, the opportunity remains rejected.
+
 ### LUNA-UI-03 — Runtime mode labeling
 
 - The dashboard runtime chip is populated from the service's status label.
@@ -126,6 +133,9 @@ Therefore:
 | OPS-02 | `/readyz` before first snapshot | 503 |
 | OPS-03 | `/readyz` with fresh running status and snapshot | 200 |
 | OPS-04 | `/readyz` with stale status/snapshot | 503 |
+| DATA-01 | Fresh WS set is missing `USDTIRT` | Full REST snapshot is used |
+| DATA-02 | Fresh WS set includes `USDTIRT` and meets minimum count | WS snapshot may be used |
+| DATA-03 | REST snapshot also lacks required cross-rate input | Route remains rejected; no bypass |
 | UI-01 | Primary service status | Runtime label remains `PAPER ONLY` |
 | UI-02 | Simulation service status | Runtime label remains `SIMULATED RULES`; execution remains blocked |
 | INT-01 | Both services use the same commit | Deploy metadata confirms identical source revision |
@@ -144,7 +154,7 @@ CI must pass on the change branch before merging. After merge, Render auto-deplo
 | 5 Requirements & Specification | Specified | SEC-01, OPS-02, UI-03 and acceptance matrix |
 | 6 Modeling | Specified | Liveness vs readiness; primary vs synthetic; auth boundary |
 | 7 Architecture Design | Specified | Shared code contracts; isolated process state; no cross-ledger writes |
-| 8 Engineering | Implemented on change branch | `web.py`, `dashboard_page.py`, focused tests |
+| 8 Engineering | Implemented on change branch | `web.py`, `dashboard_page.py`, `mvp/service.py`, focused tests |
 | 9 Validation | Pending CI | GitHub Actions test matrix must pass |
 | 10 Problem Diagnosis & Resolution | In progress | Query-token exposure and always-200 health semantics addressed in code; Render settings remain |
 | 11 Integration & System Testing | Not run | Both live services must be tested after deployment |
@@ -157,7 +167,7 @@ CI must pass on the change branch before merging. After merge, Render auto-deplo
 - `WP-SEC-01`: bearer-authenticated data API and URL-token cleanup.
 - `WP-OPS-02`: separate liveness/readiness probes.
 - `WP-UI-03`: explicit runtime mode and paper-only wording.
-- `WP-DOC-04`: deployment topology, cost boundary, and operational runbook.
+- `WP-DOC-04`: deployment topology, cost boundary, and operational runbook.\n- `WP-DATA-05`: require the USDTIRT reference before accepting a WebSocket snapshot; fail over to REST otherwise.
 
 Change classification: reversible application-code change on a separate branch. No Render plan, environment secret, service deletion, disk, database, trading rule, or exchange permission was changed.
 
