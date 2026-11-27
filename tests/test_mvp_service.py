@@ -476,3 +476,42 @@ def test_replay_uses_each_record_time_as_the_clock(tmp_path, monkeypatch):
     assert "STALE_AT_DECISION" not in rules
     assert "ALLOWED" in rules
     svc.close()
+
+
+def test_ws_uses_rest_snapshot_when_fresh_reference_market_is_missing(tmp_path):
+    """A large partial WS set must not bypass the required USDTIRT cross-rate reference."""
+    class Resp:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return json.dumps(_payload()).encode()
+
+    now = 2_000_000
+    cfg = _cfg(tmp_path, feed_mode="ws", ws_min_books=2, ws_max_age_ms=10_000)
+    svc = LunaService(cfg, opener=lambda request, timeout: Resp(), clock_ms=lambda: now)
+    svc._ws_store.apply("public:orderbook-BTCIRT", _payload()["BTCIRT"], now)
+    svc._ws_store.apply("public:orderbook-BTCUSDT", _payload()["BTCUSDT"], now)
+
+    assert svc._ws_books(now) is None
+    doc = svc.poll()
+
+    assert svc._source == "rest"
+    assert doc["feed"]["source"] == "rest"
+    assert doc["feed"]["ws_fallback_reason"] == "MISSING_USDTIRT_REFERENCE"
+    assert doc["last_snapshot"]["received_ms"] == now
+    svc.close()
+
+
+def test_ws_accepts_fresh_snapshot_when_reference_market_is_present(tmp_path):
+    now = 2_000_000
+    payload = _payload()
+    cfg = _cfg(tmp_path, feed_mode="ws", ws_min_books=2, ws_max_age_ms=10_000)
+    svc = LunaService(cfg, clock_ms=lambda: now)
+    for symbol in ("BTCIRT", "BTCUSDT", "USDTIRT"):
+        svc._ws_store.apply("public:orderbook-" + symbol, payload[symbol], now)
+
+    books = svc._ws_books(now)
+    assert books is not None
+    assert "USDTIRT" in books
+    assert svc._ws_fallback_reason is None
+    svc.close()
