@@ -1,0 +1,137 @@
+{
+  "schema_version": "1.0",
+  "map_id": "LUNA-NOBITEX-PNE-001",
+  "project": {
+    "name": "LUNA",
+    "full_name": "LUNA — Nobitex Intra-Exchange Arbitrage",
+    "revision": 1,
+    "status": "active",
+    "mode": "public-read-only-and-paper-only",
+    "timezone": "UTC"
+  },
+  "goal_contract": {
+    "approved_goal": "Build a deterministic, evidence-driven, single-exchange Nobitex spot multi-asset arbitrage research and paper-simulation system.",
+    "success_criteria": [
+      "Public market data is normalized, timestamped, integrity-checked and observable.",
+      "Market discovery and route pricing use verified per-market metadata and Decimal arithmetic.",
+      "End-to-end paper pipeline is reproducible and fail-closed.",
+      "Historical evidence, monitoring, recovery and release gates are documented and tested."
+    ],
+    "non_goals": [
+      "Live order placement, amendment, cancellation, withdrawal or transfer.",
+      "Cross-exchange arbitrage.",
+      "Generative AI, LLM or probabilistic AI decision-making in trade decisions."
+    ],
+    "hard_invariants": [
+      "Paper-only; no exchange write endpoints.",
+      "Unknown fee semantics, tick, step, minimum quantity, market status or stale/incomplete data block executable eligibility.",
+      "Never infer tick or step from decimal precision.",
+      "Never infer fee rate unit or fee deduction asset.",
+      "All monetary calculations use Decimal.",
+      "Never claim profitability from synthetic fixtures or short unrepresentative recordings."
+    ],
+    "negotiable_conditions": [
+      "Feed polling cadence and source selection subject to measured reliability.",
+      "Storage and deployment platform subject to persistence, security and cost evidence.",
+      "Market coverage expands only when each market satisfies the evidence gates."
+    ]
+  },
+  "baseline": {
+    "governing_method": "NEXUS v4.6.0-candidate",
+    "method_status": "user-directed working basis; candidate package integration and behavioral validation remain pending",
+    "source_artifact": "NEXUS_v4.6.0-candidate_ARCHITECTURE_SPEC.md",
+    "source_date": "2026-11-26",
+    "project_baseline_branch": "mvp/paper-pipeline",
+    "active_change_branch": "feature/anchor-based-market-graph",
+    "active_change_pr": "https://github.com/malune313-creator/LUNA-Arbitrage/pull/8",
+    "active_change_head": "fdd2c82b0db50c5dd64975e1f51d7bc1588beb29",
+    "baseline_note": "PR 8 is open and not merged. Branch head and CI status must be re-read before merge or release."
+  },
+  "lifecycle_position": {
+    "current_stage": 11,
+    "current_stage_name": "Integration & System Testing",
+    "stage_status": "blocked",
+    "stage_entry_reason": "Core graph, fee metadata and canonical feed contracts have been implemented in PR 8; representative live market metadata and a complete real-data-to-paper acceptance run are still missing.",
+    "exit_criteria": [
+      "Verified active-market catalog and matching market-rules file.",
+      "Verified per-market fee rate, rate unit and fee deduction asset.",
+      "Representative public feed passes canonical normalization, freshness, integrity and synchronization gates.",
+      "End-to-end paper pipeline acceptance tests pass using sanitized live public data without synthetic metadata in primary service."
+    ],
+    "evidence_refs": [
+      "docs/nexus/STATUS.md",
+      "docs/PROJECT_MASTER_PLAN.md",
+      "docs/CANONICAL_MARKET_FEE_METADATA.md",
+      "docs/market-discovery-anchor-graph.md",
+      "PR #8 CI run 45930939031 (historical evidence; recheck current status before release)"
+    ]
+  },
+  "project_tree": [
+    {"id":"LUNA","parent_id":null,"type":"project","purpose":"Nobitex single-exchange arbitrage research and paper simulation","status":"active","active":true},
+    {"id":"LUNA-CONN","parent_id":"LUNA","type":"workstream","purpose":"Public REST/WebSocket ingestion and canonical order books","status":"completed_unverified","active":true},
+    {"id":"LUNA-META","parent_id":"LUNA","type":"workstream","purpose":"Market catalog, constraints, fee provenance and canonical metadata","status":"blocked","active":true},
+    {"id":"LUNA-GRAPH","parent_id":"LUNA","type":"workstream","purpose":"Anchor-based multi-asset graph and bounded cycle discovery","status":"completed_unverified","active":true},
+    {"id":"LUNA-PAPER","parent_id":"LUNA","type":"workstream","purpose":"Deterministic pricing, risk admission, paper ledger and replay","status":"completed_unverified","active":true},
+    {"id":"LUNA-E2E","parent_id":"LUNA","type":"workstream","purpose":"Real public data to paper decision integration acceptance","status":"blocked","active":true},
+    {"id":"LUNA-OPS","parent_id":"LUNA","type":"workstream","purpose":"Persistence, observability, recovery and release operations","status":"planned","active":true}
+  ],
+  "dependency_graph": [
+    {"from":"LUNA-CONN","to":"LUNA-META","type":"interfaces_with","reason":"Canonical market identity and metadata are required to admit books."},
+    {"from":"LUNA-META","to":"LUNA-GRAPH","type":"blocks","reason":"Only verified eligible markets may enter executable route pricing."},
+    {"from":"LUNA-GRAPH","to":"LUNA-PAPER","type":"requires","reason":"Candidate cycles feed deterministic pricing and paper risk admission."},
+    {"from":"LUNA-CONN","to":"LUNA-E2E","type":"requires","reason":"Integration requires representative normalized public feed."},
+    {"from":"LUNA-META","to":"LUNA-E2E","type":"blocks","reason":"Metadata and fee evidence remain unresolved."},
+    {"from":"LUNA-PAPER","to":"LUNA-E2E","type":"requires","reason":"Paper path must be validated end-to-end."},
+    {"from":"LUNA-E2E","to":"LUNA-OPS","type":"requires","reason":"Operational hardening follows stable integration contracts."}
+  ],
+  "current_position": {
+    "lifecycle_stage": 11,
+    "active_branch": "feature/anchor-based-market-graph",
+    "active_work_item": "LUNA-META-REAL-DATA-RECONCILIATION",
+    "last_verified_checkpoint": "PR8-CI-549-PY312-PY313",
+    "work_state": "blocked"
+  },
+  "evidence_registry": [
+    {"id":"E-REPO-STATUS-2026-11-27","source":"docs/nexus/STATUS.md on feature/anchor-based-market-graph","timestamp":"2026-11-27","status":"recorded","supports":["LUNA-CONN","LUNA-META","LUNA-PAPER"]},
+    {"id":"E-PR8-CI","source":"GitHub Actions run 45930939031","timestamp":"2026-11-27","status":"historical-ci-pass-recheck-required","scope":"549 tests on Python 3.12 and 3.13; fixtures and mocks only","supports":["LUNA-GRAPH","LUNA-META"]},
+    {"id":"E-OPTIONS-USER-OUTPUT","source":"User-provided local GET /v2/options output","timestamp":null,"status":"observed-unverified-provenance","scope":"minOrders rls=500000, usdt=0.5; BTCIRT amountPrecision=0.000001, pricePrecision=10; BTCUSDT amountPrecision=0.000001, pricePrecision=0.01; activeCurrencies includes btc and usdt","supports":["LUNA-META"]},
+    {"id":"E-OLD-MIN-FLOOR-DECISION","source":"docs/nexus/STATUS.md and min_notional_floor.py owner decision reference","timestamp":"2026-11-23","status":"recorded-owner-decision-conflicts-with-new-api-observation","scope":"stricter minimum floor 3000000 rial and 11 USDT","supports":["LUNA-META"]}
+  ],
+  "issue_register": [
+    {"id":"ISSUE-MIN-NOTIONAL-CONFLICT","severity":"high","state":"open","owner":"project owner","affected_nodes":["LUNA-META","LUNA-E2E"],"summary":"New user-provided /v2/options output reports 500000 RLS and 0.5 USDT, while the existing owner-approved conservative floor is 3000000 RLS and 11 USDT. Do not silently replace the approved floor; confirm whether the new observation supersedes it and whether minOrders applies per quote to all markets.","resolution_evidence_required":["Timestamped raw sanitized options response with endpoint and status","Official current API documentation or written Nobitex support confirmation","Explicit owner decision on conservative floor policy"]},
+    {"id":"ISSUE-TICK-STEP-MINQ","severity":"critical","state":"open","owner":"operator","affected_nodes":["LUNA-META","LUNA-E2E"],"summary":"Precision values are known but are not tickSize, stepSize or minQty. Prior BTC grid observations are not sufficient as a complete per-market rule catalog.","resolution_evidence_required":["Per-market public trade/order-form observations or written exchange confirmation","Separate evidence for price tick, quantity step and minimum quantity"]},
+    {"id":"ISSUE-FEE-SEMANTICS","severity":"critical","state":"open","owner":"operator","affected_nodes":["LUNA-META","LUNA-E2E"],"summary":"Account profile was skipped. Fee rate unit, actual account tier and fee deduction asset are not verified.","resolution_evidence_required":["Sanitized fee-only profile fields from local read-only request","Authoritative rate-unit and fee-deduction-asset evidence"]},
+    {"id":"ISSUE-MARKET-STATUS","severity":"high","state":"open","owner":"engineering","affected_nodes":["LUNA-META","LUNA-E2E"],"summary":"activeCurrencies does not establish BTCIRT or BTCUSDT market active status; isClosed must be checked per symbol and time-stamped."},
+    {"id":"ISSUE-PR8-REVIEW","severity":"high","state":"open","owner":"engineering","affected_nodes":["LUNA-GRAPH","LUNA-META"],"summary":"PR 8 contains the graph, fee-profile and canonical-feed work but remains unmerged and must be reviewed against current base, docs and tests."}
+  ],
+  "decision_log": [
+    {"id":"DECISION-PAPER-ONLY","state":"approved","rationale":"Preserve read-only public data and local paper simulation; no live trading path."},
+    {"id":"DECISION-MIN-FLOOR-HOLD","state":"provisional-hold","rationale":"Retain stricter previously approved floor until owner explicitly resolves conflict with latest API observation."},
+    {"id":"DECISION-PRECISION-SEPARATION","state":"approved","rationale":"Precision must never be substituted for tick or step."}
+  ],
+  "next_action": {
+    "action": "Resolve market-rule evidence and min-notional conflict, then create the first real Nobitex market metadata rows for BTCIRT and BTCUSDT.",
+    "rationale": "The current canonical feed intentionally excludes markets without verified market status, tick, step, min quantity, min notional and fee semantics.",
+    "prerequisites": ["Per-market market status response","Tick/step/minQty evidence","Owner decision on min-notional conflict","Fee unit and deduction-asset evidence"],
+    "owner": "project owner for policy/account evidence; engineering for integration and validation",
+    "expected_output": "Sanitized evidence bundle plus non-synthetic market_metadata.json and matching verified market-rules file",
+    "acceptance_evidence": ["Schema validation","Exact metadata/rules agreement","Unit and integration tests","Paper-only end-to-end test"],
+    "blocking_conditions": ["Any unresolved required field","Conflicting or stale evidence","Unsupported fee asset semantics"]
+  },
+  "resume_point": {
+    "checkpoint_id": "PR8-CI-549-PY312-PY313",
+    "map_revision": 1,
+    "current_position": "Stage 11 / LUNA-META-REAL-DATA-RECONCILIATION",
+    "unresolved_blockers": ["ISSUE-MIN-NOTIONAL-CONFLICT","ISSUE-TICK-STEP-MINQ","ISSUE-FEE-SEMANTICS","ISSUE-MARKET-STATUS","ISSUE-PR8-REVIEW"],
+    "next_action": "Resolve market-rule evidence and min-notional conflict before creating executable metadata."
+  },
+  "checkpoints": [
+    {"id":"PR8-CI-549-PY312-PY313","status":"verified-ci-only","note":"549 tests passed on Python 3.12 and 3.13; does not prove live market metadata or profitability."}
+  ],
+  "drift_register": [
+    {"id":"DRIFT-001","status":"open","baseline_reference":"docs/nexus/STATUS.md min-notional owner decision 2026-11-23","current_evidence":"User-provided /v2/options output 2026-11-27","impact":"Potential change to market minimum-order policy and route sizing","disposition":"Hold stricter approved floor pending explicit owner reconciliation."}
+  ],
+  "change_log": [
+    {"revision":1,"actor":"engineering-assistant","timestamp":"2026-11-27","reason":"Create initial canonical PNE map from inspected repository evidence and user-supplied live options output.","changed_paths":["goal_contract","baseline","lifecycle_position","project_tree","dependency_graph","evidence_registry","issue_register","decision_log","next_action","resume_point","checkpoints","drift_register"],"evidence_refs":["E-REPO-STATUS-2026-11-27","E-PR8-CI","E-OPTIONS-USER-OUTPUT","E-OLD-MIN-FLOOR-DECISION"]}
+  ]
+}
