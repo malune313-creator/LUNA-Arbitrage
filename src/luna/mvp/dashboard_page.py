@@ -614,7 +614,10 @@ footer { margin-top:26px; color:var(--muted); font-size:12px; line-height:1.7; b
     setText("feedFresh", feed.ws_fresh_books);
     setText("feedPubs", feed.ws_publications);
     setText("feedDropped", feed.ws_dropped, feed.ws_dropped ? "warn" : null);
-    setNote("feedErr", feed.ws_last_error ? "Last WebSocket error: " + feed.ws_last_error : "");
+    var feedMessages = [];
+    if (feed.ws_last_error) { feedMessages.push("Last WebSocket error: " + feed.ws_last_error); }
+    if (feed.ws_fallback_reason) { feedMessages.push("WebSocket fallback: " + feed.ws_fallback_reason); }
+    setNote("feedErr", feedMessages.join(" · "));
     setNote("lasterr", s.last_error ? "Last feed error: " + s.last_error : "");
 
     var b = s.balances || {}, r = s.realized || {}, lim = s.daily_loss_remaining || {};
