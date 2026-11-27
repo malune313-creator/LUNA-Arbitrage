@@ -36,7 +36,7 @@ pytest -q
 python -m compileall -q src tests
 ```
 
-See `docs/nexus/STATUS.md` (status), `docs/nexus/` (governance records), and the increment specifications in `docs/` for scope, assumptions, and limitations.
+See `docs/nexus/STATUS.md` (status), `docs/nexus/` (governance records), and the increment specifications in `docs/` for scope, assumptions, and limitations. The market-discovery anchor policy is recorded in [`docs/market-discovery-anchor-graph.md`](docs/market-discovery-anchor-graph.md).
 
 
 ## 14-stage delivery governance
