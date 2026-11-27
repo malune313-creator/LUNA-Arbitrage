@@ -23,6 +23,8 @@ class MarketSpec:
     quote_asset: str
     fee_rate: Decimal
     fee_asset: FeeAsset = FeeAsset.OUTPUT
+    fee_source: str | None = None
+    fee_observed_ms: int | None = None
 
     def __post_init__(self) -> None:
         if not self.symbol or not self.base_asset or not self.quote_asset:
@@ -33,6 +35,8 @@ class MarketSpec:
             raise ValueError("fee_rate must be finite and in [0, 1)")
         if self.fee_asset is not FeeAsset.OUTPUT:
             raise ValueError("this pricing version supports output-asset fees only")
+        if self.fee_observed_ms is not None and self.fee_observed_ms <= 0:
+            raise ValueError("fee_observed_ms must be positive")
 
 
 @dataclass(frozen=True, slots=True)
