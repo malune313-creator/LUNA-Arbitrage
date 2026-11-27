@@ -204,7 +204,7 @@ class MarketFeedGate:
     """Stateful feed gate for the paper path: call observe() once per snapshot, then admit().
 
     Fail closed: liveness, optional content freshness, cross-rate quarantine, and a
-    warm-up of `consecutive` observations for every non-hub asset.
+    warm-up of `consecutive` cross-rate observations for non-hub assets that have both direct IRT and USDT markets.
     """
     max_silence_ms: int = 30_000
     max_unchanged_ms: int | None = None
