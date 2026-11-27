@@ -1,4 +1,4 @@
-"""Regression: discover() must honor config.hubs when building the graph (found on real IRT data)."""
+"""Regression: IRT/USDT are cycle anchors, not a market-pair whitelist."""
 from decimal import Decimal as D
 
 from luna.cycle_pricing import MarketSpec
@@ -41,9 +41,9 @@ def test_default_hub_discovers_irt_markets():
     assert result.cycles_considered > 0
 
 
-def test_default_max_legs_is_four_under_two_hub_policy():
+def test_default_max_legs_is_four_as_bounded_search_budget():
     import pytest
     from luna.discovery import DiscoveryConfig
     assert DiscoveryConfig().max_legs == 4
-    with pytest.raises(ValueError, match="<= 4"):
+    with pytest.raises(ValueError, match="bounded discovery search"):
         DiscoveryConfig(max_legs=5)
