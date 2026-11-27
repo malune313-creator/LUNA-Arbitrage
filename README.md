@@ -44,3 +44,6 @@ See `docs/ENGINEERING_LOG.md` and the increment specifications in `docs/` for sc
 The mandatory lifecycle and release gates are documented in [PROJECT_MASTER_PLAN.md](docs/PROJECT_MASTER_PLAN.md). Current local baseline: Increment 1.6, 152 offline tests passing. The next planned increments are runtime orchestration (1.7), end-to-end paper integration (1.8), observability (1.9), read-only dashboard/API (2.0), real-archive evidence (2.1), and release hardening (2.2). None of these future increments should be marked complete until implementation and acceptance tests exist.
 
 Live Nobitex connectivity, long-duration stability, and empirical profitability are not yet validated.
+## Nobitex data reference
+
+See [NOBITEX_SPOT_ARBITRAGE_DATA_REFERENCE.md](docs/NOBITEX_SPOT_ARBITRAGE_DATA_REFERENCE.md) for the official API research register, endpoint inventory, market-data semantics, rate limits, precision/minimum-order caveats, fee evidence requirements, and outstanding validation items.
