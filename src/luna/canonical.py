@@ -93,6 +93,19 @@ def normalize_orderbook(book: OrderBook, market: CanonicalMarket, *, source: str
     )
 
 
+def to_internal_orderbook(book: CanonicalOrderBook) -> OrderBook:
+    """Bridge canonical envelope into the existing Decimal pricing contract."""
+    return OrderBook(
+        symbol=book.symbol, bids=book.bids, asks=book.asks,
+        exchange_timestamp_ms=book.exchange_ts_ms,
+        received_timestamp_ms=book.received_ts_ms,
+        status=BookStatus.VALID, exchange=book.exchange,
+        base_asset=book.base_asset, quote_asset=book.quote_asset,
+        source=book.source, snapshot_id=book.snapshot_id,
+        schema_version=book.schema_version,
+    )
+
+
 def normalize_book_set(
     books: Mapping[str, OrderBook], markets: Mapping[str, CanonicalMarket], *, source: str
 ) -> dict[str, CanonicalOrderBook]:
