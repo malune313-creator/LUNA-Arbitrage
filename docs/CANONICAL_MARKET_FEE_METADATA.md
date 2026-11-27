@@ -10,7 +10,7 @@ The snapshot preserves the raw `fee` and `feeUsdt` values, source, profile ID an
 
 ## 2. Market metadata file
 
-The live paper service now requires `LUNA_MARKET_METADATA_PATH` in addition to the verified market-rules file. The file must have this shape:
+The live paper service now requires `LUNA_MARKET_METADATA_PATH` in addition to the verified market-rules file. The file must have this shape. Precision (decimal-place count) is retained separately from tick/step increments; neither may be substituted for the other:
 
 ```json
 {
@@ -24,6 +24,8 @@ The live paper service now requires `LUNA_MARKET_METADATA_PATH` in addition to t
       "base_asset": "BTC",
       "quote_asset": "IRT",
       "quote_unit": "RLS",
+      "price_precision": "REPLACE_WITH_EXCHANGE_DECIMAL_PLACES",
+      "amount_precision": "REPLACE_WITH_EXCHANGE_DECIMAL_PLACES",
       "price_tick": "REPLACE_WITH_VERIFIED_VALUE",
       "quantity_step": "REPLACE_WITH_VERIFIED_VALUE",
       "min_quantity": "REPLACE_WITH_VERIFIED_VALUE",
