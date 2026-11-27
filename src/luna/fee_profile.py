@@ -59,3 +59,35 @@ class FeeProfileSnapshot:
         if not (Decimal("0") <= rate < Decimal("1")):
             raise ValueError("normalized fee rate must be in [0, 1)")
         return rate
+
+def fetch_profile(
+    token: str,
+    *,
+    base_url: str = "https://apiv2.nobitex.ir",
+    opener=None,
+    timeout: float = 5.0,
+    clock_ms,
+) -> FeeProfileSnapshot:
+    """Fetch the private profile using GET only; never logs or persists the API token."""
+    import json
+    from urllib.request import Request, urlopen
+
+    if not token or not token.strip():
+        raise ValueError("read-only Nobitex token is required")
+    if timeout <= 0:
+        raise ValueError("timeout must be positive")
+    request = Request(
+        base_url.rstrip("/") + "/users/profile",
+        headers={"Accept": "application/json", "Authorization": "Token " + token.strip()},
+        method="GET",
+    )
+    try:
+        with (opener or urlopen)(request, timeout=timeout) as response:
+            if response.status != 200:
+                raise RuntimeError(f"Nobitex profile returned HTTP {response.status}")
+            payload = json.loads(response.read().decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Nobitex profile response is not valid JSON") from exc
+    return FeeProfileSnapshot.from_payload(
+        payload, fetched_at_ms=clock_ms(), source="NOBITEX_GET_USERS_PROFILE"
+    )
