@@ -94,6 +94,17 @@ def _warm(svc: LunaService, n: int = 4, start: int = 1_000_000) -> None:
         svc.step(_payload(), start + i * 1000)
 
 
+def test_service_fixture_loads_canonical_markets_rules_and_exchange_timestamps(tmp_path):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg)
+    assert len(svc._market_registry.eligible()) == 6
+    assert len(svc._rules) == 6
+    parsed = svc_mod.books_from_poll(_payload(), 1_000_000)
+    assert set(parsed) == {"BTCIRT", "BTCUSDT", "USDTIRT"}
+    assert all(book.exchange_timestamp_ms == 1_000_000 for book in parsed.values())
+    svc.close()
+
+
 def test_no_warm_up_means_no_routes_and_status_written(tmp_path):
     svc = LunaService(_cfg(tmp_path))
     doc = svc.step(_payload(), 1_000_000)
