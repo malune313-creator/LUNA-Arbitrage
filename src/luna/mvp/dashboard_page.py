@@ -198,7 +198,7 @@ footer { margin-top:26px; color:var(--muted); font-size:12px; line-height:1.7; b
       <p class="sub" id="labels">Loading status…</p>
     </div>
     <div class="chips" aria-live="polite">
-      <span class="chip">PAPER ONLY</span>
+      <span class="chip" id="runtimeMode">PAPER ONLY</span>
       <span class="chip"><span class="dot" id="venueDot"></span>Nobitex <span class="mono" id="feedWs">-</span></span>
       <span class="chip mono" id="fresh">-</span>
       <span class="chip mono" id="clock">--:--:--</span>
@@ -414,7 +414,13 @@ footer { margin-top:26px; color:var(--muted); font-size:12px; line-height:1.7; b
     NEGATIVE_NET_PROFIT: "No size is profitable after fees (price product not above 1)",
     CROSS_RATE_UNCONFIRMED: "Cross-rate could not be confirmed for a market (gate)"
   };
-  var TOKEN = new URLSearchParams(location.search).get("token");
+  var params = new URLSearchParams(location.search);
+  var TOKEN = params.get("token") || sessionStorage.getItem("luna_dashboard_token") || "";
+  if (params.has("token") && TOKEN) {
+    try { sessionStorage.setItem("luna_dashboard_token", TOKEN); } catch (_) {}
+    // Remove the one-time legacy query credential from the address bar and browser history.
+    history.replaceState(null, document.title, location.pathname + location.hash);
+  }
   var FILTER = "ALL";
   var LAST = { trades: [] };
 
@@ -467,12 +473,9 @@ footer { margin-top:26px; color:var(--muted); font-size:12px; line-height:1.7; b
     if (!isFinite(n)) { return String(v); }
     return n.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
   }
-  function withToken(url) {
-    if (!TOKEN) { return url; }
-    return url + (url.indexOf("?") < 0 ? "?" : "&") + "token=" + encodeURIComponent(TOKEN);
-  }
   function getJSON(url) {
-    return fetch(withToken(url), { cache: "no-store", credentials: "omit" }).then(function (r) {
+    var headers = TOKEN ? { "Authorization": "Bearer " + TOKEN } : {};
+    return fetch(url, { headers: headers, cache: "no-store", credentials: "omit" }).then(function (r) {
       if (!r.ok) { throw new Error("HTTP " + r.status); }
       return r.json();
     });
@@ -510,8 +513,8 @@ footer { margin-top:26px; color:var(--muted); font-size:12px; line-height:1.7; b
       setNote("execReason", reason);
       card.classList.remove("ok-state");
     } else {
-      setText("execBadge", "ENABLED", "ok");
-      setNote("execReason", "Markets with verified rules may trade in paper mode. Every other gate still applies.");
+      setText("execBadge", "PAPER ONLY", "ok");
+      setNote("execReason", "Paper simulation only. No live orders are sent by this service.");
       card.classList.add("ok-state");
     }
     if (s.halt_reason || s.kill_switch) {
@@ -592,6 +595,7 @@ footer { margin-top:26px; color:var(--muted); font-size:12px; line-height:1.7; b
 
   function renderStatus(s) {
     var lab = s.labels || {};
+    setText("runtimeMode", lab.mode || "PAPER ONLY", lab.mode === "SIMULATED RULES" ? "warn" : "ok");
     setNote("labels", Object.keys(lab).map(function (k) { return k + ": " + lab[k]; }).join("  |  ") || "No labels");
     var age = s.generated_ms ? (Date.now() - Number(s.generated_ms)) / 1000 : null;
     if (age === null) { setText("fresh", "no data", "warn"); }
@@ -651,8 +655,8 @@ footer { margin-top:26px; color:var(--muted); font-size:12px; line-height:1.7; b
       setText("kpiExec", "0", "bad");
       setNote("kpiExecNote", "no market has verified rules");
     } else {
-      setText("kpiExec", "enabled", "ok");
-      setNote("kpiExecNote", "markets with verified rules");
+      setText("kpiExec", "paper only", "ok");
+      setNote("kpiExecNote", "verified rules in paper mode; no live orders");
     }
     setText("applied", snap.applied == null ? "-" : (snap.applied ? "yes" : "no"), snap.applied ? "ok" : null);
     setText("mk", (snap.markets == null ? "-" : snap.markets) + " / " + (snap.books == null ? "-" : snap.books));
