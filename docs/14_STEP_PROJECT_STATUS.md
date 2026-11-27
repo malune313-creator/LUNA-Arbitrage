@@ -15,6 +15,9 @@ LUNA is a deterministic, event-driven, single-exchange Nobitex Spot triangular a
 - Tests use deterministic fixtures/mocked HTTP, WebSocket, and stream transports.
 - Live Nobitex endpoint compatibility, long-duration feed stability, real archive coverage, and empirical strategy profitability are not established.
 
+
+- A standalone read-only public REST capture utility was added to GitHub at `tools/nobitex_public_capture.py`; its focused mocked test suite passed locally (**5 passed**). It captures raw public REST responses, timestamps, latency, API status, and SHA-256 manifest. This is a helper-tool test only, not live Nobitex validation and not the full LUNA package test suite.
+
 ## Repository synchronization finding
 
 The GitHub repository `malune313-creator/LUNA-Arbitrage` contains the README and project governance/specification documents. The reviewed package's `src/luna`, `tests`, and `pyproject.toml` source package have not yet been synchronized to GitHub. Therefore the 155-test result is a local-package validation result, not a GitHub CI result.
