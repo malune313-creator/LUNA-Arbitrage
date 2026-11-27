@@ -144,6 +144,19 @@ def _fees(doc: dict) -> FeeSchedule:
     return fees
 
 
+def _options_object(doc: dict) -> dict:
+    """The public envelope is {"status": "ok", ..., "nobitex": {...}}; the fields live in `nobitex`.
+
+    Same envelope as luna.nobitex_options.parse_nobitex_options, so both readers agree on one shape.
+    """
+    if doc.get("status") != "ok":
+        raise SnapshotError("status is not ok")
+    nobitex = doc.get("nobitex")
+    if not isinstance(nobitex, dict):
+        raise SnapshotError("missing nobitex object")
+    return nobitex
+
+
 def parse_rules_snapshot(doc: object, *, endpoint: str, fetched_at_ms: int) -> RulesSnapshot:
     """Validate a decoded API payload and return an immutable snapshot. Raises SnapshotError."""
     if not isinstance(doc, dict):
@@ -152,12 +165,13 @@ def parse_rules_snapshot(doc: object, *, endpoint: str, fetched_at_ms: int) -> R
         raise SnapshotError("endpoint is required")
     if not isinstance(fetched_at_ms, int) or fetched_at_ms <= 0:
         raise SnapshotError("fetched_at_ms must be a positive integer")
-    amount = _precision_map(doc, "amountPrecisions")
-    price = _precision_map(doc, "pricePrecisions")
+    options = _options_object(doc)
+    amount = _precision_map(options, "amountPrecisions")
+    price = _precision_map(options, "pricePrecisions")
     markets: dict[str, MarketRow] = {}
     for symbol in sorted(set(amount) | set(price)):
         markets[symbol] = MarketRow(symbol, amount.get(symbol), price.get(symbol))
-    raw_min = doc.get("minOrders", {})
+    raw_min = options.get("minOrders", {})
     if not isinstance(raw_min, dict):
         raise SnapshotError("minOrders: not an object")
     raw_min_orders = {str(k): str(v) for k, v in raw_min.items()}
@@ -167,9 +181,24 @@ def parse_rules_snapshot(doc: object, *, endpoint: str, fetched_at_ms: int) -> R
         fetched_at_ms=fetched_at_ms,
         content_sha256=_canonical_hash(doc),
         markets=markets,
-        fees=_fees(doc),
+        fees=_fees(options),
         raw_min_orders=raw_min_orders,
     )
+
+
+def fee_mismatches(snapshot: RulesSnapshot, *, taker_irt: Decimal, taker_usdt: Decimal) -> list[str]:
+    """Compare the base taker tier in the snapshot with the configured rates (percent units in the API).
+
+    Returns human-readable mismatches. Empty means agreement. Does not change any value.
+    """
+    problems: list[str] = []
+    base_irt = snapshot.fees.taker_fees[0] / Decimal(100)
+    base_usdt = snapshot.fees.taker_fees_tether[0] / Decimal(100)
+    if base_irt != taker_irt:
+        problems.append(f"IRT taker base tier {base_irt} differs from configured {taker_irt}")
+    if base_usdt != taker_usdt:
+        problems.append(f"USDT taker base tier {base_usdt} differs from configured {taker_usdt}")
+    return problems
 
 
 def save_snapshot(snapshot: RulesSnapshot, path: Path) -> None:

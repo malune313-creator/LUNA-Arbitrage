@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from luna.mvp.exchange_snapshot import (
+    fee_mismatches,
     RAW_UNCONFIRMED,
     UNKNOWN,
     SnapshotError,
@@ -33,7 +34,7 @@ def _payload(**overrides):
         },
     }
     doc.update(overrides)
-    return doc
+    return {"status": "ok", "currencies": [], "nobitex": doc}
 
 
 def _parse(doc=None):
@@ -82,7 +83,7 @@ def test_fee_schedule_parsed_as_decimals():
 
 def test_missing_precision_map_fails_closed():
     doc = _payload()
-    del doc["amountPrecisions"]
+    del doc["nobitex"]["amountPrecisions"]
     with pytest.raises(SnapshotError, match="amountPrecisions"):
         _parse(doc)
 
@@ -104,14 +105,14 @@ def test_non_finite_precision_fails_closed():
 
 def test_fee_tier_length_mismatch_fails_closed():
     doc = _payload()
-    doc["tradingFees"]["takerFees"] = ["0.25", "0.2"]
+    doc["nobitex"]["tradingFees"]["takerFees"] = ["0.25", "0.2"]
     with pytest.raises(SnapshotError, match="differ in length"):
         _parse(doc)
 
 
 def test_negative_fee_fails_closed():
     doc = _payload()
-    doc["tradingFees"]["takerFees"] = ["-0.1", "0.2", "0.19"]
+    doc["nobitex"]["tradingFees"]["takerFees"] = ["-0.1", "0.2", "0.19"]
     with pytest.raises(SnapshotError, match="negative"):
         _parse(doc)
 
@@ -175,3 +176,32 @@ def test_identical_snapshots_produce_empty_diff():
 
 def test_raw_status_constant_is_available_for_callers():
     assert RAW_UNCONFIRMED == "API_RAW_UNCONFIRMED"
+
+
+def test_flat_payload_without_nobitex_envelope_is_rejected():
+    flat = _payload()["nobitex"]
+    with pytest.raises(SnapshotError, match="status is not ok"):
+        _parse(flat)
+
+
+def test_status_not_ok_is_rejected():
+    doc = _payload()
+    doc["status"] = "failed"
+    with pytest.raises(SnapshotError, match="status is not ok"):
+        _parse(doc)
+
+
+def test_missing_nobitex_object_is_rejected():
+    with pytest.raises(SnapshotError, match="missing nobitex"):
+        _parse({"status": "ok"})
+
+
+def test_fee_cross_check_agrees_with_configured_base_tier():
+    assert fee_mismatches(_parse(), taker_irt=Decimal("0.0025"), taker_usdt=Decimal("0.0013")) == []
+
+
+def test_fee_cross_check_reports_disagreement_without_changing_values():
+    snap = _parse()
+    problems = fee_mismatches(snap, taker_irt=Decimal("0.0020"), taker_usdt=Decimal("0.0013"))
+    assert len(problems) == 1 and "IRT" in problems[0]
+    assert snap.fees.taker_fees[0] == Decimal("0.25")

@@ -4,7 +4,7 @@ Updated 2026-11-27 (review: market rules now require a written `source`; tools/ 
 
 - Branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals, no live trading path.
 - Head: the tip of `mvp/paper-pipeline` (see `git log`); this file does not repeat the hash. No market is executable.
-- Tests: 556 passed, 0 xfail (verified 2026-11-27, after adding the rules snapshot module). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
+- Tests: 561 passed, 0 xfail (verified 2026-11-27, after the rules snapshot module and its envelope fix). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
 - Minimum order value: the paper path uses the stricter of the live `minOrders` and the documented `SmallOrder` floor (3,000,000 rial; 11 USDT). Code: `src/luna/min_notional_floor.py`. Decision approved by owner 2026-11-23.
 - Recorder (read-only, public channels): multi-message WebSocket frames are now classified as publications (fixed 2026-11-24). Known weakness: on mobile networks the connection times out often and the reconnect budget can end a session early. Use a stable connection and check the `reconnect_budget_exhausted` event before trusting a recording's duration.
 - Live observation 2026-11-24 (1 h, trades and market status): price gap 10 rial (BTCIRT) and 0.01 USDT (BTCUSDT); volume grid 0.000001 BTC; `isClosed` false. Observed only, see `docs/nexus/MARKET_RULES_EVIDENCE_2026-11-23.md`.
@@ -29,7 +29,7 @@ Updated 2026-11-27 (review: market rules now require a written `source`; tools/ 
 - API prices for IRT markets are in rial. The app shows toman (1 toman = 10 rial). Observed 2026-11-23.
 - `minOrders` (live, `/v2/options`): 500000 rial and 0.5 USDT. Applying it to every market of a quote is INFERRED.
 - Precisions (`amountPrecisions`, `pricePrecisions`) are not tick or step. BTCIRT price grid observed at 10 rial in one live book snapshot.
-- Public options snapshot (2026-11-27, `https://apiv2.nobitex.ir/v2/options`), received from the owner as the exchange's public response. Owner states the payload is valid. This does NOT confirm what the precision fields mean. Stored raw by `src/luna/mvp/exchange_snapshot.py`; tick, step and min quantity stay UNKNOWN. A written source stating the field meaning (support reply or dated official page) is still required before any mapping.
+- Public options snapshot (2026-11-27, `https://apiv2.nobitex.ir/v2/options`), received from the owner as the exchange's public response. Owner states the payload is valid. This does NOT confirm what the precision fields mean. Stored raw by `src/luna/mvp/exchange_snapshot.py`, which reads the same `{status, nobitex}` envelope as `luna.nobitex_options` and `tools/nobitex_market_rules/extract.py`; the two agree on symbols and the base fee tier. The snapshot is NOT wired into the service. tick, step and min quantity stay UNKNOWN. A written source stating the field meaning (support reply or dated official page) is still required before any mapping.
 - tick, step and min quantity: UNKNOWN for every market.
 
 Details and sources: `docs/nexus/MARKET_RULES_EVIDENCE_2026-11-23.md`.
