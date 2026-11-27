@@ -20,6 +20,14 @@ FORBIDDEN = {
 # non-secret LUNA_* configuration. Scope is pinned by the tests below; any other read still fails.
 ENV_READ_EXEMPT = ("mvp", "__main__.py", "environment secret read")  # (parent dir, file, rule label)
 
+# Dashboard access authentication is not an exchange API credential. Permit only the exact
+# HTTP header literal in these two read-only dashboard files; all other key/signing patterns
+# remain forbidden throughout the package.
+DASHBOARD_AUTH_HEADER_EXEMPTIONS = {
+    ("mvp", "web.py", "api key / token / signing"): {"Authorization"},
+    ("mvp", "dashboard_page.py", "api key / token / signing"): {"Authorization"},
+}
+
 
 def _sources():
     return [p for p in SRC.rglob("*.py") if "__pycache__" not in p.parts]
@@ -33,6 +41,9 @@ def test_no_forbidden_pattern_in_package_source():
             if (path.parent.name, path.name, label) == ENV_READ_EXEMPT:
                 continue
             for match in pattern.finditer(text):
+                allowed = DASHBOARD_AUTH_HEADER_EXEMPTIONS.get((path.parent.name, path.name, label), set())
+                if match.group(0) in allowed:
+                    continue
                 line = text.count("\n", 0, match.start()) + 1
                 hits.append(f"{path.name}:{line} {label}: {match.group(0)!r}")
     assert not hits, "standing rule crossed:\n" + "\n".join(hits)
