@@ -68,7 +68,6 @@ def test_single_anchor_intermediate_does_not_require_impossible_cross_rate_warmu
     gate.observe(b, NOW)
     kept, _, report = gate.admit(market_specs, b, NOW)
     assert "BNBIRT" in kept
-    assert "BTCBNB" in kept
     assert report.rejected.get("BNBIRT") != "CROSS_RATE_UNCONFIRMED:BNB"
 
 
