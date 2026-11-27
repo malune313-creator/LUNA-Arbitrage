@@ -227,3 +227,51 @@ def diff_snapshots(old: RulesSnapshot, new: RulesSnapshot) -> dict:
         "fees_changed": old.fees != new.fees,
         "min_orders_changed": old.raw_min_orders != new.raw_min_orders,
     }
+
+
+# Quote hub -> key used by the public minOrders map (same mapping as tools/nobitex_market_rules/extract.py).
+QUOTE_MIN_ORDER_KEY = {"IRT": "rls", "USDT": "usdt"}
+OWNER_STATUS = "OPERATOR_CONFIRMED"
+MIN_QUANTITY_STATUS = "UNKNOWN"
+
+
+def build_owner_rules_document(snapshot: RulesSnapshot, *, decision_id: str, source: str,
+                               symbols: list[str]) -> dict:
+    """Rules document for LUNA_MARKET_RULES_PATH, built from the owner decision of 2026-11-27.
+
+    Owner decision: amountPrecisions is the quantity step and pricePrecisions is the price tick.
+    min_quantity is NOT in the public response, so it is written as null with status UNKNOWN.
+    rules.load_verified_rules requires a verified min_quantity, so every market written here is
+    excluded and nothing becomes executable.
+
+    Raises SnapshotError for an unknown symbol or a missing precision, rather than writing a guess.
+    """
+    if not decision_id.strip() or not source.strip():
+        raise SnapshotError("decision_id and source are required")
+    markets = []
+    for symbol in symbols:
+        row = snapshot.markets.get(symbol)
+        if row is None or row.amount_precision_raw is None or row.price_precision_raw is None:
+            raise SnapshotError(f"{symbol}: precision missing in snapshot")
+        quote = next((q for q in QUOTE_MIN_ORDER_KEY if symbol.endswith(q)), None)
+        if quote is None:
+            raise SnapshotError(f"{symbol}: unknown quote")
+        raw_min = snapshot.raw_min_orders.get(QUOTE_MIN_ORDER_KEY[quote])
+        if raw_min is None:
+            raise SnapshotError(f"{symbol}: minOrders has no {QUOTE_MIN_ORDER_KEY[quote]!r} entry")
+        markets.append({
+            "symbol": symbol,
+            "tick_size": row.price_precision_raw,
+            "step_size": row.amount_precision_raw,
+            "min_quantity": None,
+            "min_notional": raw_min,
+            "verification": {
+                "tick_size": OWNER_STATUS,
+                "step_size": OWNER_STATUS,
+                "min_quantity": MIN_QUANTITY_STATUS,
+                "min_notional": OWNER_STATUS,
+            },
+            "source": f"{decision_id}: {source}; snapshot sha256 {snapshot.content_sha256}",
+        })
+    return {"schema": "luna.market_rules.v1", "decision_id": decision_id,
+            "snapshot_sha256": snapshot.content_sha256, "markets": markets}

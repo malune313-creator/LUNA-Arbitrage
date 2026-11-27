@@ -1,11 +1,12 @@
-"""Strictest documented minimum order value per quote asset (fail closed).
+"""Minimum order value per quote asset.
 
 Two official sources disagree:
 - docs error table `SmallOrder` (docs-api _market_trade.md): 3,000,000 rial for rial markets, 11 USDT for USDT markets.
-- live `/v2/options` `minOrders` (2026-11-23): 500,000 rial and 0.5 USDT.
+- live `/v2/options` `minOrders` (2026-11-23 and 2026-11-27): 500,000 rial and 0.5 USDT.
 
-Which value the exchange enforces is not established. Until it is, the larger documented value is used,
-so a plan that passes here also passes the stricter rule.
+Decision 2026-11-27 (owner, based on the live /v2/options response): the live `minOrders` value is used.
+The documented floors are kept below for reference and tests; they are no longer applied as a minimum.
+The 2026-11-23 decision (stricter of the two) is superseded by this one.
 """
 from __future__ import annotations
 
@@ -26,10 +27,5 @@ def quote_of(symbol: str) -> str | None:
 
 
 def strict_min_notional(quote: str | None, live_value: Decimal | None) -> Decimal | None:
-    """Larger of the live value and the documented floor. A missing live value stays missing."""
-    if live_value is None or quote is None:
-        return live_value
-    floor = DOCUMENTED_FLOOR_BY_QUOTE.get(quote)
-    if floor is None:
-        return live_value
-    return max(live_value, floor)
+    """Live minOrders value for the quote (owner decision 2026-11-27). A missing value stays missing."""
+    return live_value

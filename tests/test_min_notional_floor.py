@@ -3,14 +3,15 @@ from decimal import Decimal
 from luna.min_notional_floor import quote_of, strict_min_notional
 
 
-def test_live_value_below_documented_floor_is_raised():
-    # live /v2/options: 500000 rial; docs SmallOrder: 3,000,000 rial. The stricter value is used.
-    assert strict_min_notional("IRT", Decimal("500000")) == Decimal("3000000")
-    assert strict_min_notional("USDT", Decimal("0.5")) == Decimal("11")
+def test_live_value_is_used_not_the_documented_floor():
+    # Owner decision 2026-11-27: live minOrders (500000 rial, 0.5 USDT) is the minimum.
+    assert strict_min_notional("IRT", Decimal("500000")) == Decimal("500000")
+    assert strict_min_notional("USDT", Decimal("0.5")) == Decimal("0.5")
 
 
-def test_live_value_above_floor_is_kept():
-    assert strict_min_notional("IRT", Decimal("5000000")) == Decimal("5000000")
+def test_documented_floors_are_kept_for_reference_only():
+    from luna.min_notional_floor import DOCUMENTED_FLOOR_BY_QUOTE
+    assert DOCUMENTED_FLOOR_BY_QUOTE == {"IRT": Decimal("3000000"), "USDT": Decimal("11")}
 
 
 def test_missing_value_stays_missing_and_unknown_quote_is_unchanged():
