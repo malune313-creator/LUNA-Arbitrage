@@ -27,6 +27,8 @@ def test_page_has_runtime_mode_and_bearer_auth_contract():
     assert "token=" not in PAGE
     assert "PAPER ONLY" in PAGE
     assert "No live orders are sent" in PAGE
+    assert "ws_fallback_reason" in PAGE
+    assert "WebSocket fallback:" in PAGE
 
 
 def test_page_script_is_valid_javascript():
