@@ -25,6 +25,7 @@ class MarketSpec:
     fee_asset: FeeAsset = FeeAsset.OUTPUT
     fee_source: str | None = None
     fee_observed_ms: int | None = None
+    fee_profile_id: str | None = None
 
     def __post_init__(self) -> None:
         if not self.symbol or not self.base_asset or not self.quote_asset:
