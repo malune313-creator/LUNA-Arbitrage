@@ -4,13 +4,7 @@ This contract implements NEXUS Domain Pack K.5.3, K.5.4, K.7, K.16.3 and K.16.4 
 
 ## 1. Read-only fee profile
 
-Run:
-
-```bash
-NOBITEX_READONLY_TOKEN='...' python tools/fetch_nobitex_fee_profile.py --out data/fee-profile-snapshot.json
-```
-
-The token is read from the environment, sent only in the Authorization header for `GET /users/profile`, and is never written to the output file or logs. Use a read-only API token. Do not paste it into GitHub, Render logs, or chat.
+The module `luna.fee_profile.fetch_profile(token, ...)` provides a GET-only fetch function for `/users/profile`. Call it from a controlled local runner that obtains the read-only token from a secret manager or environment variable. The token must never be written to the output file or logs. Do not paste it into GitHub, Render logs, or chat. The helper is intentionally not wired into the Render service or a CLI that reads arbitrary environment variables.
 
 The snapshot preserves the raw `fee` and `feeUsdt` values, source, profile ID and fetch timestamp. It deliberately leaves `rate_unit` unset and `fee_asset_semantics` as UNKNOWN. NEXUS says the sample values in profile documentation are not confirmed live account rates. The rate unit (fraction or percent) must be established from authoritative evidence; the code requires that choice explicitly.
 
