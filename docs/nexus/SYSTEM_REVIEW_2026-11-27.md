@@ -60,8 +60,8 @@ Branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals.
 | Weakness | Why it matters | Fix (needs owner approval where marked) |
 |---|---|---|
 | No min quantity | Nothing executes | Operator order-form check or written support reply |
-| Two readers of the options envelope | Drift risk | Keep one reader (done); consider removing `extract.py` duplicate |
-| Snapshot history is lost on restart | No audit trail | Persistent storage on Render (approval) |
+| Two readers of the options envelope | Drift risk | Fixed: one envelope reader; `extract.py` uses the shared quote map and splitter |
+| Snapshot baseline lost on restart | Diff empty after restart | Fixed in-process: refresher reloads the stored snapshot. Full history still needs persistent storage on Render (owner approval) |
 | Slippage and recurrence not in live path | Route acceptance ignores execution risk | Wire with owner-set values (approval; values are currently synthetic) |
 | No trade-size optimiser | Size is not chosen by expected net | Design after min quantity is known |
 | Latency unmeasured | Freshness window is a guess | Operator measurement with a read-only script |

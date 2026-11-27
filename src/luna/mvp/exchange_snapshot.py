@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from luna.min_notional_floor import MIN_ORDER_KEY_BY_QUOTE, quote_of
+
 UNKNOWN = "UNKNOWN"
 RAW_UNCONFIRMED = "API_RAW_UNCONFIRMED"
 SCHEMA_VERSION = 1
@@ -185,6 +187,60 @@ def parse_rules_snapshot(doc: object, *, endpoint: str, fetched_at_ms: int) -> R
     )
 
 
+def _dec_tuple(values: object, where: str) -> tuple[Decimal, ...]:
+    if not isinstance(values, list):
+        raise SnapshotError(f"{where}: not a list")
+    return tuple(_dec(x, where) for x in values)
+
+
+def load_snapshot(path: Path) -> RulesSnapshot | None:
+    """Rebuild a stored snapshot from its JSON file. Returns None when the file is absent.
+
+    Raises SnapshotError when the file exists but is unreadable or inconsistent. The caller must not
+    treat a corrupt file as a valid baseline.
+    """
+    path = Path(path)
+    if not path.exists():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SnapshotError(f"{path.name}: unreadable: {exc}") from exc
+    if not isinstance(raw, dict) or raw.get("schema_version") != SCHEMA_VERSION:
+        raise SnapshotError(f"{path.name}: unknown schema")
+    try:
+        markets = {
+            sym: MarketRow(
+                symbol=m["symbol"],
+                amount_precision_raw=m["amount_precision_raw"],
+                price_precision_raw=m["price_precision_raw"],
+                price_tick_status=m["price_tick_status"],
+                quantity_step_status=m["quantity_step_status"],
+                min_quantity_status=m["min_quantity_status"],
+            )
+            for sym, m in raw["markets"].items()
+        }
+        f = raw["fees"]
+        fees = FeeSchedule(
+            level_volumes=_dec_tuple(f["level_volumes"], "fees.level_volumes"),
+            taker_fees=_dec_tuple(f["taker_fees"], "fees.taker_fees"),
+            maker_fees=_dec_tuple(f["maker_fees"], "fees.maker_fees"),
+            taker_fees_tether=_dec_tuple(f["taker_fees_tether"], "fees.taker_fees_tether"),
+            maker_fees_tether=_dec_tuple(f["maker_fees_tether"], "fees.maker_fees_tether"),
+        )
+        return RulesSnapshot(
+            schema_version=raw["schema_version"],
+            endpoint=raw["endpoint"],
+            fetched_at_ms=raw["fetched_at_ms"],
+            content_sha256=raw["content_sha256"],
+            markets=markets,
+            fees=fees,
+            raw_min_orders=dict(raw["raw_min_orders"]),
+        )
+    except (KeyError, TypeError) as exc:
+        raise SnapshotError(f"{path.name}: missing or malformed field: {exc}") from exc
+
+
 def fee_mismatches(snapshot: RulesSnapshot, *, taker_irt: Decimal, taker_usdt: Decimal) -> list[str]:
     """Compare the base taker tier in the snapshot with the configured rates (percent units in the API).
 
@@ -229,7 +285,6 @@ def diff_snapshots(old: RulesSnapshot, new: RulesSnapshot) -> dict:
 
 
 # Quote hub -> key used by the public minOrders map (same mapping as tools/nobitex_market_rules/extract.py).
-QUOTE_MIN_ORDER_KEY = {"IRT": "rls", "USDT": "usdt"}
 OWNER_STATUS = "OPERATOR_CONFIRMED"
 MIN_QUANTITY_STATUS = "UNKNOWN"
 
@@ -252,12 +307,12 @@ def build_owner_rules_document(snapshot: RulesSnapshot, *, decision_id: str, sou
         row = snapshot.markets.get(symbol)
         if row is None or row.amount_precision_raw is None or row.price_precision_raw is None:
             raise SnapshotError(f"{symbol}: precision missing in snapshot")
-        quote = next((q for q in QUOTE_MIN_ORDER_KEY if symbol.endswith(q)), None)
+        quote = quote_of(symbol)
         if quote is None:
             raise SnapshotError(f"{symbol}: unknown quote")
-        raw_min = snapshot.raw_min_orders.get(QUOTE_MIN_ORDER_KEY[quote])
+        raw_min = snapshot.raw_min_orders.get(MIN_ORDER_KEY_BY_QUOTE[quote])
         if raw_min is None:
-            raise SnapshotError(f"{symbol}: minOrders has no {QUOTE_MIN_ORDER_KEY[quote]!r} entry")
+            raise SnapshotError(f"{symbol}: minOrders has no {MIN_ORDER_KEY_BY_QUOTE[quote]!r} entry")
         markets.append({
             "symbol": symbol,
             "tick_size": row.price_precision_raw,

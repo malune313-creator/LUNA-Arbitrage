@@ -1,8 +1,9 @@
 """Periodic public refresh of the /v2/options rules snapshot. Read-only, paper-only, fail safe.
 
 * One GET to the fixed public URL, no credentials, no request body.
-* Stores the raw snapshot in the state directory and reports what changed since the previous one
-  in this process.
+* Stores the snapshot in the state directory and reports what changed since the previous stored one.
+  The previous snapshot is reloaded at startup, so the diff survives a restart. A corrupt stored file
+  is not used as a baseline; the diff is then reported as unavailable.
 * Never raises into the caller. A failure is reported in the summary and changes nothing else.
 * Changes no rule and no market. The rules gate still reads only operator-verified rules.
 """
@@ -14,7 +15,15 @@ from pathlib import Path
 from typing import Callable
 from urllib.request import Request, urlopen
 
-from luna.mvp.exchange_snapshot import RulesSnapshot, diff_snapshots, fee_mismatches, parse_rules_snapshot, save_snapshot
+from luna.mvp.exchange_snapshot import (
+    RulesSnapshot,
+    SnapshotError,
+    diff_snapshots,
+    fee_mismatches,
+    load_snapshot,
+    parse_rules_snapshot,
+    save_snapshot,
+)
 
 OPTIONS_URL = "https://apiv2.nobitex.ir/v2/options"
 DEFAULT_INTERVAL_MS = 6 * 3600 * 1000
@@ -33,9 +42,15 @@ class OptionsRefresher:
         self._opener = opener
         self._interval_ms = interval_ms
         self._timeout_s = timeout_s
-        self._previous: RulesSnapshot | None = None
+        self._previous: RulesSnapshot | None = self._load_previous()
         self._last_attempt_ms: int | None = None
         self.last_summary: dict | None = None
+
+    def _load_previous(self) -> RulesSnapshot | None:
+        try:
+            return load_snapshot(self._path)
+        except SnapshotError:
+            return None
 
     def due(self, now_ms: int) -> bool:
         return self._last_attempt_ms is None or now_ms - self._last_attempt_ms >= self._interval_ms
@@ -66,6 +81,6 @@ class OptionsRefresher:
             "fetched_at_ms": now,
             "content_sha256": snapshot.content_sha256,
             "markets": len(snapshot.markets),
-            "diff_since_previous_in_process": diff,
+            "diff_since_previous": diff,
             "fee_mismatches": fee_mismatches(snapshot, taker_irt=self._taker_irt, taker_usdt=self._taker_usdt),
         }

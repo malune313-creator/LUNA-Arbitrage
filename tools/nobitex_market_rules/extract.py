@@ -17,17 +17,18 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from luna.min_notional_floor import MIN_ORDER_KEY_BY_QUOTE, quote_of
 from luna.nobitex_options import parse_nobitex_options
 
-HUBS = {"IRT": "rls", "USDT": "usdt"}  # hub -> minOrders key in /v2/options
+HUBS = MIN_ORDER_KEY_BY_QUOTE  # hub -> minOrders key in /v2/options (single source)
 SCHEMA_VERSION = "1.0"
 
 
 def _split(symbol: str) -> tuple[str, str] | None:
-    for quote in HUBS:
-        if symbol.endswith(quote) and len(symbol) > len(quote):
-            return symbol[: -len(quote)], quote
-    return None
+    quote = quote_of(symbol)
+    if quote is None or len(symbol) <= len(quote):
+        return None
+    return symbol[: -len(quote)], quote
 
 
 def build_rules(payload: dict, observed_at: str | None = None) -> dict:

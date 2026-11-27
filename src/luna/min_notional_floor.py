@@ -12,6 +12,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+# Quote hub -> key of the public /v2/options minOrders map. The single source for this mapping.
+MIN_ORDER_KEY_BY_QUOTE: dict[str, str] = {"IRT": "rls", "USDT": "usdt"}
+
 DOCUMENTED_FLOOR_BY_QUOTE: dict[str, Decimal] = {
     "IRT": Decimal("3000000"),
     "USDT": Decimal("11"),
@@ -20,12 +23,12 @@ DOCUMENTED_FLOOR_BY_QUOTE: dict[str, Decimal] = {
 
 def quote_of(symbol: str) -> str | None:
     """Quote asset of a concatenated symbol such as BTCIRT or ETHUSDT. None when unrecognised."""
-    for quote in DOCUMENTED_FLOOR_BY_QUOTE:
+    for quote in MIN_ORDER_KEY_BY_QUOTE:
         if symbol.upper().endswith(quote):
             return quote
     return None
 
 
-def strict_min_notional(quote: str | None, live_value: Decimal | None) -> Decimal | None:
+def min_notional_for(quote: str | None, live_value: Decimal | None) -> Decimal | None:
     """Live minOrders value for the quote (owner decision 2026-11-27). A missing value stays missing."""
     return live_value

@@ -8,7 +8,7 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation
 from typing import Mapping
 from luna.market_registry import MarketMetadata, MarketRegistry
-from luna.min_notional_floor import strict_min_notional
+from luna.min_notional_floor import min_notional_for
 
 class NobitexOptionsError(ValueError):
     pass
@@ -57,7 +57,7 @@ def parse_nobitex_options(
     markets=[]
     for symbol,(base,quote) in sorted(market_assets.items()):
         quote_code=asset_option_codes.get(quote)
-        min_notional=strict_min_notional(quote, _decimal_field(minimums,quote_code,"min order value")) if quote_code else None
+        min_notional=min_notional_for(quote, _decimal_field(minimums,quote_code,"min order value")) if quote_code else None
         markets.append(MarketMetadata(
             symbol=symbol,
             base_asset=base,
