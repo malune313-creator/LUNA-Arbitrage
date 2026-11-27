@@ -58,7 +58,7 @@ def test_invalid_numbers_are_rejected(tmp_path):
 def test_only_verified_symbols_pass_markets_for(tmp_path):
     rules = load_verified_rules(_doc(tmp_path / "h.json"))
     books = {"BTCIRT": _book("BTCIRT"), "BTCUSDT": _book("BTCUSDT")}
-    markets, constraints = markets_for(books, D("0.0025"), D("0.0013"), rules)
+    markets, constraints = markets_for(books, D("0.0025"), D("0.0013"), rules, allow_legacy_fee_assumption=True)
     assert set(markets) == {"BTCIRT"} and set(constraints) == {"BTCIRT"}
 
 
