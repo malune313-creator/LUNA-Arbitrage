@@ -109,11 +109,16 @@ def markets_for_registry(
 def markets_for(
     books: dict[str, OrderBook], fee_irt: Decimal, fee_usdt: Decimal,
     rules: dict[str, MarketConstraints],
+    *,
+    allow_legacy_fee_assumption: bool = False,
 ) -> tuple[dict[str, MarketSpec], dict[str, MarketConstraints]]:
-    """Executable markets: IRT or USDT quote AND verified constraints present. Others are dropped.
+    """Legacy fixture helper. Production MUST use markets_for_registry.
 
-    Without verified rules nothing is executable (fail closed). No placeholder is ever used here.
+    Quote-based fee defaults are disabled unless a test explicitly opts in. The live service
+    never calls this helper; it requires per-market fee asset and provenance metadata.
     """
+    if not allow_legacy_fee_assumption:
+        return {}, {}
     fee_by_quote = {"IRT": fee_irt, "USDT": fee_usdt}
     markets: dict[str, MarketSpec] = {}
     constraints: dict[str, MarketConstraints] = {}
