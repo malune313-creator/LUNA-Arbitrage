@@ -32,8 +32,38 @@ def _payload() -> dict:
 
 
 def _cfg(tmp_path, **kw) -> MvpConfig:
+    rules_path = tmp_path / "verified-rules.json"
+    metadata_path = tmp_path / "canonical-markets.json"
+    symbols = (("BTCIRT", "BTC", "IRT", "3000000"),
+               ("BTCUSDT", "BTC", "USDT", "11"),
+               ("USDTIRT", "USDT", "IRT", "3000000"))
+    rules = []
+    markets = []
+    for symbol, base_asset, quote_asset, min_notional in symbols:
+        rules.append({
+            "symbol": symbol, "tick_size": "1", "step_size": "0.000001",
+            "min_quantity": "0.000001", "min_notional": min_notional,
+            "source": "synthetic unit-test fixture",
+            "verification": {"tick_size": "OPERATOR_CONFIRMED",
+                             "step_size": "OPERATOR_CONFIRMED",
+                             "min_quantity": "OPERATOR_CONFIRMED",
+                             "min_notional": "OFFICIAL_DOCUMENTED"},
+        })
+        markets.append({
+            "exchange": "nobitex", "symbol": symbol, "market_type": "SPOT",
+            "status": "ACTIVE", "base_asset": base_asset, "quote_asset": quote_asset,
+            "quote_unit": "RLS" if quote_asset == "IRT" else quote_asset,
+            "price_tick": "1", "quantity_step": "0.000001",
+            "min_quantity": "0.000001", "min_notional": min_notional,
+            "fee_rate": "0.001", "fee_asset": "OUTPUT",
+            "fee_source": "synthetic unit-test fee evidence", "fee_observed_ms": 1700000000000,
+            "fee_profile_id": "synthetic-test-profile", "source": "synthetic unit-test market catalog",
+        })
+    rules_path.write_text(json.dumps({"markets": rules}), encoding="utf-8")
+    metadata_path.write_text(json.dumps({"schema_version": "1.0", "markets": markets}), encoding="utf-8")
     base = dict(state_dir=tmp_path / "state", base_url="https://example.invalid",
-                max_consecutive_failures=2)
+                max_consecutive_failures=2, market_rules_path=rules_path,
+                market_metadata_path=metadata_path)
     base.update(kw)
     return MvpConfig(**base)
 
