@@ -1,4 +1,4 @@
-"""Dashboard page rules: no innerHTML, no external resources, current wording, script parses."""
+"""Dashboard page rules: no innerHTML/external resources; safe token handling and valid JS."""
 from __future__ import annotations
 
 import re
@@ -14,16 +14,19 @@ def test_page_uses_no_innerhtml_and_no_external_resources():
     assert "innerHTML" not in PAGE
     assert not re.search(r'<script[^>]+src=', PAGE)
     assert not re.search(r'<link[^>]+href=', PAGE)
-    # Only the SVG namespace URL may appear; no network fetches are coded in the page.
-    urls = set(re.findall(r'https?://[^\s"\')]+', PAGE))
+    urls = set(re.findall(r'https?://[^\\s"\\')]+', PAGE))
     assert urls <= {"http://www.w3.org/2000/svg"}, urls
 
 
-def test_page_has_current_wording_and_execution_card():
-    assert "UNVERIFIED placeholder" not in PAGE
-    for element_id in ("execBadge", "execReason", "feedWs", "feedFresh", "chartIrt", "chartUsdt"):
-        assert f'id="{element_id}"' in PAGE, element_id
+def test_page_has_runtime_mode_and_bearer_auth_contract():
+    assert 'id="runtimeMode"' in PAGE
+    assert "SIMULATED RULES" in PAGE
+    assert "sessionStorage.getItem" in PAGE
+    assert "history.replaceState" in PAGE
+    assert '"Authorization": "Bearer " + TOKEN' in PAGE
+    assert "token=" not in PAGE
     assert "PAPER ONLY" in PAGE
+    assert "No live orders are sent" in PAGE
 
 
 def test_page_script_is_valid_javascript():
