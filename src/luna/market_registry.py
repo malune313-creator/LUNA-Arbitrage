@@ -68,7 +68,7 @@ class MarketMetadata:
         if not self.fee_source:
             raise ValueError(f"unknown fee source: {self.symbol}")
         return MarketSpec(self.symbol, self.base_asset, self.quote_asset,
-                          self.fee_rate, FeeAsset.OUTPUT, self.fee_source, self.fee_observed_ms)
+                          self.fee_rate, FeeAsset.OUTPUT, self.fee_source, self.fee_observed_ms, self.fee_profile_id)
 
     def to_constraints(self) -> MarketConstraints:
         names = ("price_tick", "quantity_step", "min_quantity", "min_notional")
