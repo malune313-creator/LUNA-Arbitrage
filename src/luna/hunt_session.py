@@ -74,6 +74,7 @@ def run_paper_hunt(
     max_book_age_ms: int = HUNT_MAX_BOOK_AGE_MS,
     pool: int = 60,
     recorder: OpportunityRecorder | None = None,
+    min_legs: int = 4,
 ) -> HuntReport:
     if feed_gate is None:
         raise ValueError("run_paper_hunt requires a MarketFeedGate (fed with every snapshot)")
@@ -82,7 +83,7 @@ def run_paper_hunt(
         kept_markets, kept_books, constraints,
         capital=capital, min_entry=min_entry, max_per_origin=max_per_origin,
         max_cross_deviation=max_cross_deviation, max_spread=max_spread, pool=pool,
-        now_ms=now_ms, max_book_age_ms=max_book_age_ms,
+        now_ms=now_ms, max_book_age_ms=max_book_age_ms, min_legs=min_legs,
     )
     report = HuntReport(now_ms, plan.routes, dict(gate_report.rejected), plan.diagnostics)
     if recorder is not None:

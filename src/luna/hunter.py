@@ -38,6 +38,7 @@ def hunt_opportunities(
     pool: int = 60,
     now_ms: int | None = None,
     max_book_age_ms: int | None = None,
+    min_legs: int = 4,  # owner decision 2026-11-27: Iranian-market routes are four-leg
 ) -> HuntPlan:
     if max_per_origin < 1:
         raise ValueError("max_per_origin must be at least 1")
@@ -50,6 +51,7 @@ def hunt_opportunities(
         if not (Decimal("0") < min_entry[origin] <= capital[origin]):
             raise ValueError(f"{origin}: require 0 < min_entry <= capital")
     config = DiscoveryConfig(
+        min_legs=min_legs,
         origins=origins,
         size_bounds={o: (min_entry[o], capital[o]) for o in origins},
         sizing_points=sizing_points,

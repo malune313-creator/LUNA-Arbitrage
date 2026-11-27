@@ -50,13 +50,13 @@ def test_untrusted_reference_rejects_every_route():
 
 def test_hunter_enforces_book_age_when_now_is_given():
     plan = hunt_opportunities(markets(), _books(other_received=NOW - 60_000, ref_received=NOW - 1000),
-                              constraints(), capital=CAP, min_entry=MIN, max_cross_deviation=None,
+                              constraints(), capital=CAP, min_entry=MIN, max_cross_deviation=None, min_legs=3,
                               now_ms=NOW, max_book_age_ms=30_000)
     assert not plan.routes
     assert "STALE_ORDERBOOK" in {r.code for r in plan.discovery.rejections}
 
 
 def test_hunter_fresh_books_raise_no_freshness_rejection():
-    plan = hunt_opportunities(markets(), _books(), constraints(), capital=CAP, min_entry=MIN,
+    plan = hunt_opportunities(markets(), _books(), constraints(), capital=CAP, min_entry=MIN, min_legs=3,
                               max_cross_deviation=None, now_ms=NOW, max_book_age_ms=30_000)
     assert not {r.code for r in plan.discovery.rejections} & FRESHNESS

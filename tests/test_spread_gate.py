@@ -107,7 +107,7 @@ def test_discovery_hard_gate_rejects_wide_route_when_configured():
 def test_hunter_default_rejects_wide_book_whose_mid_is_far_off_after_band_cap():
     # 26% spread: mid 1.15 vs implied ~1.0 (~14% off). Band capped at 5%, tolerance 10%: rejected.
     books = _with(_triangle_books(D("3")), "BTCUSDT", "1.00", "1.30")
-    plan = hunt_opportunities(markets(), books, constraints(),
+    plan = hunt_opportunities(markets(), books, constraints(), min_legs=3,
                               capital={"IRT": D("10000")}, min_entry={"IRT": D("1")},
                               max_cross_deviation=D("0.05"))
     assert not any("BTCUSDT" in r.markets for r in plan.routes)

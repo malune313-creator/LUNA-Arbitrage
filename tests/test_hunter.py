@@ -28,6 +28,7 @@ def test_guard_is_off_by_default():
 def test_hunter_caps_three_per_origin_and_respects_minimum_entry():
     plan = hunt_opportunities(
         markets(), _triangle_books(D("3")), constraints(),
+        min_legs=3,  # gate fixture is a triangle; the leg policy is tested separately
         capital={"IRT": D("10000"), "USDT": D("36.82")},
         min_entry={"IRT": D("1"), "USDT": D("0.001")},
         max_per_origin=3,
@@ -39,3 +40,13 @@ def test_hunter_caps_three_per_origin_and_respects_minimum_entry():
         assert r.best_amount >= (D("1") if r.origin == "IRT" else D("0.001"))
     assert all(v <= 3 for v in per.values())
     assert plan.routes, "fixture must yield at least one route, else the loop above proves nothing"
+
+
+def test_default_hunt_excludes_three_leg_routes():
+    # Owner decision 2026-11-27: the paper path prices four-leg routes only.
+    plan = hunt_opportunities(
+        markets(), _triangle_books(D("3")), constraints(),
+        capital={"IRT": D("10000")}, min_entry={"IRT": D("1")}, max_cross_deviation=None,
+    )
+    assert not plan.routes
+    assert all(len(r.markets) == 4 for r in plan.routes)
