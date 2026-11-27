@@ -254,3 +254,22 @@ A candidate cycle must be rejected if any leg relies on stale, skewed, incomplet
 Official documentation provides a useful public-data surface for market catalogue/options, order books, depth, recent trades, market statistics and WebSocket publications. It also documents important rate limits, minimum notional examples, precision maps, monetary handling and failure semantics.
 
 This is not yet a complete exchange-verified trading specification. Live response capture, exact tick/step/minimum base quantity, authoritative current fee schedule/account tier, WebSocket recovery behavior and measured latency remain open. Until those evidence items are closed, LUNA must remain research/paper-only and must not claim live readiness or profitability.
+
+
+## Corrections from latest official Nobitex documentation review (2026-11-27)
+
+The current official `_other.md` page explicitly states that `GET /v2/options` includes information such as active currencies, minimum order values, fee tiers, and other system parameters. The prior statement that options documentation did not expose fee-tier information was too broad. However, the exact field path/schema and the user's current tier must be inspected in a live response and documented before configuration. Do not infer an account-specific tier from a generic schedule.
+
+The current official WebSocket page clarifies that:
+- Public order-book channel: `public:orderbook-{SYMBOL}`.
+- It publishes when the order book changes.
+- It is recommended to fetch an initial snapshot from REST `/v3/orderbook/{SYMBOL}` before subscribing.
+- Fossil delta compression is optional; without the Fossil flag, the example payload is a full book-shaped object. If Fossil is enabled, a non-official client must implement Fossil reconstruction.
+- The outer publication envelope includes an `offset`, but the documentation excerpt does not establish that this offset is a durable per-market sequence with guaranteed gap-free replay. Treat it as a diagnostic cursor unless Nobitex confirms stronger semantics.
+
+The official general notes explicitly warn that HTTP 200 can contain JSON `status: "failed"`; check both HTTP status and application-level status. For HTTP 429, honor the server-provided `backOff` in seconds and `limit`; repeated aggressive retries can cause a two-minute token block. Limits may be lowered during congestion.
+
+Sources reviewed:
+- https://github.com/nobitex/docs-api/blob/master/source/includes/_other.md
+- https://github.com/nobitex/docs-api/blob/master/source/includes/_websocket.md
+- https://github.com/nobitex/docs-api/blob/master/source/includes/_general_notes.md
