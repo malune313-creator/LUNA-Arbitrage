@@ -60,6 +60,7 @@ def markets_for_registry(
     registry: MarketRegistry,
     *,
     source: str,
+    verified_rules: dict[str, MarketConstraints],
 ) -> tuple[dict[str, MarketSpec], dict[str, MarketConstraints], dict[str, OrderBook]]:
     """Build executable specs only from explicit canonical metadata and normalize their books.
 
@@ -70,11 +71,14 @@ def markets_for_registry(
     constraints: dict[str, MarketConstraints] = {}
     canonical_markets: dict[str, CanonicalMarket] = {}
     for item in registry.eligible():
-        if item.symbol not in books:
+        if item.symbol not in books or item.symbol not in verified_rules:
             continue
         try:
+            metadata_constraints = item.to_constraints()
+            if metadata_constraints != verified_rules[item.symbol]:
+                continue
             specs[item.symbol] = item.to_market_spec()
-            constraints[item.symbol] = item.to_constraints()
+            constraints[item.symbol] = verified_rules[item.symbol]
             canonical_markets[item.symbol] = CanonicalMarket(
                 exchange=item.exchange,
                 symbol=item.symbol,
