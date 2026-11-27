@@ -16,7 +16,7 @@ def test_selected_cycles_run_through_paper_session():
     b = {s: type(v)(v.symbol, v.bids, v.asks, NOW, NOW, v.status) for s, v in books().items()}
     result = discover(markets(), b, constraints(), now_ms=NOW, max_book_age_ms=500)
     assert result.selected_cycles, "discovery must select at least one cycle"
-    permitted = {s: m for s, m in markets().items() if s != "BTCBNB"}
+    permitted = markets()
     report = run_paper_session(
         list(result.selected_cycles), permitted, b, constraints(),
         initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=NOW,
