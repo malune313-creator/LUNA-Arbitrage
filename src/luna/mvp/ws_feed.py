@@ -22,6 +22,18 @@ MAX_SLOTS = 4  # one connection per slot; 4 x 300 covers the current ~466 market
 DEFAULT_URL = "wss://ws.nobitex.ir/connection/websocket"
 
 
+REF_SYMBOL = "USDTIRT"  # the reference hub every cross-rate check needs (data_quality.REF_HUB)
+
+
+def _drop_reason(data: object) -> str:
+    """Why a publication for REF_SYMBOL was not stored. Diagnostic only; never changes admission."""
+    if not isinstance(data, dict):
+        return "not_a_book"
+    if not data.get("bids") or not data.get("asks"):
+        return "one_sided"
+    return "invalid_levels"
+
+
 class WsBookStore:
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -31,6 +43,11 @@ class WsBookStore:
         self.publications = 0
         self.connected = False
         self.last_error: str | None = None
+        # Diagnostic counters for the reference hub only: why its publications were dropped,
+        # and how many times the stored reference book was removed by a dropped publication.
+        self.ref_drops: dict[str, int] = {}
+        self.ref_book_removed = 0
+        self.ref_publications = 0  # every publication received for REF_SYMBOL, valid or not
 
     def set_symbols(self, symbols: Iterable[str]) -> None:
         with self._lock:
@@ -51,8 +68,15 @@ class WsBookStore:
             parsed = {}
         with self._lock:
             self.publications += 1
+            if symbol == REF_SYMBOL:
+                self.ref_publications += 1
             if symbol not in parsed:
                 self.dropped += 1
+                if symbol == REF_SYMBOL:
+                    reason = _drop_reason(data)
+                    self.ref_drops[reason] = self.ref_drops.get(reason, 0) + 1
+                    if symbol in self._books:
+                        self.ref_book_removed += 1
                 self._books.pop(symbol, None)  # an invalid update retires the old book
                 return False
             self._books[symbol] = parsed[symbol]
