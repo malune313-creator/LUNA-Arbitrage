@@ -26,3 +26,12 @@ Not verified from this sandbox (no access to the official page).
 
 ## Code
 `src/luna/rate_policy.py` (values), `tests/test_rate_policy.py`. Order placement is not referenced by any module (test enforces).
+
+## Owner statement (2026-11-28, label OWNER_STATEMENT)
+- Reads: 300 requests in one minute (order book, depth, order status). Matches the table.
+- Orders: at most 30 trades per minute on average.
+  - The enforced limit is 300 placements per 10 minutes. 30 per minute is the average over that window.
+  - Up to 300 placements can occur within one minute if the 10-minute window allows it. So 30 is not a one-minute maximum.
+  - Order placement is shared with market orders.
+- Current use: no orders (live orders disabled). Reads use about 60 per minute, under the 300 ceiling.
+- Source status: OWNER_STATEMENT, not verified from this sandbox.

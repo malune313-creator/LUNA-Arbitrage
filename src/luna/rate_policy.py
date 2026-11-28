@@ -33,7 +33,11 @@ ORDER_BOOK = EndpointLimit("ORDER_BOOK", 300, 60.0, used_by_luna=True)
 DEPTH = EndpointLimit("DEPTH", 300, 60.0, used_by_luna=False)
 RECENT_TRADES = EndpointLimit("RECENT_TRADES", 60, 60.0, used_by_luna=False)
 MARKET_STATS = EndpointLimit("MARKET_STATS", 20, 60.0, used_by_luna=False)
+# Owner statement 2026-11-28: "300 requests and at most 30 trades in one minute". Table: 300 per 10 minutes.
+# 30 per minute is the average over the window. A 10-minute window allows up to 300 in a single minute,
+# so 30 is not a one-minute maximum. Both are recorded; the 10-minute window is the enforced limit.
 SPOT_ORDER_PLACEMENT = EndpointLimit("SPOT_ORDER_PLACEMENT", 300, 600.0, used_by_luna=False)
+SPOT_ORDER_PER_MINUTE_AVERAGE = 30
 ORDER_STATUS = EndpointLimit("ORDER_STATUS", 300, 60.0, used_by_luna=False)
 
 CANDLES_MAX_PER_REQUEST = 500

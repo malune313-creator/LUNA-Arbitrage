@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 from luna.rate_policy import (
+    SPOT_ORDER_PER_MINUTE_AVERAGE,
     CANDLES_MAX_PER_REQUEST,
     LIMITS,
     MARKET_STATS,
@@ -34,3 +35,8 @@ def test_order_placement_is_not_used_by_any_module():
     hits = [str(p) for p in (ROOT / "src").rglob("*.py")
             if p.name != "rate_policy.py" and pattern.search(p.read_text(encoding="utf-8"))]
     assert hits == [], f"order budget must not be used while live orders are disabled: {hits}"
+
+
+def test_order_placement_average_is_thirty_per_minute_and_window_is_ten_minutes():
+    from luna.rate_policy import SPOT_ORDER_PLACEMENT
+    assert SPOT_ORDER_PLACEMENT.max_requests / (SPOT_ORDER_PLACEMENT.window_seconds / 60) == SPOT_ORDER_PER_MINUTE_AVERAGE
