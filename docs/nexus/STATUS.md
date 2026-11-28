@@ -76,3 +76,5 @@ No profit is claimed. Results are per snapshot, on short recordings, with offici
 - Architecture fixes (2026-11-27, no trading-eligibility change): the quote-to-`minOrders` map now lives once in `luna.min_notional_floor.MIN_ORDER_KEY_BY_QUOTE` and is used by `exchange_snapshot`, `extract.py` and `quote_of`; `strict_min_notional` renamed to `min_notional_for` (it returns the live value); `extract.py` splits symbols with `quote_of`; `exchange_snapshot.load_snapshot` rebuilds a stored snapshot so the refresher diff survives an in-process restart. Tests: 574 passed.
 
 - DECISION-5 (owner, 2026-11-28): derived `min_quantity` = ceil_to_step(min_notional / reference_price), label `DERIVED_FROM_MIN_NOTIONAL`. Implemented in `derived_min_quantity.py` and `rules.py`; inactive until the owner sets `max_reference_age_ms` and the service re-checks freshness per decision. See `DECISION_5_DERIVED_MIN_QUANTITY_2026-11-28.md`.
+
+- OPEN ISSUE-001 (2026-11-28): no executable market; blocked by owner input (`max_reference_age_ms`, workspace) and per-decision freshness wiring. See `ISSUE-001_min_quantity_and_live_activation.md`.
