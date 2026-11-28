@@ -69,3 +69,6 @@ Source: `recorder.py` on channels `public:trades-BTCIRT`, `public:trades-BTCUSDT
 
 - Market status (`isClosed`): False in every frame for both markets over the hour (BTCIRT 39 frames, BTCUSDT 38 frames).
 - Interpretation: the price grid is consistent with tick 10 rial and 0.01 USDT (the tick divides the gcd). The volume grid is consistent with a step at or below 0.000001 BTC (the step divides the gcd). Executed volumes are not order minimums, so the minimum quantity is still UNKNOWN.
+
+
+> Update 2026-11-28 (DECISION-6): the 3,000,000 rial / 11 USDT floor is superseded and no longer used. Minimum order value = live `minOrders` (500,000 rial / 0.5 USDT).

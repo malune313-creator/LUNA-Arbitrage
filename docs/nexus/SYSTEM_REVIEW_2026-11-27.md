@@ -38,9 +38,9 @@ Branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals.
    decimal precision without authoritative evidence. DECISION-3 records the owner's statement as
    that evidence (OPERATOR_CONFIRMED). The public documentation does not state this meaning.
    The owner should acknowledge the exception in writing.
-2. **Min notional change.** The 2026-11-23 decision (stricter of live and documented floor) is
-   superseded by DECISION-4 (live value). The documented floor `SmallOrder` (3,000,000 rial,
-   11 USDT) still exists in the docs. The owner should confirm which source is authoritative.
+2. **Min notional change.** RESOLVED by DECISION-6 (owner, 2026-11-28): the live `minOrders` is the
+   only minimum (500,000 rial / 0.5 USDT). The documented `SmallOrder` floor (3,000,000 rial, 11 USDT)
+   is ignored and removed from code.
 3. **Min quantity.** The rules gate requires it. It is not published, and it must not be derived
    from precision. This is a hard block, not a conflict.
 
