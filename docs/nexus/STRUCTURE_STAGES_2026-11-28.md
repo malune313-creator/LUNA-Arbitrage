@@ -25,14 +25,14 @@ Action: record the official page for each class with its date. Until then, the s
 | 6 | Modelling | Partly done | 60% | Cycle pricing and replay exist; execution model unverified |
 | 7 | Architecture | Done | 75% | Modules listed below; several not wired |
 | 8 | Engineering | In progress | 65% | Modules built; freshness, slippage, recurrence, journal not wired |
-| 9 | Validation | Partly done | 50% | 607 tests, mostly synthetic; no live check |
+| 9 | Validation | Partly done | 50% | 623 tests, mostly synthetic; no live check |
 | 10 | Diagnosis and resolution | Ongoing | 70% | Defects found and fixed today: envelope, floor, budget, benchmark, refresher |
 | 11 | Integration and system test | Not done | 15% | No live run; sandbox cannot reach exchange |
 | 12 | Optimisation | Not started | 5% | No trade-size optimiser; latency unmeasured |
 | 13 | Completion and release | Not started | 0% | Needs G3 gate and owner approval |
 | 14 | Monitoring and maintenance | Partly done | 35% | Status page and logs exist; not verified on Render |
 
-Overall, weighted by the stages above: about 55%. Paper-trading readiness on real rules: about 40%.
+Overall: simple mean of the 14 stage estimates = 725 / 14 = 51.8%, reported as about 52%. The earlier figure of 55% was not reproducible from these estimates and is withdrawn. These are self-assessed estimates, not measured. Paper-trading readiness on real rules: no reproducible figure; not stated.
 
 ## 3. Modules and wiring
 | Module | Built | Wired in live path | Notes |
