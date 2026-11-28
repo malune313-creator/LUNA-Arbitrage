@@ -4,6 +4,11 @@ A market is executable only when its tick, step, minimum quantity and minimum no
 present in a rules file AND each carries a verification status of VERIFIED or OPERATOR_CONFIRMED.
 Precision values, placeholders and UNKNOWN fields never qualify. A market also needs a non-empty
 `source` text; without it the market is excluded.
+
+Exception (owner rule, 2026-11-28): `min_quantity` may carry status DERIVED_FROM_MIN_NOTIONAL. Its
+value is then computed from min_notional and a reference price that must be fresh at load time, see
+`luna.mvp.derived_min_quantity`. It is excluded unless the caller passes `now_ms` and
+`max_reference_age_ms`. Nothing is derived by default.
 """
 from __future__ import annotations
 
@@ -13,6 +18,7 @@ from pathlib import Path
 
 from luna.market_constraints import MarketConstraints
 from luna.min_notional_floor import quote_of, min_notional_for
+from luna.mvp.derived_min_quantity import DERIVED_STATUS, DerivationError, derive_min_quantity, reference_is_fresh
 
 ACCEPTED = frozenset({"VERIFIED", "OPERATOR_CONFIRMED"})
 # min_notional is published in the official /v2/options minOrders field, so an official-documented
@@ -20,7 +26,7 @@ ACCEPTED = frozenset({"VERIFIED", "OPERATOR_CONFIRMED"})
 ACCEPTED_BY_FIELD = {
     "tick_size": ACCEPTED,
     "step_size": ACCEPTED,
-    "min_quantity": ACCEPTED,
+    "min_quantity": ACCEPTED | {DERIVED_STATUS},
     "min_notional": ACCEPTED | {"OFFICIAL_DOCUMENTED"},
 }
 REQUIRED = tuple(ACCEPTED_BY_FIELD)
@@ -36,7 +42,8 @@ def _dec(value) -> Decimal | None:
     return d if d.is_finite() else None
 
 
-def load_verified_rules(path: Path | None) -> dict[str, MarketConstraints]:
+def load_verified_rules(path: Path | None, *, now_ms: int | None = None,
+                        max_reference_age_ms: int | None = None) -> dict[str, MarketConstraints]:
     """Symbols whose four rules are present, positive and verified. Everything else is excluded."""
     if path is None:
         return {}
@@ -45,10 +52,7 @@ def load_verified_rules(path: Path | None) -> dict[str, MarketConstraints]:
     for item in doc.get("markets", []):
         symbol = item.get("symbol")
         verification = item.get("verification") or {}
-        values = {name: _dec(item.get(name)) for name in REQUIRED}
-        if not symbol or any(v is None for v in values.values()):
-            continue
-        if values["tick_size"] <= 0 or values["step_size"] <= 0 or values["min_notional"] <= 0 or values["min_quantity"] < 0:
+        if not symbol:
             continue
         if any(verification.get(name) not in ACCEPTED_BY_FIELD[name] for name in REQUIRED):
             continue
@@ -57,10 +61,36 @@ def load_verified_rules(path: Path | None) -> dict[str, MarketConstraints]:
         source = item.get("source")
         if not isinstance(source, str) or not source.strip():
             continue
+        values = {name: _dec(item.get(name)) for name in REQUIRED if name != "min_quantity"}
+        if any(v is None for v in values.values()):
+            continue
+        if values["tick_size"] <= 0 or values["step_size"] <= 0 or values["min_notional"] <= 0:
+            continue
+        if verification.get("min_quantity") == DERIVED_STATUS:
+            min_quantity = _derived_min_quantity(item, values["step_size"], now_ms, max_reference_age_ms)
+            if min_quantity is None:
+                continue
+        else:
+            min_quantity = _dec(item.get("min_quantity"))
+            if min_quantity is None or min_quantity < 0:
+                continue
         try:
-            out[symbol] = MarketConstraints(values["tick_size"], values["step_size"],
-                                            values["min_quantity"],
+            out[symbol] = MarketConstraints(values["tick_size"], values["step_size"], min_quantity,
                                             min_notional_for(quote_of(symbol), values["min_notional"]))
         except ValueError:
             continue
     return out
+
+
+def _derived_min_quantity(item: dict, step: Decimal, now_ms: int | None,
+                          max_age_ms: int | None) -> Decimal | None:
+    """Derived base minimum, or None when the reference is missing, stale or the inputs are invalid."""
+    if now_ms is None or max_age_ms is None:
+        return None  # derivation is off unless the caller sets both
+    observed = item.get("reference_price_observed_ms")
+    if not reference_is_fresh(observed, now_ms, max_age_ms):
+        return None
+    try:
+        return derive_min_quantity(item.get("min_notional"), item.get("reference_price"), step)
+    except DerivationError:
+        return None

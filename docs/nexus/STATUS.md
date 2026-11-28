@@ -4,7 +4,7 @@ Updated 2026-11-27 (review: market rules now require a written `source`; tools/ 
 
 - Branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals, no live trading path.
 - Head: the tip of `mvp/paper-pipeline` (see `git log`); this file does not repeat the hash. No market is executable.
-- Tests: 574 passed, 0 xfail (verified 2026-11-27). Includes a regression test on the owner-supplied `/v2/options` excerpt: `analysis/nobitex_options/nobitex_options_excerpt_2026-11-27.json` (7 in-scope symbols only, not the full response). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
+- Tests: 586 passed, 0 xfail (verified 2026-11-27). Includes a regression test on the owner-supplied `/v2/options` excerpt: `analysis/nobitex_options/nobitex_options_excerpt_2026-11-27.json` (7 in-scope symbols only, not the full response). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
 - Minimum order value: the paper path uses the stricter of the live `minOrders` and the documented `SmallOrder` floor (3,000,000 rial; 11 USDT). Code: `src/luna/min_notional_floor.py`. Decision approved by owner 2026-11-23.
 - Recorder (read-only, public channels): multi-message WebSocket frames are now classified as publications (fixed 2026-11-24). Known weakness: on mobile networks the connection times out often and the reconnect budget can end a session early. Use a stable connection and check the `reconnect_budget_exhausted` event before trusting a recording's duration.
 - Live observation 2026-11-24 (1 h, trades and market status): price gap 10 rial (BTCIRT) and 0.01 USDT (BTCUSDT); volume grid 0.000001 BTC; `isClosed` false. Observed only, see `docs/nexus/MARKET_RULES_EVIDENCE_2026-11-23.md`.
@@ -74,3 +74,5 @@ Details and sources: `docs/nexus/MARKET_RULES_EVIDENCE_2026-11-23.md`.
 No profit is claimed. Results are per snapshot, on short recordings, with official base-tier taker fees and no slippage model validated on live fills.
 
 - Architecture fixes (2026-11-27, no trading-eligibility change): the quote-to-`minOrders` map now lives once in `luna.min_notional_floor.MIN_ORDER_KEY_BY_QUOTE` and is used by `exchange_snapshot`, `extract.py` and `quote_of`; `strict_min_notional` renamed to `min_notional_for` (it returns the live value); `extract.py` splits symbols with `quote_of`; `exchange_snapshot.load_snapshot` rebuilds a stored snapshot so the refresher diff survives an in-process restart. Tests: 574 passed.
+
+- DECISION-5 (owner, 2026-11-28): derived `min_quantity` = ceil_to_step(min_notional / reference_price), label `DERIVED_FROM_MIN_NOTIONAL`. Implemented in `derived_min_quantity.py` and `rules.py`; inactive until the owner sets `max_reference_age_ms` and the service re-checks freshness per decision. See `DECISION_5_DERIVED_MIN_QUANTITY_2026-11-28.md`.
