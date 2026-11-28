@@ -16,3 +16,6 @@ data/archive/
 dist/
 build/
 *.egg-info/
+
+# laptop probe outputs (contain raw public responses, not for git)
+probe_out/
