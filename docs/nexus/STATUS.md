@@ -96,3 +96,5 @@ No profit is claimed. Results are per snapshot, on short recordings, with offici
 - Structure and stages (2026-11-28): `STRUCTURE_STAGES_2026-11-28.md`. Overall about 55%; paper readiness on real rules about 40%. Request-budget sources not yet reconciled with official pages.
 
 - Request limits table (owner, 2026-11-28, OWNER_PROVIDED): order book 300/min, depth 300/min, trades 60/min, market stats 20/min, order placement 300/10 min, order status 300/min, candles 500/request, WebSocket 100/IP. Service total 60/min. Supersedes earlier private 30/min. See `RATE_LIMITS_OWNER_2026-11-28.md`.
+
+- Simplified limits (owner, 2026-11-28): the service may use up to the order book maximum (300/min) as a ceiling. Default poll is 1 s, which uses about 60/min. The earlier 60/min total is superseded by this request; change `LUNA_REQUEST_BUDGET_PER_MINUTE` to restore it. The sliding window still enforces the ceiling.
