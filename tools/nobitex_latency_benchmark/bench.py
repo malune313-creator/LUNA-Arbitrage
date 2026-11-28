@@ -1,10 +1,10 @@
 """Read-only REST latency benchmark for the public Nobitex order-book endpoint.
 
 Run it on the machine that will host LUNA. Results from another location are not valid
-for that machine. Stdlib only. Default pacing stays under the documented 300 requests/minute.
+for that machine. Stdlib only. Default pacing stays at or under 60 requests/minute (owner policy, 2026-11-28).
 
 Usage:
-  python bench.py --symbol BTCIRT --count 300 --delay 0.25 --out-dir ./bench_out
+  python bench.py --symbol BTCIRT --count 300 --delay 1.0 --out-dir ./bench_out
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from typing import Callable
 from urllib.request import Request, urlopen
 
 BASE_URL = "https://apiv2.nobitex.ir"
-MAX_PER_MINUTE = 300
+MAX_PER_MINUTE = 60  # owner policy: at most 60 REST requests per minute
 
 
 def percentile(sorted_values: list[float], pct: float) -> float:
@@ -56,7 +56,7 @@ def run(symbol: str, count: int, delay_s: float, opener: Callable = urlopen,
     if count <= 0:
         raise ValueError("count must be positive")
     if delay_s * MAX_PER_MINUTE < 60:
-        raise ValueError("delay is too short for the documented 300 requests/minute limit")
+        raise ValueError("delay is too short for the 60 requests/minute owner limit")
     url = f"{BASE_URL}/v3/orderbook/{symbol.upper()}"
     rows: list[dict] = []
     rtts: list[float] = []
@@ -117,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--symbol", default="BTCIRT")
     parser.add_argument("--count", type=int, default=300)
-    parser.add_argument("--delay", type=float, default=0.25)
+    parser.add_argument("--delay", type=float, default=1.0)
     parser.add_argument("--timeout", type=float, default=5.0)
     parser.add_argument("--out-dir", type=Path, default=Path("bench_out"))
     args = parser.parse_args(argv)

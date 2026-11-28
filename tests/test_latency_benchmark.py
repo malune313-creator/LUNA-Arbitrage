@@ -60,17 +60,17 @@ def test_run_records_success_and_failures_and_paces_requests():
             return Resp(b'{"status":"failed"}')
         return Resp(ok_body)
     sleeps = []
-    rows, summary = bench.run("btcirt", 4, 0.25, opener=opener, clock=_clock(), sleep=sleeps.append)
+    rows, summary = bench.run("btcirt", 4, 1.0, opener=opener, clock=_clock(), sleep=sleeps.append)
     assert all(url.endswith("/v3/orderbook/BTCIRT") for url in calls)
     assert [r["error"] for r in rows] == ["", "timeout", "payload status not ok", ""]
     assert summary["attempts"] == 4 and summary["successes"] == 2
     assert summary["timeout_ratio"] == 0.25 and summary["http_error_ratio"] == 0.25
-    assert sleeps == [0.25, 0.25, 0.25]  # no sleep after the last request
+    assert sleeps == [1.0, 1.0, 1.0]  # no sleep after the last request
 
 
 def test_run_rejects_unsafe_pacing_and_bad_symbol():
-    with pytest.raises(ValueError, match="300 requests"):
-        bench.run("BTCIRT", 2, 0.1, opener=lambda *a, **k: None)
+    with pytest.raises(ValueError, match="60 requests"):
+        bench.run("BTCIRT", 2, 0.5, opener=lambda *a, **k: None)
     with pytest.raises(ValueError):
         bench.run("BTC/IRT", 2, 0.5, opener=lambda *a, **k: None)
     with pytest.raises(ValueError):
@@ -78,7 +78,7 @@ def test_run_rejects_unsafe_pacing_and_bad_symbol():
 
 
 def test_write_outputs_creates_csv_and_json(tmp_path):
-    rows, summary = bench.run("BTCIRT", 1, 0.5,
+    rows, summary = bench.run("BTCIRT", 1, 1.0,
                               opener=lambda *a, **k: Resp(b'{"status":"ok"}'),
                               clock=_clock(), sleep=lambda s: None)
     bench.write_outputs(rows, summary, tmp_path)
