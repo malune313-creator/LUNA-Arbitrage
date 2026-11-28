@@ -35,8 +35,8 @@ Method: every module in `src/luna` mapped to its tests and to its users in `src`
 - Stage percentages in STRUCTURE_STAGES: self-assessed.
 
 ## E. Known weaknesses found in this review
-- `execution_blocked_reason` is set only when no rules exist at all. A rules file where every market is gated shows no block reason, although nothing is executable. Low risk (no execution exists), but the status text should say it. Not changed.
-- Historical docs from 21 to 23 November still contain placeholder warnings and superseded figures. They need a "superseded" label. Not changed.
+- Checked and corrected: `execution_blocked_reason` is set whenever the loaded rules are empty, including when every market is gated. No change needed.
+- Historical docs from 21 to 23 November carried placeholder figures. Labelled SUPERSEDED IN PART (2026-11-28), dated records kept.
 
 ## Verdict
 The code paths that exist are complete and tested. What is missing is (1) live verification, (2) owner decisions that gate wiring, and (3) a decision on the orphan modules.

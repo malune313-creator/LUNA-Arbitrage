@@ -1,5 +1,7 @@
 # LUNA — next-stage plan under NEXUS v4.2 (2026-11-21)
 
+> SUPERSEDED IN PART (2026-11-28). Placeholder constraints and the 0.1% fee in this record were replaced. Current rules: `docs/nexus/RULES_CONSOLIDATED_2026-11-28.md`; current status: `docs/nexus/STATUS.md`. Kept as a dated record.
+
 Scope: paper-only, Nobitex public data, IRT and USDT hubs. No profit claim until the gates in §3 pass.
 Method: NEXUS v4.2 governance (G2 project) on the v4.1 methodology. Records: `docs/nexus/AUDIT_TRAIL_2026-11-21.md`.
 

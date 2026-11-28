@@ -1,5 +1,7 @@
 # NEXUS completion statement — LUNA paper pipeline (2026-11-21)
 
+> SUPERSEDED IN PART (2026-11-28). Placeholder constraints and the 0.1% fee in this record were replaced. Current rules: `docs/nexus/RULES_CONSOLIDATED_2026-11-28.md`; current status: `docs/nexus/STATUS.md`. Kept as a dated record.
+
 Governance: NEXUS v4.2, G2 project. Decision supported: whether LUNA has enough evidence to move to an executability review. **No profit claim is made.**
 Branch: `mvp/paper-pipeline`. Test count and gate status: see `docs/nexus/STATUS.md`. PR #5 to `main` is open and not merged.
 

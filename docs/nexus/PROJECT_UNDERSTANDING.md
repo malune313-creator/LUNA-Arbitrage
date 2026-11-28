@@ -1,5 +1,7 @@
 # LUNA — project understanding (NEXUS v4.2 first-call record, 2026-11-21)
 
+> SUPERSEDED IN PART (2026-11-28). Placeholder constraints and the 0.1% fee in this record were replaced. Current rules: `docs/nexus/RULES_CONSOLIDATED_2026-11-28.md`; current status: `docs/nexus/STATUS.md`. Kept as a dated record.
+
 Labels: **[CODE]** read from the repo; **[TEST]** from the suite (count in STATUS.md); **[DATA]** from the single recording; **[DOC]** from Nobitex public docs in `docs/`; **[WEB-2ndary]** from a secondary web source, not verified; **[UNVERIFIED]** not established.
 
 ## 1. What the project is

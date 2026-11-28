@@ -1,5 +1,7 @@
 # NEXUS execution plan — LUNA (2026-11-21)
 
+> SUPERSEDED IN PART (2026-11-28). Placeholder constraints and the 0.1% fee in this record were replaced. Current rules: `docs/nexus/RULES_CONSOLIDATED_2026-11-28.md`; current status: `docs/nexus/STATUS.md`. Kept as a dated record.
+
 Governance: NEXUS v4.2. Gate: G3 for anything that could touch real money or keys; G2 for paper work.
 Decision supported: whether LUNA can move from paper research to a reviewed executability study.
 **No profit claim. No live trading. No order, cancel or withdrawal code.** Paper only.

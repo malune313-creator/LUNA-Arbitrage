@@ -19,3 +19,4 @@ build/
 
 # laptop probe outputs (contain raw public responses, not for git)
 probe_out/
+full_run_out/

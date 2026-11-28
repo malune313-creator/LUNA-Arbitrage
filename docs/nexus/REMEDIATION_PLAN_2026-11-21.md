@@ -1,5 +1,7 @@
 # Remediation plan — NEXUS G3 (2026-11-21)
 
+> SUPERSEDED IN PART (2026-11-28). Placeholder constraints and the 0.1% fee in this record were replaced. Current rules: `docs/nexus/RULES_CONSOLIDATED_2026-11-28.md`; current status: `docs/nexus/STATUS.md`. Kept as a dated record.
+
 Scope: paper-only. Approved by the user on 2026-11-21 (items R-1 to R-6 below).
 Excluded: live trading, API keys, order placement (standing rules; need an explicit rule change and a separate G3 review).
 
