@@ -36,16 +36,22 @@ Commit the file (Render has no persistent disk) and set on Render:
 
 ## 3. Latency benchmark (run on the machine that will host LUNA)
 ```
-python tools/nobitex_latency_benchmark/bench.py --symbol BTCIRT --count 300 --delay 0.25 --out-dir bench_out
+python tools/nobitex_latency_benchmark/bench.py --symbol BTCIRT --count 300 --delay 1.0 --out-dir bench_out
 ```
 Send back `bench_out/latency_summary.json` and `bench_out/latency_samples.csv`.
 
-## 4. WebSocket recording (1 hour first)
+## 4. REST snapshots for the journal (run from the repository root, 1 hour first)
+The journal reads REST snapshots of `/v3/orderbook/all` (format `received_ms` + `payload`). It does not read WebSocket recordings.
 ```
-python tools/nobitex_ws_recorder/recorder.py --channels public:orderbook-BTCIRT public:orderbook-BTCUSDT --hours 1 --out-dir recordings/nobitex/websocket
+PYTHONPATH=src python3 src/luna/recorder.py --out-dir recordings/nobitex/rest --interval 5 --max-polls 720
 ```
-For a longer run use `--hours 6`, `12` or `24`. Use a machine with enough disk; check free space first.
-Send back the `.jsonl` files and the printed summary.
+`--max-polls 720` is one hour at one poll per 5 s (12 per minute, under the 60/min ceiling). For a week, remove `--max-polls`.
+Send back the `.jsonl` files and the printed count.
+
+Optional, connection quality only (not journal input):
+```
+PYTHONPATH=src python3 tools/nobitex_ws_recorder/recorder.py --channels public:orderbook-BTCIRT public:trades-BTCIRT --hours 1 --out-dir recordings/nobitex/websocket
+```
 
 ## 5. Render health (read-only)
 - Dashboard: https://dashboard.render.com/web/srv-dc122ghksfps73fj5o10
@@ -56,5 +62,5 @@ Send back the `.jsonl` files and the printed summary.
 1. `nobitex_options.json`
 2. Screenshot of the order form minimums and step for BTCIRT and BTCUSDT, if the file cannot be made from step 1
 3. `bench_out/latency_summary.json`
-4. One WebSocket recording (`.jsonl`)
+4. One REST recording (`.jsonl`) from section 4
 5. Confirmation that the Render dashboard is running, or the last log line you see
