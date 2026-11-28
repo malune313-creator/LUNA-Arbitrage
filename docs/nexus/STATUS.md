@@ -90,3 +90,5 @@ No profit is claimed. Results are per snapshot, on short recordings, with offici
 - DECISION-8 (owner, 2026-11-28): minimum is the value (`minOrders`); `min_quantity` = 0 for `VALUE_BASED_MINIMUM` markets. Implemented in `rules.py`, tested; NOT deployed to production. See `DECISION_8_VALUE_BASED_MINIMUM_2026-11-28.md`.
 
 - Rate limits (owner, 2026-11-28, OWNER_PROVIDED): public data 60/min (in use, service budget 60); private query 30/min (not used); spot order placement 300/10 min (not used; live orders disabled). See `RATE_LIMITS_OWNER_2026-11-28.md` and `src/luna/rate_policy.py`.
+
+- Consolidated rules (2026-11-28): `RULES_CONSOLIDATED_2026-11-28.md` is the single source for operating rules; older notes are superseded where marked. Structure approval: PENDING owner.
