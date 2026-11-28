@@ -17,6 +17,9 @@ The rules gate returns zero executable markets. `min_quantity` is not published 
 - No official base minimum found in `nobitex/docs-api` (README; `source/` not reachable; issue #301 has none).
 - Sandbox cannot reach `apiv2.nobitex.ir` (egress 403). Live depth must come from the Render service.
 
+## Update 2026-11-28
+- DECISION-8 (owner): value-based minimum replaces the base-quantity minimum. Implemented and tested (602 passed). Not deployed.
+
 ## Blockers
 1. ~~Owner sets `max_reference_age_ms`~~ RESOLVED by DECISION-7: 5000 ms (recorded, not active).
 2. Service must re-check reference freshness at every decision, not only at load. Not built.
@@ -30,7 +33,7 @@ The rules gate returns zero executable markets. `min_quantity` is not published 
 - [ ] Paper run on recorded data reported with the derivation label, no profit claim.
 
 ## Next actions
-1. Owner: give `max_reference_age_ms` and confirm the Render workspace.
+1. Owner: approve activation of the rules file (DECISION-8) and confirm the Render workspace.
 2. Agent: build the per-decision freshness check and its test after step 1.
 3. Operator: record live depth snapshot.
 4. Agent: run paper replay with labels and report results without profit claims.

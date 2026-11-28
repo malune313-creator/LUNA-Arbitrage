@@ -4,7 +4,7 @@ Updated 2026-11-27 (review: market rules now require a written `source`; tools/ 
 
 - Branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals, no live trading path.
 - Head: the tip of `mvp/paper-pipeline` (see `git log`); this file does not repeat the hash. No market is executable.
-- Tests: 596 passed, 0 xfail (verified 2026-11-27). Includes a regression test on the owner-supplied `/v2/options` excerpt: `analysis/nobitex_options/nobitex_options_excerpt_2026-11-27.json` (7 in-scope symbols only, not the full response). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
+- Tests: 602 passed, 0 xfail (verified 2026-11-27). Includes a regression test on the owner-supplied `/v2/options` excerpt: `analysis/nobitex_options/nobitex_options_excerpt_2026-11-27.json` (7 in-scope symbols only, not the full response). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
 - Minimum order value (DECISION-6, owner 2026-11-28): the live `minOrders` only: 500,000 rial (50,000 toman) and 0.5 USDT. The documented `SmallOrder` floor (3,000,000 rial; 11 USDT) is ignored and removed from code. Code: `src/luna/min_notional_floor.py`. Supersedes the 2026-11-23 decision.
 - Recorder (read-only, public channels): multi-message WebSocket frames are now classified as publications (fixed 2026-11-24). Known weakness: on mobile networks the connection times out often and the reconnect budget can end a session early. Use a stable connection and check the `reconnect_budget_exhausted` event before trusting a recording's duration.
 - Live observation 2026-11-24 (1 h, trades and market status): price gap 10 rial (BTCIRT) and 0.01 USDT (BTCUSDT); volume grid 0.000001 BTC; `isClosed` false. Observed only, see `docs/nexus/MARKET_RULES_EVIDENCE_2026-11-23.md`.
@@ -86,3 +86,5 @@ No profit is claimed. Results are per snapshot, on short recordings, with offici
 - Data log (2026-11-28): `src/luna/data_log.py` builds a manifest (line counts, SHA-256, time range) for public JSONL recordings and prunes files older than 7 days. Prune is dry run unless `dry_run=False`. Recorder unchanged. Live trading is NOT part of this work and needs the project's security, operational, risk and owner gates first.
 
 - Decision journal (2026-11-28): `src/luna/journal.py` writes run.json, journal.jsonl, summary.json and README.md from a recording, with SHA-256, parameters and limitations. Open items and operator runbook: `OPEN_ITEMS_2026-11-28.md`.
+
+- DECISION-8 (owner, 2026-11-28): minimum is the value (`minOrders`); `min_quantity` = 0 for `VALUE_BASED_MINIMUM` markets. Implemented in `rules.py`, tested; NOT deployed to production. See `DECISION_8_VALUE_BASED_MINIMUM_2026-11-28.md`.

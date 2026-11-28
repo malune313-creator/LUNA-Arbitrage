@@ -5,6 +5,9 @@ present in a rules file AND each carries a verification status of VERIFIED or OP
 Precision values, placeholders and UNKNOWN fields never qualify. A market also needs a non-empty
 `source` text; without it the market is excluded.
 
+Owner decision DECISION-8 (2026-11-28): `min_quantity` may carry status VALUE_BASED_MINIMUM. Nobitex's
+official minimum is a value (minOrders), so no base-quantity minimum is required; min_notional is enforced.
+
 Exception (owner rule, 2026-11-28): `min_quantity` may carry status DERIVED_FROM_MIN_NOTIONAL. Its
 value is then computed from min_notional and a reference price that must be fresh at load time, see
 `luna.mvp.derived_min_quantity`. It is excluded unless the caller passes `now_ms` and
@@ -23,10 +26,11 @@ from luna.mvp.derived_min_quantity import DERIVED_STATUS, DerivationError, deriv
 ACCEPTED = frozenset({"VERIFIED", "OPERATOR_CONFIRMED"})
 # min_notional is published in the official /v2/options minOrders field, so an official-documented
 # status is accepted for it only. tick, step and min_quantity are not in the public docs.
+VALUE_BASED_STATUS = "VALUE_BASED_MINIMUM"  # DECISION-8: the official minimum is a value, not a base quantity
 ACCEPTED_BY_FIELD = {
     "tick_size": ACCEPTED,
     "step_size": ACCEPTED,
-    "min_quantity": ACCEPTED | {DERIVED_STATUS},
+    "min_quantity": ACCEPTED | {DERIVED_STATUS, VALUE_BASED_STATUS},
     "min_notional": ACCEPTED | {"OFFICIAL_DOCUMENTED"},
 }
 REQUIRED = tuple(ACCEPTED_BY_FIELD)
@@ -66,7 +70,11 @@ def load_verified_rules(path: Path | None, *, now_ms: int | None = None,
             continue
         if values["tick_size"] <= 0 or values["step_size"] <= 0 or values["min_notional"] <= 0:
             continue
-        if verification.get("min_quantity") == DERIVED_STATUS:
+        if verification.get("min_quantity") == VALUE_BASED_STATUS:
+            # DECISION-8: no base-quantity minimum. The order value check (min_notional) still applies in
+            # pricing and normalisation, and quantity is still floored to the step.
+            min_quantity = Decimal("0")
+        elif verification.get("min_quantity") == DERIVED_STATUS:
             min_quantity = _derived_min_quantity(item, values["step_size"], now_ms, max_reference_age_ms)
             if min_quantity is None:
                 continue
