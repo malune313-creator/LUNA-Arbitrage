@@ -20,13 +20,13 @@ Paper only. No keys, no orders, no withdrawals. Every number below must carry it
 ## Operator runbook: one week of public data (items 4, 5)
 
 1. Choose the channels to record, for example `public:orderbook-BTCIRT public:trades-BTCIRT`. Public channels only.
-2. Run the recorder for seven days, writing to a single directory:
-   `python tools/nobitex_ws_recorder/recorder.py --channels <list> --hours 168 --out-dir recordings/nobitex/websocket`
+2. Run the recorder for seven days, writing to a single directory (run from the repo root; `PYTHONPATH=src` is required):
+   `PYTHONPATH=src python tools/nobitex_ws_recorder/recorder.py --channels <list> --hours 168 --out-dir recordings/nobitex/websocket`
 3. Once a day, build the manifest:
-   `python -c "from pathlib import Path; from luna.data_log import write_manifest; write_manifest(Path('recordings/nobitex/websocket'), Path('recordings/manifest.json'))"`
+   `PYTHONPATH=src python -c "from pathlib import Path; from luna.data_log import write_manifest; write_manifest(Path('recordings/nobitex/websocket'), Path('recordings/manifest.json'))"`
 4. After seven days, run the journal on each recording file:
-   `python -c "from pathlib import Path; from luna.journal import run_journal; run_journal(Path('<file>.jsonl'), Path('journal/<name>'))"`
-5. Run the latency benchmark separately, read-only, and keep its output with its date.
+   `PYTHONPATH=src python -c "from pathlib import Path; from luna.journal import run_journal; run_journal(Path('<file>.jsonl'), Path('journal/<name>'))"`
+5. Run the latency benchmark separately, read-only, on the host that will run LUNA: `python tools/nobitex_latency_benchmark/bench.py --symbol BTCIRT --count 300 --delay 1.0 --out-dir ./bench_out`. Keep its output with its date.
 6. Send the directory with `manifest.json`, `journal/*/run.json` and `summary.json`. Do not send any key.
 
 Retention: `prune_older_than` is a dry run by default. Delete only after reviewing its output.
