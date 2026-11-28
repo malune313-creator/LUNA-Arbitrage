@@ -53,6 +53,7 @@ Overall, weighted by the stages above: about 55%. Paper-trading readiness on rea
 | Decision journal | Yes | No (manual run) | Tested on synthetic data |
 | Latency benchmark | Yes | No (manual run) | Pacing 60/min (benchmark tool) |
 | Rate policy classes | Yes | Public only | Private and order unused |
+| Order guard (30/60 s with 300/600 s) | Yes | No (orders disabled) | Prepared, tested; 10-min cap never binds first |
 
 ## 4. Owner items that block progress
 1. Reconcile the request budgets with official pages (or accept owner values as policy).

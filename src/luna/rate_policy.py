@@ -45,3 +45,44 @@ WS_MAX_CONNECTIONS_PER_IP = 100
 PUBLIC_TOTAL_PER_MINUTE = 60  # service policy (owner, 2026-11-28)
 
 LIMITS = {e.name: e for e in (ORDER_BOOK, DEPTH, RECENT_TRADES, MARKET_STATS, SPOT_ORDER_PLACEMENT, ORDER_STATUS)}
+
+
+
+# Order-placement guard with both limits enforced together (owner statement 2026-11-28).
+# Prepared only: no module calls it, because live orders are disabled by scope.
+ORDER_ONE_MINUTE_CAP = 30
+ORDER_TEN_MINUTE_CAP = 300
+
+
+class OrderPlacementGuard:
+    """Allows a placement only when BOTH the one-minute cap (30) and the ten-minute cap (300) have room.
+
+    Atomic: nothing is recorded unless both windows allow the placement. Fail closed.
+    """
+
+    def __init__(self, monotonic) -> None:
+        from collections import deque
+        from threading import Lock
+        self._monotonic = monotonic
+        self._minute: deque[float] = deque()
+        self._ten: deque[float] = deque()
+        self._lock = Lock()
+
+    @staticmethod
+    def _trim(events, cutoff: float) -> None:
+        while events and events[0] <= cutoff:
+            events.popleft()
+
+    def try_place(self) -> tuple[bool, str]:
+        """Return (allowed, reason). Records the placement only when allowed."""
+        now = self._monotonic()
+        with self._lock:
+            self._trim(self._minute, now - 60.0)
+            self._trim(self._ten, now - 600.0)
+            if len(self._minute) >= ORDER_ONE_MINUTE_CAP:
+                return False, "ONE_MINUTE_CAP_REACHED"
+            if len(self._ten) >= ORDER_TEN_MINUTE_CAP:
+                return False, "TEN_MINUTE_CAP_REACHED"
+            self._minute.append(now)
+            self._ten.append(now)
+            return True, "OK"

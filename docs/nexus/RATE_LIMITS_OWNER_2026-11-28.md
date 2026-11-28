@@ -35,3 +35,8 @@ Not verified from this sandbox (no access to the official page).
   - Order placement is shared with market orders.
 - Current use: no orders (live orders disabled). Reads use about 60 per minute, under the 300 ceiling.
 - Source status: OWNER_STATEMENT, not verified from this sandbox.
+
+## Order guard (prepared, not wired)
+- `OrderPlacementGuard` in `src/luna/rate_policy.py` enforces both caps atomically: 30 per 60 s and 300 per 600 s.
+- Finding: the 30-per-60-s sliding cap already implies the 300-per-600-s cap (ten disjoint minutes, each at most 30). The ten-minute cap never binds first. It is kept as an explicit second check.
+- Tests: `tests/test_order_guard.py` (4 tests, including the proof above). No module calls the guard.
