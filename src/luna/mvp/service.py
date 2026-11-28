@@ -156,7 +156,7 @@ class LunaService:
         self.halts = HaltStore(cfg.halts_path)
         self.audit = AuditLog(cfg.audit_path, max_bytes=cfg.log_max_bytes)
         self.recorder = OpportunityRecorder(cfg.records_path, max_bytes=cfg.log_max_bytes)
-        self.budget = SlidingWindowRequestBudget(RequestBudgetPolicy(300, 60.0), monotonic)
+        self.budget = SlidingWindowRequestBudget(RequestBudgetPolicy(cfg.request_budget_per_minute, 60.0), monotonic)
         self._opener = opener
         self.state = ServiceState()
         # route_id -> fingerprint of its books at the last snapshot it was seen in (bounded to the current snapshot).

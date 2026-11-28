@@ -44,6 +44,7 @@ def _dec(env: Mapping[str, str], key: str, default: str) -> Decimal:
 class MvpConfig:
     state_dir: Path
     poll_seconds: Decimal = Decimal("5")
+    request_budget_per_minute: int = 60                   # owner policy: at most 60 REST requests per minute, all endpoints
     feed_mode: str = "rest"                               # "rest" (default) or "ws" (WebSocket with REST fallback)
     ws_url: str = "wss://ws.nobitex.ir/connection/websocket"
     ws_max_age_ms: int = 10_000                           # a WS book older than this is not used
@@ -77,6 +78,8 @@ class MvpConfig:
             raise ConfigError("ws_max_age_ms and ws_min_books must be positive")
         if self.poll_seconds < 1:
             raise ConfigError("LUNA_POLL_SECONDS must be at least 1")
+        if not 1 <= self.request_budget_per_minute <= 60:
+            raise ConfigError("LUNA_REQUEST_BUDGET_PER_MINUTE must be between 1 and 60")
         if not self.base_url.startswith("https://") and not self.allow_http:
             raise ConfigError("LUNA_BASE_URL must be https (LUNA_ALLOW_HTTP=1 only for local tests)")
         for name in ("fee_taker_irt", "fee_taker_usdt"):
@@ -114,6 +117,7 @@ class MvpConfig:
         return cls(
             state_dir=Path(state),
             poll_seconds=_dec(env, "LUNA_POLL_SECONDS", "5"),
+            request_budget_per_minute=_int(env, "LUNA_REQUEST_BUDGET_PER_MINUTE", 60),
             feed_mode=env.get("LUNA_FEED_MODE", "rest").strip().lower(),
             ws_url=env.get("LUNA_WS_URL", "wss://ws.nobitex.ir/connection/websocket"),
             ws_max_age_ms=_int(env, "LUNA_WS_MAX_AGE_MS", 10_000),
