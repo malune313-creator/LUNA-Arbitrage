@@ -16,6 +16,9 @@ from __future__ import annotations
 from decimal import Decimal, ROUND_CEILING, InvalidOperation
 
 DERIVED_STATUS = "DERIVED_FROM_MIN_NOTIONAL"
+# Owner decision DECISION-7 (2026-11-28): maximum age of the reference price, at most 5 seconds.
+# Recorded here only. The service does not use it yet, so no market is derived in production.
+OWNER_MAX_REFERENCE_AGE_MS = 5_000
 
 
 class DerivationError(ValueError):

@@ -80,3 +80,5 @@ No profit is claimed. Results are per snapshot, on short recordings, with offici
 - OPEN ISSUE-001 (2026-11-28): no executable market; blocked by owner input (`max_reference_age_ms`, workspace) and per-decision freshness wiring. See `ISSUE-001_min_quantity_and_live_activation.md`.
 
 - DECISION-6 (owner, 2026-11-28): min order value = live `minOrders` (500000 rial / 0.5 USDT). Documented floor 3,000,000 rial / 11 USDT removed from code and docs as superseded.
+
+- DECISION-7 (owner, 2026-11-28): `max_reference_age_ms` = 5000 (at most 5 s). Recorded in `derived_min_quantity.py`; not active. See `DECISION_7_REFERENCE_AGE_2026-11-28.md`.

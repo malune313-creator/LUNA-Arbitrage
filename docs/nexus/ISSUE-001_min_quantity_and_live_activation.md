@@ -18,12 +18,12 @@ The rules gate returns zero executable markets. `min_quantity` is not published 
 - Sandbox cannot reach `apiv2.nobitex.ir` (egress 403). Live depth must come from the Render service.
 
 ## Blockers
-1. Owner sets `max_reference_age_ms` (maximum age of the reference price). Not set.
+1. ~~Owner sets `max_reference_age_ms`~~ RESOLVED by DECISION-7: 5000 ms (recorded, not active).
 2. Service must re-check reference freshness at every decision, not only at load. Not built.
 3. Live depth from Render needs a workspace choice from the owner. Not selected.
 
 ## Acceptance criteria (all required before activation)
-- [ ] `max_reference_age_ms` recorded by the owner in writing.
+- [x] `max_reference_age_ms` recorded by the owner in writing (DECISION-7, 5000 ms).
 - [ ] Per-decision freshness check in the service, with a test that a stale price excludes the market.
 - [ ] Derived markets appear only when a fresh reference exists; otherwise count stays zero and the reason is logged.
 - [ ] Live snapshot of depth recorded from Render, with timestamp.
