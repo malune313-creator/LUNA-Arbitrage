@@ -9,8 +9,10 @@ What it measures on THIS machine and network:
   2. Public rules: /v2/options (minOrders, precisions, fees) saved raw with its SHA-256.
   3. Rate-limit evidence: any rate-limit or backOff header or body on responses.
   4. REST latency: 300 samples at 1.0 s spacing (about 5 minutes), via tools/nobitex_latency_benchmark.
-  5. WebSocket: 10 minutes of public order-book and trade frames, via tools/nobitex_ws_recorder.
-  6. Manifest of the recording (SHA-256) and the journal over it, when the recording has data.
+  5. WebSocket: 10 minutes of public order-book and trade frames, via tools/nobitex_ws_recorder
+     (connection quality only; the journal does not read this format).
+  6. REST snapshots of /v3/orderbook/all for 10 minutes (one every 5 s), via src/luna/recorder.py.
+  7. Manifest (SHA-256) of the REST recording and the journal over it.
 
 Run from the repository root, on the same network you will use for LUNA:
 
@@ -25,7 +27,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import platform
 import subprocess
 import sys
@@ -121,7 +122,7 @@ def step_options(out: Path) -> dict:
 
 
 def run_child(args: list[str], label: str, out: Path, timeout_s: int) -> dict:
-    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+    env = {"PYTHONPATH": str(ROOT / "src")}  # minimal env: no inherited variables, no secrets
     t0 = time.time()
     try:
         proc = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout_s)
@@ -157,15 +158,26 @@ def step_websocket(out: Path, quick: bool) -> dict:
     return res
 
 
+def step_rest_recording(out: Path, quick: bool) -> dict:
+    """REST snapshots of /v3/orderbook/all, the only format the journal reads (runbook step 2)."""
+    polls = 12 if quick else 120  # one poll every 5 s: 12 per minute, well under the 60/min ceiling
+    out_dir = out / "rest"
+    cmd = [sys.executable, str(ROOT / "src" / "luna" / "recorder.py"),
+           "--out-dir", str(out_dir), "--interval", "5", "--max-polls", str(polls)]
+    res = run_child(cmd, "rest_recording", out, timeout_s=polls * 5 + 180)
+    res["files"] = sorted(p.name for p in out_dir.glob("*")) if out_dir.exists() else []
+    return res
+
+
 def step_manifest_and_journal(out: Path) -> dict:
-    ws_dir = out / "ws"
+    ws_dir = out / "rest"
     res: dict = {}
-    if not ws_dir.exists() or not any(ws_dir.glob("*.jsonl")):
-        return {"skipped": "no recording files"}
+    if not ws_dir.exists() or not any(ws_dir.rglob("*.jsonl")):
+        return {"skipped": "no REST recording files"}
     code = ("from pathlib import Path; from luna.data_log import write_manifest; "
             f"write_manifest(Path({str(ws_dir)!r}), Path({str(out / 'manifest.json')!r}))")
     res["manifest"] = run_child([sys.executable, "-c", code], "manifest", out, timeout_s=300)
-    for rec in sorted(ws_dir.glob("*.jsonl"))[:1]:
+    for rec in sorted(ws_dir.rglob("*.jsonl"))[:1]:
         code = ("from pathlib import Path; from luna.journal import run_journal; "
                 f"run_journal(Path({str(rec)!r}), Path({str(out / 'journal')!r}))")
         res["journal"] = run_child([sys.executable, "-c", code], "journal", out, timeout_s=900)
@@ -190,6 +202,7 @@ def main(argv: list[str] | None = None) -> int:
         report["options"] = step_options(out)
         report["latency"] = step_latency(out, args.quick)
         report["websocket"] = step_websocket(out, args.quick)
+        report["rest_recording"] = step_rest_recording(out, args.quick)
         report["recording_checks"] = step_manifest_and_journal(out)
 
     report["finished_utc"] = utc_now()
