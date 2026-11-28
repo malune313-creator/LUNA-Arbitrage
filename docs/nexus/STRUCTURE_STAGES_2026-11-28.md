@@ -9,7 +9,7 @@ Sources, by strength:
 ## 1. Request budgets: sources disagree, not yet reconciled
 | Class | Owner (2026-11-28) | Repo copy of official docs | In use |
 |---|---|---|---|
-| Order book | 300/min (table) | 300/min; trades 60/min; 429 body with `backOff` | Service total 60 (stricter) |
+| Order book | 300/min (table) | 300/min; trades 60/min; 429 body with `backOff` | Service ceiling 300; poll 1 s (about 60/min) |
 | Private queries | 30/min | Not recorded | No |
 | Spot order placement | 300 per 10 min | Not recorded | No (orders disabled) |
 Action: record the official page for each class with its date. Until then, the stricter value applies.
@@ -38,7 +38,7 @@ Overall, weighted by the stages above: about 55%. Paper-trading readiness on rea
 | Module | Built | Wired in live path | Notes |
 |---|---|---|---|
 | REST and WebSocket feed | Yes | Yes | Public GET only |
-| Request budget | Yes | Yes | 60 total |
+| Request budget | Yes | Yes | Ceiling 300; poll 1 s (about 60/min) |
 | Rules gate | Yes | Yes | Zero executable markets without rules file |
 | Min order value (DECISION-6) | Yes | Yes | 500,000 rial / 0.5 USDT |
 | Value-based minimum (DECISION-8) | Yes | Only if rules file is deployed | Not deployed |
@@ -51,7 +51,7 @@ Overall, weighted by the stages above: about 55%. Paper-trading readiness on rea
 | Kill switch, halts, audit | Yes | Yes | Existing |
 | Recorder, manifest, retention | Yes | No (manual job) | Needs Render job |
 | Decision journal | Yes | No (manual run) | Tested on synthetic data |
-| Latency benchmark | Yes | No (manual run) | Pacing 60/min |
+| Latency benchmark | Yes | No (manual run) | Pacing 60/min (benchmark tool) |
 | Rate policy classes | Yes | Public only | Private and order unused |
 
 ## 4. Owner items that block progress

@@ -53,7 +53,7 @@ Choice between DECISION-8 and DECISION-5: DECISION-8 is the active rule. DECISIO
 ## 6. Request budgets (owner)
 | Class | Limit | Status | Used |
 |---|---|---|---|
-| Public market data | 60 per minute, total for the service | OWNER_PROVIDED | Yes (about 12 per minute now) |
+| Order book (service ceiling) | 300 per minute, ceiling not target; poll every 1 s (about 60 per minute) | OWNER_PROVIDED (table, 2026-11-28; request to use maximum) | Yes |
 | Private queries | 30 per minute | OWNER_PROVIDED | No |
 | Spot order placement | 300 per 10 minutes | OWNER_PROVIDED | No (orders disabled) |
 | Options refresh `/v2/options` | Once per 6 hours | OWNER | Yes; reports changes, does not change eligibility |
@@ -82,7 +82,8 @@ Choice between DECISION-8 and DECISION-5: DECISION-8 is the active rule. DECISIO
 - 2026-11-23 "stricter of live and documented floor": superseded by DECISION-6.
 - Documented floor 3,000,000 rial / 11 USDT: removed.
 - DECISION-5 as the active minimum: replaced by DECISION-8 unless the owner chooses otherwise.
-- "300 requests per minute" for public order book as the service limit: replaced by the owner's 60 total.
+- Service total of 60 per minute (2026-11-28, earlier): superseded by the owner's request to use the maximum (ceiling 300).
+- Private 30 per minute: superseded by the owner table (order status 300 per minute).
 
 ## 10. Owner actions pending
 1. Approve this structure.

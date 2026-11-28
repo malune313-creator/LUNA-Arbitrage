@@ -15,11 +15,13 @@ Not verified from this sandbox (no access to the official page).
 | WebSocket connections | 100 per IP | Yes, one connection |
 
 ## Service policy (owner)
-- All public REST requests together stay at or below 60 per minute. Stricter than every per-endpoint limit.
-- Current use is about 12 per minute.
+- Service ceiling: 300 per minute (order book maximum), set by the owner's request to use the maximum allowed.
+- Poll interval 1 second, so use is about 60 per minute. The ceiling is not a target.
+- Configurable with LUNA_REQUEST_BUDGET_PER_MINUTE (1 to 300) and LUNA_POLL_SECONDS (at least 1).
 
 ## Superseded (replaced by this table)
-- Public market data 60/min, private queries 30/min: the table is more specific. Owner confirmation pending.
+- Public market data 60/min, private queries 30/min: superseded by the owner table. Owner confirmation pending.
+- Service total 60/min (2026-11-28, earlier): superseded by the ceiling request.
 - Order placement 300 per 10 min: unchanged.
 
 ## Code
