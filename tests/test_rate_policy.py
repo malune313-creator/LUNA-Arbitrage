@@ -1,29 +1,36 @@
 import re
 from pathlib import Path
 
-from luna.rate_policy import CLASSES, PRIVATE_QUERY, PUBLIC_MARKET_DATA, SPOT_ORDER_PLACEMENT
+from luna.rate_policy import (
+    CANDLES_MAX_PER_REQUEST,
+    LIMITS,
+    MARKET_STATS,
+    ORDER_BOOK,
+    PUBLIC_TOTAL_PER_MINUTE,
+    RECENT_TRADES,
+    SPOT_ORDER_PLACEMENT,
+    WS_MAX_CONNECTIONS_PER_IP,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_owner_numbers_are_encoded_exactly():
-    assert PUBLIC_MARKET_DATA.policy().max_requests == 60
-    assert PUBLIC_MARKET_DATA.policy().window_seconds == 60.0
-    assert PRIVATE_QUERY.policy().max_requests == 30
-    assert SPOT_ORDER_PLACEMENT.policy().max_requests == 300
-    assert SPOT_ORDER_PLACEMENT.policy().window_seconds == 600.0
+def test_table_values_are_encoded_exactly():
+    assert ORDER_BOOK.policy().max_requests == 300 and ORDER_BOOK.policy().window_seconds == 60.0
+    assert RECENT_TRADES.policy().max_requests == 60
+    assert MARKET_STATS.policy().max_requests == 20
+    assert SPOT_ORDER_PLACEMENT.policy().max_requests == 300 and SPOT_ORDER_PLACEMENT.policy().window_seconds == 600.0
+    assert CANDLES_MAX_PER_REQUEST == 500
+    assert WS_MAX_CONNECTIONS_PER_IP == 100
 
 
-def test_every_class_is_marked_owner_provided_not_verified():
-    assert all(c.status == "OWNER_PROVIDED" for c in CLASSES.values())
+def test_service_total_is_stricter_than_order_book_limit():
+    assert PUBLIC_TOTAL_PER_MINUTE <= ORDER_BOOK.max_requests
+    assert all(e.status == "OWNER_PROVIDED" for e in LIMITS.values())
 
 
-def test_order_class_is_not_used_by_any_module():
+def test_order_placement_is_not_used_by_any_module():
     pattern = re.compile(r"SPOT_ORDER_PLACEMENT")
-    hits = []
-    for path in (ROOT / "src").rglob("*.py"):
-        if path.name == "rate_policy.py":
-            continue
-        if pattern.search(path.read_text(encoding="utf-8")):
-            hits.append(str(path))
+    hits = [str(p) for p in (ROOT / "src").rglob("*.py")
+            if p.name != "rate_policy.py" and pattern.search(p.read_text(encoding="utf-8"))]
     assert hits == [], f"order budget must not be used while live orders are disabled: {hits}"

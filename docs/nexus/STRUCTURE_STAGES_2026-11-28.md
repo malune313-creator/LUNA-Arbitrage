@@ -9,7 +9,7 @@ Sources, by strength:
 ## 1. Request budgets: sources disagree, not yet reconciled
 | Class | Owner (2026-11-28) | Repo copy of official docs | In use |
 |---|---|---|---|
-| Public market data | 60/min | Order book 300/min; trades 60/min; 429 body with `backOff` | Service budget 60 total (stricter) |
+| Order book | 300/min (table) | 300/min; trades 60/min; 429 body with `backOff` | Service total 60 (stricter) |
 | Private queries | 30/min | Not recorded | No |
 | Spot order placement | 300 per 10 min | Not recorded | No (orders disabled) |
 Action: record the official page for each class with its date. Until then, the stricter value applies.
