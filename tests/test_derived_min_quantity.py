@@ -3,7 +3,13 @@ from decimal import Decimal
 
 import pytest
 
-from luna.mvp.derived_min_quantity import DerivationError, derive_min_quantity, reference_is_fresh
+from luna.mvp.derived_min_quantity import (
+    OWNER_MAX_REFERENCE_AGE_MS,
+    DerivationError,
+    decision_freshness,
+    derive_min_quantity,
+    reference_is_fresh,
+)
 from luna.mvp.rules import load_verified_rules
 
 NOW = 1_795_000_000_000
@@ -82,3 +88,17 @@ def test_unverified_min_quantity_status_remains_excluded(tmp_path):
     m["verification"]["min_quantity"] = "UNKNOWN"
     p = _write(tmp_path, [m])
     assert load_verified_rules(p, now_ms=NOW, max_reference_age_ms=5_000) == {}
+
+
+def test_owner_window_is_five_seconds():
+    assert OWNER_MAX_REFERENCE_AGE_MS == 5_000
+
+
+def test_decision_freshness_reasons():
+    assert decision_freshness(NOW - 4_000, NOW) == (True, "OK")
+    assert decision_freshness(NOW - 5_001, NOW) == (False, "REFERENCE_STALE")
+    assert decision_freshness(NOW + 1, NOW) == (False, "REFERENCE_IN_FUTURE")
+    assert decision_freshness(None, NOW) == (False, "REFERENCE_MISSING")
+    assert decision_freshness(True, NOW) == (False, "REFERENCE_MISSING")
+    assert decision_freshness(NOW - 1, None) == (False, "CLOCK_MISSING")
+    assert decision_freshness(NOW - 1, NOW, 0) == (False, "WINDOW_INVALID")

@@ -59,3 +59,22 @@ def derive_min_quantity(min_notional: object, reference_price: object, quantity_
     if result <= 0:
         raise DerivationError("derived minimum is not positive")
     return result
+
+
+def decision_freshness(observed_ms: object, now_ms: object, max_age_ms: object = OWNER_MAX_REFERENCE_AGE_MS) -> tuple[bool, str]:
+    """Per-decision freshness verdict with a reason code. Pure function; not wired into the live path yet.
+
+    Returns (True, "OK") only when the reference is present, not future-dated and not older than the window.
+    """
+    if not isinstance(observed_ms, int) or isinstance(observed_ms, bool):
+        return False, "REFERENCE_MISSING"
+    if not isinstance(now_ms, int) or isinstance(now_ms, bool):
+        return False, "CLOCK_MISSING"
+    if not isinstance(max_age_ms, int) or isinstance(max_age_ms, bool) or max_age_ms <= 0:
+        return False, "WINDOW_INVALID"
+    age = now_ms - observed_ms
+    if age < 0:
+        return False, "REFERENCE_IN_FUTURE"
+    if age > max_age_ms:
+        return False, "REFERENCE_STALE"
+    return True, "OK"
