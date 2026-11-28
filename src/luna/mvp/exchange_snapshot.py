@@ -289,19 +289,27 @@ OWNER_STATUS = "OPERATOR_CONFIRMED"
 MIN_QUANTITY_STATUS = "UNKNOWN"
 
 
+MIN_QUANTITY_MODES = (MIN_QUANTITY_STATUS, "VALUE_BASED_MINIMUM")
+
+
 def build_owner_rules_document(snapshot: RulesSnapshot, *, decision_id: str, source: str,
-                               symbols: list[str]) -> dict:
+                               symbols: list[str], min_quantity_mode: str = MIN_QUANTITY_STATUS) -> dict:
     """Rules document for LUNA_MARKET_RULES_PATH, built from the owner decision of 2026-11-27.
 
     Owner decision: amountPrecisions is the quantity step and pricePrecisions is the price tick.
-    min_quantity is NOT in the public response, so it is written as null with status UNKNOWN.
-    rules.load_verified_rules requires a verified min_quantity, so every market written here is
-    excluded and nothing becomes executable.
+    Default mode UNKNOWN: min_quantity is NOT in the public response, so it is written as null with
+    status UNKNOWN, and rules.load_verified_rules excludes every market written this way.
+
+    Mode VALUE_BASED_MINIMUM (DECISION-8): min_quantity is null with status VALUE_BASED_MINIMUM.
+    The document never contains an owner_activation block, so load_verified_rules keeps these
+    markets excluded until the owner adds that block by hand. Drafts built here are not activated.
 
     Raises SnapshotError for an unknown symbol or a missing precision, rather than writing a guess.
     """
     if not decision_id.strip() or not source.strip():
         raise SnapshotError("decision_id and source are required")
+    if min_quantity_mode not in MIN_QUANTITY_MODES:
+        raise SnapshotError(f"unknown min_quantity_mode: {min_quantity_mode!r}")
     markets = []
     for symbol in symbols:
         row = snapshot.markets.get(symbol)
@@ -322,7 +330,7 @@ def build_owner_rules_document(snapshot: RulesSnapshot, *, decision_id: str, sou
             "verification": {
                 "tick_size": OWNER_STATUS,
                 "step_size": OWNER_STATUS,
-                "min_quantity": MIN_QUANTITY_STATUS,
+                "min_quantity": min_quantity_mode,
                 "min_notional": OWNER_STATUS,
             },
             "source": f"{decision_id}: {source}; snapshot sha256 {snapshot.content_sha256}",

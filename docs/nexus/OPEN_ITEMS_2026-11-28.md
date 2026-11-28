@@ -4,7 +4,7 @@ Paper only. No keys, no orders, no withdrawals. Every number below must carry it
 
 | # | Item | Status | What is built | Who completes it | How it is answered later |
 |---|---|---|---|---|---|
-| 1 | `min_quantity` rule | DONE in code (DECISION-8: value-based minimum, 0 base minimum). Rules file NOT deployed. | `VALUE_BASED_MINIMUM` in `rules.py`, 6 tests | Owner approves activation (rules file in production) | `run.json` labels the rule status |
+| 1 | `min_quantity` rule | DONE in code (DECISION-8: value-based minimum, 0 base minimum). Rules file NOT deployed. | `VALUE_BASED_MINIMUM` in `rules.py`, 6 tests | Owner approves activation: adds `owner_activation` block (approved_by, approved_on) to the rules file by hand; gate is off until then | `run.json` labels the rule status |
 | 2 | `max_reference_age_ms` | DONE: 5000 ms (DECISION-7) | constant, recorded | — | — |
 | 3 | Per-decision freshness | BUILT, NOT WIRED | `decision_freshness` with reason codes | Owner approves wiring | `reason` field in journal |
 | 4 | Live depth for one week | OPEN | `data_log` manifest and 7-day prune | Operator runs the recorder (runbook below) | `manifest.json` with SHA-256 |

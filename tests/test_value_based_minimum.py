@@ -23,9 +23,15 @@ def _rule(**over):
     return m
 
 
-def _load(tmp_path, markets):
+ACTIVATION = {"approved_by": "owner", "approved_on": "2026-11-28", "decision_id": "DECISION-8"}
+
+
+def _load(tmp_path, markets, activation=ACTIVATION):
+    doc = {"markets": markets}
+    if activation is not None:
+        doc["owner_activation"] = activation
     p = tmp_path / "rules.json"
-    p.write_text(json.dumps({"markets": markets}), encoding="utf-8")
+    p.write_text(json.dumps(doc), encoding="utf-8")
     return load_verified_rules(p)
 
 
@@ -65,3 +71,27 @@ def test_derived_and_unknown_paths_are_unchanged(tmp_path):
     unknown = _rule(verification={"tick_size": "OPERATOR_CONFIRMED", "step_size": "OPERATOR_CONFIRMED",
                                   "min_quantity": "UNKNOWN", "min_notional": "OPERATOR_CONFIRMED"})
     assert _load(tmp_path, [unknown]) == {}
+
+
+def test_value_based_market_is_excluded_without_owner_activation(tmp_path):
+    # DECISION-8 gate: default off. A file without the owner approval block loads nothing.
+    assert _load(tmp_path, [_rule()], activation=None) == {}
+
+
+@pytest.mark.parametrize("block", [
+    {"approved_by": "", "approved_on": "2026-11-28"},
+    {"approved_by": "owner", "approved_on": "   "},
+    {"approved_by": "owner"},
+    {"approved_on": "2026-11-28"},
+    "owner",
+    None,
+])
+def test_incomplete_owner_activation_keeps_the_gate_closed(tmp_path, block):
+    assert _load(tmp_path, [_rule()], activation=block) == {}
+
+
+def test_activation_does_not_change_markets_with_a_verified_minimum(tmp_path):
+    fixed = _rule(min_quantity="0.000001", verification={
+        "tick_size": "OPERATOR_CONFIRMED", "step_size": "OPERATOR_CONFIRMED",
+        "min_quantity": "OPERATOR_CONFIRMED", "min_notional": "OPERATOR_CONFIRMED"})
+    assert "BTCIRT" in _load(tmp_path, [fixed], activation=None)

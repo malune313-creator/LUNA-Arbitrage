@@ -30,3 +30,10 @@ No separate base-quantity minimum is required. Status label: `VALUE_BASED_MINIMU
 - The price changes; the minimum quantity in base currency changes with it. The value check is exact.
 - A market that passes this check is not guaranteed to fill. Nobitex may still refuse the order.
 - No profit claim follows from this decision.
+
+## Activation gate (implemented 2026-11-28, default OFF)
+- `rules.load_verified_rules` excludes every `VALUE_BASED_MINIMUM` market unless the rules file has a top-level block:
+  `"owner_activation": {"approved_by": "<name>", "approved_on": "<date>"}` with both fields non-empty text.
+- The code never writes that block. `exchange_snapshot.build_owner_rules_document(..., min_quantity_mode="VALUE_BASED_MINIMUM")` writes a draft with no block, so a draft cannot activate itself.
+- Only the owner adds the block, by hand, after the approval in this decision. Until then the service loads zero markets.
+- Tests: `tests/test_value_based_minimum.py` (gate closed without or with incomplete block; gate does not affect fixed-minimum markets), `tests/test_nobitex_options_excerpt.py` (draft never activated; unknown mode refused).

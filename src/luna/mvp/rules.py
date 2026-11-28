@@ -46,12 +46,31 @@ def _dec(value) -> Decimal | None:
     return d if d.is_finite() else None
 
 
+ACTIVATION_KEY = "owner_activation"
+
+
+def owner_activation_present(doc: dict) -> bool:
+    """True only when the file carries an owner approval block with a name and a date.
+
+    Gate for VALUE_BASED_MINIMUM markets (DECISION-8). Default off: a draft file, or a file without this
+    block, keeps those markets excluded. The block is written by the owner, never by the code.
+    """
+    block = doc.get(ACTIVATION_KEY)
+    if not isinstance(block, dict):
+        return False
+    approved_by = block.get("approved_by")
+    approved_on = block.get("approved_on")
+    return (isinstance(approved_by, str) and bool(approved_by.strip())
+            and isinstance(approved_on, str) and bool(approved_on.strip()))
+
+
 def load_verified_rules(path: Path | None, *, now_ms: int | None = None,
                         max_reference_age_ms: int | None = None) -> dict[str, MarketConstraints]:
     """Symbols whose four rules are present, positive and verified. Everything else is excluded."""
     if path is None:
         return {}
     doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    activated = owner_activation_present(doc)
     out: dict[str, MarketConstraints] = {}
     for item in doc.get("markets", []):
         symbol = item.get("symbol")
@@ -60,6 +79,8 @@ def load_verified_rules(path: Path | None, *, now_ms: int | None = None,
             continue
         if any(verification.get(name) not in ACCEPTED_BY_FIELD[name] for name in REQUIRED):
             continue
+        if verification.get("min_quantity") == VALUE_BASED_STATUS and not activated:
+            continue  # DECISION-8 gate: off until the owner approval block is in the file
         # Every accepted rule needs a written source (order-form screenshot, support reply, or
         # official page with its date). The source text is not parsed; its presence is required.
         source = item.get("source")

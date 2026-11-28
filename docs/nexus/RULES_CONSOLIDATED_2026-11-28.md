@@ -88,7 +88,7 @@ Choice between DECISION-8 and DECISION-5: DECISION-8 is the active rule. DECISIO
 ## 10. Owner actions pending
 1. Approve this structure.
 2. Acknowledge DECISION-3 (precision as tick and step) in writing.
-3. Approve activation of the rules file (DECISION-8) on the service.
+3. Approve activation of the rules file (DECISION-8) on the service. The code gate is in place and default off: the owner adds an `owner_activation` block with `approved_by` and `approved_on` by hand.
 4. Give slippage and recurrence values, or keep those gates off.
 5. Confirm the Render workspace and whether storage is needed.
 6. Confirm the `origin` repository location.

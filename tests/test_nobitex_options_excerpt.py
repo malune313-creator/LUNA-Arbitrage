@@ -82,3 +82,26 @@ def test_owner_rules_document_refuses_unknown_symbol_and_missing_decision():
         build_owner_rules_document(snap, decision_id="D", source="s", symbols=["DOGEIRT"])
     with _pytest.raises(SnapshotError, match="required"):
         build_owner_rules_document(snap, decision_id=" ", source="s", symbols=["BTCIRT"])
+
+
+def test_value_based_draft_is_written_but_never_activated(tmp_path):
+    from luna.mvp.exchange_snapshot import build_owner_rules_document, load_snapshot
+    from luna.mvp.rules import load_verified_rules
+    import json as _json
+    snap = load_snapshot(Path(__file__).resolve().parents[1] / "analysis" / "nobitex_options" / "snapshot_2026-11-27.json")
+    doc = build_owner_rules_document(snap, decision_id="DRAFT-DECISION-8", source="draft test",
+                                     symbols=["BTCIRT"], min_quantity_mode="VALUE_BASED_MINIMUM")
+    assert doc["markets"][0]["verification"]["min_quantity"] == "VALUE_BASED_MINIMUM"
+    assert "owner_activation" not in doc
+    p = tmp_path / "draft.json"
+    p.write_text(_json.dumps(doc), encoding="utf-8")
+    assert load_verified_rules(p) == {}
+
+
+def test_unknown_min_quantity_mode_is_refused():
+    import pytest
+    from luna.mvp.exchange_snapshot import SnapshotError, build_owner_rules_document, load_snapshot
+    snap = load_snapshot(Path(__file__).resolve().parents[1] / "analysis" / "nobitex_options" / "snapshot_2026-11-27.json")
+    with pytest.raises(SnapshotError):
+        build_owner_rules_document(snap, decision_id="X", source="s", symbols=["BTCIRT"],
+                                   min_quantity_mode="DERIVED_FROM_MIN_NOTIONAL")
