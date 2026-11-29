@@ -24,7 +24,7 @@ Action: record the official page for each class with its date. Until then, the s
 | 5 | Requirements and spec | Partly done | 65% | `RULES_CONSOLIDATED_2026-11-28.md`; owner approval pending |
 | 6 | Modelling | Partly done | 60% | Cycle pricing and replay exist; execution model unverified |
 | 7 | Architecture | Done | 75% | Modules listed below; several not wired |
-| 8 | Engineering | In progress | 65% | Modules built; freshness, slippage, recurrence, journal not wired |
+| 8 | Engineering | In progress | 70% | Modules built; freshness 5 s wired 2026-11-29; slippage, recurrence, journal not wired |
 | 9 | Validation | Partly done | 50% | 623 tests, mostly synthetic; no live check |
 | 10 | Diagnosis and resolution | Ongoing | 70% | Defects found and fixed today: envelope, floor, budget, benchmark, refresher |
 | 11 | Integration and system test | Not done | 15% | No live run; sandbox cannot reach exchange |
@@ -32,7 +32,7 @@ Action: record the official page for each class with its date. Until then, the s
 | 13 | Completion and release | Not started | 0% | Needs G3 gate and owner approval |
 | 14 | Monitoring and maintenance | Partly done | 35% | Status page and logs exist; not verified on Render |
 
-Overall: simple mean of the 14 stage estimates = 725 / 14 = 51.8%, reported as about 52%. The earlier figure of 55% was not reproducible from these estimates and is withdrawn. These are self-assessed estimates, not measured. Paper-trading readiness on real rules: no reproducible figure; not stated.
+Overall: simple mean of the 14 stage estimates = 730 / 14 = 52.1% (stage 8 moved 65 to 70 on 2026-11-29 after the freshness wiring), reported as about 52%. The earlier figure of 55% was not reproducible from these estimates and is withdrawn. These are self-assessed estimates, not measured. Paper-trading readiness on real rules: no reproducible figure; not stated.
 
 ## 3. Modules and wiring
 | Module | Built | Wired in live path | Notes |
@@ -44,7 +44,7 @@ Overall: simple mean of the 14 stage estimates = 725 / 14 = 51.8%, reported as a
 | Value-based minimum (DECISION-8) | Yes | Only if rules file is deployed | Not deployed |
 | Derived minimum (DECISION-5) | Yes | No | Disabled |
 | Reference freshness 5 s (DECISION-7) | Constant | No | Recorded only |
-| Per-decision freshness | Yes | No | Needs owner approval to wire |
+| Per-decision freshness (5 s) | Yes | Yes (2026-11-29, owner approved) | Hunt max age 5000 ms; decision-time check |
 | Slippage and recurrence gates | Modules only | No | Values not given |
 | Fee application | Yes | Yes | Base tier; tiers open |
 | Options refresh (6 h) | Yes | Yes | Reports only |
