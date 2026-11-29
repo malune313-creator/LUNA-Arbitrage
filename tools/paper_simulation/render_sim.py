@@ -16,6 +16,8 @@ from __future__ import annotations
 import argparse
 import sys
 import threading
+import time
+import traceback
 from decimal import Decimal
 from pathlib import Path
 
@@ -32,6 +34,78 @@ from luna.mvp.web import make_server  # noqa: E402
 SIM_LABELS = {"mode": "SIMULATED RULES", "rules": "invented for simulation", "live": "not executable on the live service"}
 SIM_REASON = ("SIMULATED RULES: tick, step, minimum quantity and the slippage and recurrence limits are "
               "invented simulation inputs. Nothing here is a Nobitex rule or a profit record.")
+
+
+STALL_SECONDS = 60.0  # a poll (or the gap between polls) longer than this is reported with thread stacks
+WATCH_INTERVAL_SECONDS = 15.0
+HEARTBEAT_EVERY_CHECKS = 4  # one heartbeat line per 4 watchdog checks, about every minute
+
+
+class PollTracker:
+    """Records when each poll started and finished. Read by the watchdog thread, written by the poller."""
+
+    def __init__(self, clock=time.monotonic) -> None:
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._started: float | None = None
+        self._finished: float | None = None
+        self._in_progress = False
+        self._count = 0
+
+    def begin(self) -> None:
+        with self._lock:
+            self._started = self._clock()
+            self._in_progress = True
+
+    def end(self) -> None:
+        with self._lock:
+            self._finished = self._clock()
+            self._in_progress = False
+            self._count += 1
+
+    def state(self) -> tuple:
+        with self._lock:
+            return (self._started, self._finished, self._in_progress, self._count)
+
+
+def stall_message(now: float, state: tuple, threshold: float = STALL_SECONDS) -> str | None:
+    """A reason string when the poller looks stuck, otherwise None. Pure function, no I/O."""
+    started, finished, in_progress, count = state
+    if in_progress and started is not None and now - started > threshold:
+        return f"WATCHDOG: poll #{count + 1} in progress for {now - started:.0f}s"
+    if not in_progress and finished is not None and now - finished > threshold:
+        return f"WATCHDOG: no poll finished for {now - finished:.0f}s (last was #{count})"
+    return None
+
+
+def thread_dump() -> str:
+    """Stack of every live thread, so a stall shows the exact line where it waits."""
+    names = {t.ident: t.name for t in threading.enumerate()}
+    parts = []
+    for ident, frame in sys._current_frames().items():
+        parts.append(f"--- thread {names.get(ident, ident)} ---")
+        parts.append("".join(traceback.format_stack(frame)))
+    return "\n".join(parts)
+
+
+def watchdog_loop(tracker: PollTracker, *, interval: float = WATCH_INTERVAL_SECONDS,
+                  threshold: float = STALL_SECONDS, out=sys.stderr, max_checks: int | None = None) -> None:
+    """Log a heartbeat every minute and dump all thread stacks once per stall episode."""
+    reported_for = None
+    checks = 0
+    while max_checks is None or checks < max_checks:
+        time.sleep(interval)
+        checks += 1
+        state = tracker.state()
+        if checks % HEARTBEAT_EVERY_CHECKS == 0:
+            print(f"heartbeat polls={state[3]} in_progress={state[2]}", file=out, flush=True)
+        message = stall_message(time.monotonic(), state, threshold)
+        if message is None:
+            reported_for = None
+        elif reported_for != state[:2]:
+            reported_for = state[:2]
+            print(message, file=out, flush=True)
+            print(thread_dump(), file=out, flush=True)
 
 
 def install_gates(gates: "sim.Gates") -> None:
@@ -55,10 +129,18 @@ def install_gates(gates: "sim.Gates") -> None:
 class SimService(LunaService):
     """LunaService with synthetic rules, labelled status, and recurrence bookkeeping."""
 
-    def __init__(self, cfg: MvpConfig, gates: "sim.Gates") -> None:
+    def __init__(self, cfg: MvpConfig, gates: "sim.Gates", tracker: PollTracker | None = None) -> None:
         super().__init__(cfg, rules=dict(sim.SYNTHETIC_RULES))
         self._gates = gates
+        self._tracker = tracker or PollTracker()
         self._seen_trades = len(self.ledger.trades)
+
+    def poll(self) -> dict:
+        self._tracker.begin()
+        try:
+            return super().poll()
+        finally:
+            self._tracker.end()
 
     def step_books(self, books, received_ms):
         out = super().step_books(books, received_ms)
@@ -79,9 +161,9 @@ class SimService(LunaService):
         return doc
 
 
-def run_poller(cfg: MvpConfig, gates: "sim.Gates", server) -> None:
+def run_poller(cfg: MvpConfig, gates: "sim.Gates", server, tracker: PollTracker | None = None) -> None:
     # The service (SQLite halt store) must be created on the thread that uses it, as in luna.mvp.__main__.
-    svc = SimService(cfg, gates)
+    svc = SimService(cfg, gates, tracker)
     svc.start_ws()
     try:
         svc.run()
@@ -119,7 +201,9 @@ def main(argv: list[str] | None = None) -> int:
     server = make_server(cfg)
     print(sim.SIMULATION_LABEL, flush=True)
     print(f"simulated-rules dashboard on {args.host}:{args.port} (read-only)", flush=True)
-    threading.Thread(target=run_poller, args=(cfg, gates, server), daemon=True, name="luna-sim-poller").start()
+    tracker = PollTracker()
+    threading.Thread(target=watchdog_loop, args=(tracker,), daemon=True, name="luna-sim-watchdog").start()
+    threading.Thread(target=run_poller, args=(cfg, gates, server, tracker), daemon=True, name="luna-sim-poller").start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
