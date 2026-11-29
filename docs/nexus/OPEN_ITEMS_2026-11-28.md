@@ -16,6 +16,13 @@ Paper only. No keys, no orders, no withdrawals. Every number below must carry it
 | 10 | Written acknowledgement of DECISION-3 and DECISION-5 | OPEN | recorded in STATUS | Owner | — |
 | 11 | Render workspace | OPEN | — | Owner selects; read-only queries after | — |
 | 12 | `origin` repository location | OPEN | push goes to current origin | Owner confirms | — |
+| 13 | Simulation dashboard token exposed in chat (2026-11-29) | OPEN, urgent | — | Owner rotates `LUNA_SIM_TOKEN` in Render, then opens the dashboard with the new value | — |
+| 14 | luna-sim deploy `update_failed` 2026-11-29 14:22 | Watchdog added (`f4ddfa9`); cause not determined | heartbeat and stall dump in `render_sim.py` | Operator reads logs for `WATCHDOG` after the next deploy | `docs/nexus/SESSION_LOG_2026-11-29.md` |
+| 15 | `healthCheckPath` for luna-sim | OPEN | `/healthz` is served by `web.py` | Owner approves setting `/healthz` in Render | — |
+| 16 | luna-arbitrage-mvp plan and availability | OPEN | service on `free`, silent since 16:05 UTC 2026-11-29 | Owner chooses plan or retirement | — |
+| 17 | luna-sim badge BLOCKED on a paper run | DONE `3fafba9` | `execution_blocked_reason` is null; disclaimer in `execution_note` and `labels` | — | — |
+| 18 | Random gate test values (`ea32f77`) | DONE as tests only | `tests/test_gates_random_sweep.py`; not owner values | Owner sets real values (item 6) | — |
+| 19 | Simulation virtual ledger lost on each deploy | OPEN | state under `/tmp/luna-sim` | Owner decides persistent storage (item 8) | — |
 
 ## Operator runbook: one week of public data (items 4, 5)
 

@@ -33,7 +33,7 @@ Observed from the connected Render workspace on 2026-11-27:
 | Service | Render ID | Role | Branch | Plan / region | Start command |
 |---|---|---|---|---|---|
 | `LUNA-arbitrage mvp` | `srv-dc122ghksfps73fj5o10` | Primary public-feed paper engine and dashboard | `mvp/paper-pipeline` | Free / Frankfurt | `LUNA_DASHBOARD_PORT=$PORT python -m luna.mvp all` |
-| `luna-sim` | `srv-dc4cl515efls73e5lvog` | Isolated simulation using live public feed and synthetic rules | `mvp/paper-pipeline` | Free / Frankfurt | `python tools/paper_simulation/render_sim.py --state-dir /tmp/luna-sim --port $PORT --dashboard-token $LUNA_SIM_TOKEN --feed-mode ws` |
+| `luna-sim` | `srv-dc4cl515efls73e5lvog` | Isolated simulation using live public feed and synthetic rules | `mvp/paper-pipeline` | `1c-2g` since 2026-11-29 16:58 UTC (owner change); was Free / Frankfurt | `python tools/paper_simulation/render_sim.py --state-dir /tmp/luna-sim --port $PORT --dashboard-token $LUNA_SIM_TOKEN --feed-mode ws` |
 
 Both services had one instance, auto-deploy enabled, and no HTTP health-check path configured at inspection time. The latest observed deploys were live. The two services point to the same repository branch, but run different commands and maintain separate process state.
 
