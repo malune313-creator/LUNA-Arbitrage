@@ -152,7 +152,10 @@ class SimService(LunaService):
     def _publish_status(self) -> dict:
         doc = super()._publish_status()
         doc["labels"] = SIM_LABELS
-        doc["execution_blocked_reason"] = SIM_REASON
+        # The simulation has rules (synthetic, labelled) and virtual capital, so it is not blocked.
+        # The disclaimer stays in the note and in labels; the badge must not say BLOCKED for a paper run.
+        doc["execution_blocked_reason"] = None
+        doc["execution_note"] = SIM_REASON
         doc["simulation"] = {"gate_rejections_total": dict(self._gates.rejected),
                              "max_slippage_bps": str(sim.MAX_SLIPPAGE_BPS),
                              "max_repeats_per_route": sim.MAX_REPEATS_PER_ROUTE,

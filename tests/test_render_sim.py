@@ -25,7 +25,8 @@ def test_sim_service_labels_status_and_uses_synthetic_rules_only():
         svc._publish_status()
         doc = json.loads(cfg.status_path.read_text(encoding="utf-8"))
         assert doc["labels"]["mode"] == "SIMULATED RULES"
-        assert doc["execution_blocked_reason"].startswith("SIMULATED RULES")
+        assert doc["execution_blocked_reason"] is None  # paper simulation is not blocked
+        assert doc["execution_note"].startswith("SIMULATED RULES")
         assert doc["simulation"]["max_slippage_bps"] == "10"
         svc.close()
 
