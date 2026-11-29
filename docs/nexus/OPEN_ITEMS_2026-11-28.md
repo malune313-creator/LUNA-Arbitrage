@@ -6,7 +6,7 @@ Paper only. No keys, no orders, no withdrawals. Every number below must carry it
 |---|---|---|---|---|---|
 | 1 | `min_quantity` rule | DONE in code (DECISION-8: value-based minimum, 0 base minimum). Rules file NOT deployed. | `VALUE_BASED_MINIMUM` in `rules.py`, 6 tests | Owner approves activation: adds `owner_activation` block (approved_by, approved_on) to the rules file by hand; gate is off until then | `run.json` labels the rule status |
 | 2 | `max_reference_age_ms` | DONE: 5000 ms (DECISION-7) | constant, recorded | — | — |
-| 3 | Per-decision freshness | BUILT, NOT WIRED | `decision_freshness` with reason codes | Owner approves wiring | `reason` field in journal |
+| 3 | Per-decision freshness (5 s) | WIRED 2026-11-29 (owner approved) | hunt `max_book_age_ms=5000`; `decision_freshness` at decision time | — | `STALE_AT_DECISION` in decisions |
 | 4 | Live depth for one week | OPEN | `data_log` manifest and 7-day prune | Operator runs the recorder (runbook below) | `manifest.json` with SHA-256 |
 | 5 | Latency | OPEN | benchmark tool exists | Operator runs `tools/nobitex_latency_benchmark` read-only | Operator result file, dated |
 | 6 | Slippage and recurrence gates | NOT WIRED | modules exist, values synthetic | Owner sets values; then wiring with fail-closed defaults | `reasons` in summary |

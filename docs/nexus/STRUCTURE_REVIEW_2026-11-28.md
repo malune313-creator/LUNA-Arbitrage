@@ -15,7 +15,7 @@ Method: every module in `src/luna` mapped to its tests and to its users in `src`
 - No write call to the exchange exists in `src` or `tools` (checked by search and by the paper-only guard test).
 
 ## B. Built but not wired (complete as code, not active)
-- Per-decision freshness (`decision_freshness`): needs owner approval to wire.
+- Per-decision freshness (5 s): WIRED 2026-11-29 after owner approval (see DECISION-7).
 - Slippage and recurrence gates: modules exist; values not given.
 - Derived minimum (DECISION-5): disabled by design.
 - Order placement guard (`rate_policy.OrderPlacementGuard`): prepared; orders disabled.

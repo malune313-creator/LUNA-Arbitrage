@@ -20,7 +20,8 @@ from luna.data_quality import MarketFeedGate
 from luna.discovery import PricedRoute
 from luna.hunt_session import HuntReport, OpportunityRecorder, run_paper_hunt
 from luna.paper_ledger import PaperLedger
-from luna.paper_config import HUNT_CAPITAL, HUNT_MAX_BOOK_AGE_MS
+from luna.paper_config import HUNT_CAPITAL
+from luna.mvp.derived_min_quantity import OWNER_MAX_REFERENCE_AGE_MS, decision_freshness  # DECISION-7
 from luna.risk_controls import AuditLog, ControlConfig, HaltStore
 from luna.mvp.config import MvpConfig
 from luna.orderbook import Level, OrderBook
@@ -263,6 +264,7 @@ class LunaService:
                 markets, hunt_books, constraints, self.gate,
                 now_ms=received_ms, capital={o: capital[o] for o in eligible},
                 min_entry={o: min_entry[o] for o in eligible}, recorder=self.recorder,
+                max_book_age_ms=OWNER_MAX_REFERENCE_AGE_MS,  # DECISION-7: at most 5 s
             )
         else:
             # Balance below minimum entry on both origins: idle, not an exception.
@@ -271,7 +273,9 @@ class LunaService:
         # The hunt measures book age at the fetch time. The decision is made later (the hunt can take
         # tens of seconds on a small host), so the age is checked again at decision time.
         decision_ms = self._clock_ms()
-        stale_at_decision = decision_ms - received_ms > HUNT_MAX_BOOK_AGE_MS
+        # DECISION-7: the book must be at most 5 s old at decision time (not in the future, not stale).
+        fresh_at_decision, freshness_reason = decision_freshness(received_ms, decision_ms, OWNER_MAX_REFERENCE_AGE_MS)
+        stale_at_decision = not fresh_at_decision
         decisions = []
         allowed: list[PricedRoute] = []
         # Daily realized P&L per origin, computed once per snapshot (not once per route).

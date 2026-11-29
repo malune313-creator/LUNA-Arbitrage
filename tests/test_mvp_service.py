@@ -17,9 +17,18 @@ from luna.mvp.service import LunaService
 
 @pytest.fixture(autouse=True)
 def _pin_wall_clock(monkeypatch):
-    # Books are given fixed fetch times; the decision-time clock is pinned so the age check is
-    # deterministic in tests that do not inject their own clock.
-    monkeypatch.setattr(svc_mod, "_now_ms", lambda: 0)
+    # Books carry fixed fetch times. Without an injected clock, the decision-time clock follows the
+    # snapshot being stepped (age 0, fresh). Tests that check staleness inject their own clock.
+    # A decision clock earlier than the snapshot is a future timestamp, which the freshness check rejects.
+    current = {"ms": 0}
+    original_step = svc_mod.LunaService.step
+
+    def step_tracking_time(self, payload, received_ms, *a, **kw):
+        current["ms"] = received_ms
+        return original_step(self, payload, received_ms, *a, **kw)
+
+    monkeypatch.setattr(svc_mod.LunaService, "step", step_tracking_time)
+    monkeypatch.setattr(svc_mod, "_now_ms", lambda: current["ms"])
 
 
 def _payload() -> dict:
@@ -378,7 +387,7 @@ def _two_level_payload() -> dict:
 
 def test_consumed_depth_is_removed_from_the_next_hunt_input(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
-    svc = LunaService(cfg, clock_ms=lambda: 0)
+    svc = LunaService(cfg, clock_ms=lambda: 2_000_000)
     seen = []
 
     def fake_hunt(markets, books, constraints, feed_gate, *, now_ms, capital, min_entry, recorder=None, **kw):
@@ -407,7 +416,7 @@ def test_consumed_depth_is_removed_from_the_next_hunt_input(tmp_path, monkeypatc
 
 def test_depth_record_clears_when_its_level_leaves_the_book(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
-    svc = LunaService(cfg, clock_ms=lambda: 0)
+    svc = LunaService(cfg, clock_ms=lambda: 2_000_000)
     svc._level_used = {"BTCIRT": {("ask", "6000100000"): D("0.1")}}
     seen = []
 
@@ -426,7 +435,7 @@ def test_depth_record_clears_when_its_level_leaves_the_book(tmp_path, monkeypatc
 
 def test_ledger_trades_must_reconcile_with_realized_pnl(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
-    svc = LunaService(cfg, clock_ms=lambda: 0)
+    svc = LunaService(cfg, clock_ms=lambda: 2_000_000)
     _warm(svc)
     _force_routes(monkeypatch, [_route()])
     svc.step(_payload(), 2_000_000)
@@ -435,24 +444,24 @@ def test_ledger_trades_must_reconcile_with_realized_pnl(tmp_path, monkeypatch):
     doc["trades"] = []  # erase the trade but keep balances and realized consistent with each other
     cfg.ledger_path.write_text(json.dumps(doc), encoding="utf-8")
     with pytest.raises(ValueError, match="trades do not reconcile"):
-        LunaService(cfg, clock_ms=lambda: 0)
+        LunaService(cfg, clock_ms=lambda: 2_000_000)
 
 
 def test_restart_refused_when_trades_exist_but_dedupe_state_is_missing(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
-    svc = LunaService(cfg, clock_ms=lambda: 0)
+    svc = LunaService(cfg, clock_ms=lambda: 2_000_000)
     _warm(svc)
     _force_routes(monkeypatch, [_route()])
     svc.step(_payload(), 2_000_000)
     svc.close()
     cfg.dedupe_path.unlink()
     with pytest.raises(RuntimeError, match="dedupe state missing"):
-        LunaService(cfg, clock_ms=lambda: 0)
+        LunaService(cfg, clock_ms=lambda: 2_000_000)
 
 
 def test_balance_below_min_entry_is_idle_not_a_crash(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
-    svc = LunaService(cfg, clock_ms=lambda: 0)
+    svc = LunaService(cfg, clock_ms=lambda: 2_000_000)
     _warm(svc)
     monkeypatch.setattr(svc.ledger, "balance", lambda asset: D("1"))
     seen = []
@@ -517,3 +526,27 @@ def test_ws_accepts_fresh_snapshot_when_reference_market_is_present(tmp_path):
     assert "USDTIRT" in books
     assert svc._ws_fallback_reason is None
     svc.close()
+
+
+def _decision_rules_at(monkeypatch, tmp_path, age_ms):
+    now = {"ms": 0}
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg, clock_ms=lambda: now["ms"])
+    now["ms"] = 1_000_000
+    _warm(svc)
+    _force_routes(monkeypatch, [_route()])
+    now["ms"] = 1_010_000 + age_ms
+    doc = svc.step(_payload(), 1_010_000)
+    rules = {d["rule"] for d in doc["last_snapshot"]["decisions"]}
+    svc.close()
+    return rules
+
+
+def test_book_just_over_5_seconds_is_rejected_at_decision_time(tmp_path, monkeypatch):
+    # DECISION-7: maximum reference age is 5000 ms. 5001 ms is stale.
+    assert _decision_rules_at(monkeypatch, tmp_path / "over", 5_001) == {"STALE_AT_DECISION"}
+
+
+def test_book_exactly_5_seconds_old_is_not_rejected_for_age(tmp_path, monkeypatch):
+    # 5000 ms is the limit itself: not stale.
+    assert "STALE_AT_DECISION" not in _decision_rules_at(monkeypatch, tmp_path / "edge", 5_000)
