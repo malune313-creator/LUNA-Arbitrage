@@ -4,7 +4,7 @@ Updated 2026-11-27 (review: market rules now require a written `source`; tools/ 
 
 - Branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals, no live trading path.
 - Head: the tip of `mvp/paper-pipeline` (see `git log`); this file does not repeat the hash. No market is executable.
-- Tests: 623 passed, 0 xfail (verified 2026-11-28; was 613 on 2026-11-27). Includes a regression test on the owner-supplied `/v2/options` excerpt: `analysis/nobitex_options/nobitex_options_excerpt_2026-11-27.json` (7 in-scope symbols only, not the full response). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
+- Tests: 625 passed, 0 xfail (verified 2026-11-29; 623 on 2026-11-28; 613 on 2026-11-27). Includes a regression test on the owner-supplied `/v2/options` excerpt: `analysis/nobitex_options/nobitex_options_excerpt_2026-11-27.json` (7 in-scope symbols only, not the full response). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
 - Minimum order value (DECISION-6, owner 2026-11-28): the live `minOrders` only: 500,000 rial (50,000 toman) and 0.5 USDT. The documented `SmallOrder` floor (3,000,000 rial; 11 USDT) is ignored and removed from code. Code: `src/luna/min_notional_floor.py`. Supersedes the 2026-11-23 decision.
 - Recorder (read-only, public channels): multi-message WebSocket frames are now classified as publications (fixed 2026-11-24). Known weakness: on mobile networks the connection times out often and the reconnect budget can end a session early. Use a stable connection and check the `reconnect_budget_exhausted` event before trusting a recording's duration.
 - Live observation 2026-11-24 (1 h, trades and market status): price gap 10 rial (BTCIRT) and 0.01 USDT (BTCUSDT); volume grid 0.000001 BTC; `isClosed` false. Observed only, see `docs/nexus/MARKET_RULES_EVIDENCE_2026-11-23.md`.
@@ -77,6 +77,7 @@ No profit is claimed. Results are per snapshot, on short recordings, with offici
 
 - DECISION-5 (owner, 2026-11-28): derived `min_quantity` = ceil_to_step(min_notional / reference_price), label `DERIVED_FROM_MIN_NOTIONAL`. Implemented in `derived_min_quantity.py` and `rules.py`; inactive until the owner sets `max_reference_age_ms` and the service re-checks freshness per decision. See `DECISION_5_DERIVED_MIN_QUANTITY_2026-11-28.md`.
 
+- DECISION-7 freshness 5 s WIRED (2026-11-29, owner approved): hunt `max_book_age_ms=5000`; decision-time check via `decision_freshness`. Feed window stays 10 s (stricter hunt check applies).
 - DECISION-8 activation gate (2026-11-28): `VALUE_BASED_MINIMUM` markets stay excluded until the owner adds an `owner_activation` block to the rules file by hand; the code never writes it. See DECISION_8.
 - OPEN ISSUE-001 (2026-11-28): no executable market; blocked by owner input (`max_reference_age_ms`, workspace) and per-decision freshness wiring. See `ISSUE-001_min_quantity_and_live_activation.md`.
 
