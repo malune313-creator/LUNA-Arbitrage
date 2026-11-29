@@ -63,6 +63,7 @@ class MvpConfig:
     max_consecutive_failures: int = 5
     max_trade_irt: Decimal = Decimal("10000000")          # rial per trade (NEXUS proposal: 10% of start)
     max_trade_usdt: Decimal = Decimal("10")               # USDT per trade (NEXUS proposal: 10% of start)
+    min_edge_ratio: Decimal = Decimal("0")                # net profit / stake required to trade; 0 = positive only (owner sets)
     market_cooldown_seconds: Decimal = Decimal("0")       # DECISION-9 (owner, 2026-11-29): no time cooldown; 0 disables it
     max_silence_ms: int = 30_000                          # feed liveness per market
     log_max_bytes: int = 20_000_000                       # per live log file; one rotation kept
@@ -96,6 +97,8 @@ class MvpConfig:
                 raise ConfigError(f"{name} must be positive")
         if self.max_trade_irt < self.min_entry_irt or self.max_trade_usdt < self.min_entry_usdt:
             raise ConfigError("per-trade caps must be at least the minimum entry")
+        if not (Decimal("0") <= self.min_edge_ratio < Decimal("1")):
+            raise ConfigError("LUNA_MIN_EDGE_RATIO must be in [0, 1)")
         if self.market_cooldown_seconds < 0:
             raise ConfigError("LUNA_MARKET_COOLDOWN_SECONDS must be >= 0")
         if self.max_consecutive_failures < 1:
@@ -134,6 +137,7 @@ class MvpConfig:
             max_trade_irt=_dec(env, "LUNA_MAX_TRADE_IRT", "10000000"),
             max_trade_usdt=_dec(env, "LUNA_MAX_TRADE_USDT", "10"),
             market_cooldown_seconds=_dec(env, "LUNA_MARKET_COOLDOWN_SECONDS", "0"),
+            min_edge_ratio=_dec(env, "LUNA_MIN_EDGE_RATIO", "0"),
             log_max_bytes=_int(env, "LUNA_LOG_MAX_BYTES", "20000000"),
             dashboard_host=env.get("LUNA_DASHBOARD_HOST", "127.0.0.1"),
             dashboard_port=_int(env, "LUNA_DASHBOARD_PORT", "8080"),

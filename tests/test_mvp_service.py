@@ -580,3 +580,31 @@ def test_unchanged_book_is_still_not_reapplied_without_cooldown(tmp_path, monkey
     svc.step(_payload(), 2_001_000)  # identical books: must not count twice
     assert len(svc.ledger.trades) == 1
     svc.close()
+
+
+def test_default_min_edge_is_zero_so_behaviour_is_unchanged(tmp_path):
+    assert _cfg(tmp_path).min_edge_ratio == D("0")
+
+
+def test_route_below_min_edge_is_rejected_and_above_is_allowed(tmp_path, monkeypatch):
+    # stake 1,000,000; net 2,000 = 0.2 %: below a 0.3 % minimum
+    svc = LunaService(_cfg(tmp_path, min_edge_ratio=D("0.003")), clock_ms=lambda: 2_000_000)
+    _warm(svc)
+    _force_routes(monkeypatch, [_route(profit=D("2000"))])
+    svc.step(_payload(), 2_000_000)
+    assert svc.state.last_report["decisions"][0]["rule"] == "BELOW_MIN_EDGE"
+    assert svc.ledger.trades == []
+    svc.close()
+    svc2 = LunaService(_cfg(tmp_path / "ok", min_edge_ratio=D("0.003")), clock_ms=lambda: 2_000_000)
+    _warm(svc2)
+    _force_routes(monkeypatch, [_route(profit=D("5000"))])  # 0.5 %
+    svc2.step(_payload(), 2_000_000)
+    assert len(svc2.ledger.trades) == 1
+    svc2.close()
+
+
+def test_min_edge_ratio_out_of_range_is_refused(tmp_path):
+    import pytest as _p
+    from luna.mvp.config import ConfigError
+    with _p.raises(ConfigError):
+        _cfg(tmp_path, min_edge_ratio=D("1"))

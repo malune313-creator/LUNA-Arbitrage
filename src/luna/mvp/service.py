@@ -311,6 +311,13 @@ class LunaService:
                                   "reason": "books older than the age limit when the decision was made",
                                   "net_profit": str(route.net_profit)})
                 continue
+            # Losing routes keep their path to the loss controls; the minimum edge applies to profitable routes.
+            if route.net_profit >= 0 and route.best_amount > 0 and route.net_profit / route.best_amount < self.cfg.min_edge_ratio:
+                decisions.append({"route_id": route.route_id, "origin": route.origin, "allowed": False,
+                                  "rule": "BELOW_MIN_EDGE",
+                                  "reason": "net profit ratio below LUNA_MIN_EDGE_RATIO",
+                                  "net_profit": str(route.net_profit)})
+                continue
             cooling = [m for m in route.markets
                        if self._cooldown.get(m, 0) > received_ms or cool_claim.get(m, 0) > received_ms]
             if cooling:
