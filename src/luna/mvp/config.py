@@ -63,7 +63,7 @@ class MvpConfig:
     max_consecutive_failures: int = 5
     max_trade_irt: Decimal = Decimal("10000000")          # rial per trade (NEXUS proposal: 10% of start)
     max_trade_usdt: Decimal = Decimal("10")               # USDT per trade (NEXUS proposal: 10% of start)
-    market_cooldown_seconds: Decimal = Decimal("300")     # no reuse of a market for this long after a trade
+    market_cooldown_seconds: Decimal = Decimal("0")       # DECISION-9 (owner, 2026-11-29): no time cooldown; 0 disables it
     max_silence_ms: int = 30_000                          # feed liveness per market
     log_max_bytes: int = 20_000_000                       # per live log file; one rotation kept
     market_rules_path: Path | None = None                 # operator-verified rules; None = nothing executable
@@ -133,7 +133,7 @@ class MvpConfig:
             max_consecutive_failures=_int(env, "LUNA_MAX_CONSECUTIVE_FAILURES", "5"),
             max_trade_irt=_dec(env, "LUNA_MAX_TRADE_IRT", "10000000"),
             max_trade_usdt=_dec(env, "LUNA_MAX_TRADE_USDT", "10"),
-            market_cooldown_seconds=_dec(env, "LUNA_MARKET_COOLDOWN_SECONDS", "300"),
+            market_cooldown_seconds=_dec(env, "LUNA_MARKET_COOLDOWN_SECONDS", "0"),
             log_max_bytes=_int(env, "LUNA_LOG_MAX_BYTES", "20000000"),
             dashboard_host=env.get("LUNA_DASHBOARD_HOST", "127.0.0.1"),
             dashboard_port=_int(env, "LUNA_DASHBOARD_PORT", "8080"),

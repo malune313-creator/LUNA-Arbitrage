@@ -365,7 +365,7 @@ footer { margin-top:26px; color:var(--muted); font-size:12px; line-height:1.7; b
       <tbody id="rules"></tbody>
     </table></div>
     <h3>Cool-down</h3>
-    <p class="kpi-note">After a trade, its markets cannot be reused for LUNA_MARKET_COOLDOWN_SECONDS, even if the book changes.</p>
+    <p class="kpi-note">Markets are reusable once their books change (DECISION-9). LUNA_MARKET_COOLDOWN_SECONDS is 0 by default; a positive value re-enables a time cooldown.</p>
     <div class="scroll"><table>
       <thead><tr><th scope="col">Market</th><th scope="col" class="num">Time left</th></tr></thead>
       <tbody id="cooldowns"></tbody>

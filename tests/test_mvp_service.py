@@ -550,3 +550,33 @@ def test_book_just_over_5_seconds_is_rejected_at_decision_time(tmp_path, monkeyp
 def test_book_exactly_5_seconds_old_is_not_rejected_for_age(tmp_path, monkeypatch):
     # 5000 ms is the limit itself: not stale.
     assert "STALE_AT_DECISION" not in _decision_rules_at(monkeypatch, tmp_path / "edge", 5_000)
+
+
+def test_default_has_no_time_cooldown(tmp_path):
+    # DECISION-9 (owner, 2026-11-29): trades are gated by freshness, discovery and book change, not by a time lock.
+    assert _cfg(tmp_path).market_cooldown_seconds == D("0")
+
+
+def test_same_market_is_reusable_on_a_changed_book_without_cooldown(tmp_path, monkeypatch):
+    svc = LunaService(_cfg(tmp_path))  # default: no time cooldown
+    _warm(svc)
+    _force_routes(monkeypatch, [_route(profit=D("5000"))])
+    svc.step(_payload(), 2_000_000)
+    moved = _payload()
+    moved["USDTIRT"] = {"bids": [["100000", "9"]], "asks": [["100100", "10"]]}
+    moved["BTCIRT"] = {"bids": [["6000000000", "0.09"]], "asks": [["6000100000", "0.1"]]}
+    moved["BTCUSDT"] = {"bids": [["60000", "0.09"]], "asks": [["60001", "0.1"]]}
+    svc.step(moved, 2_001_000)  # 1 s later, books changed, still fresh
+    assert len(svc.ledger.trades) == 2
+    assert "MARKET_COOLDOWN" not in {d["rule"] for d in svc.state.last_report["decisions"]}
+    svc.close()
+
+
+def test_unchanged_book_is_still_not_reapplied_without_cooldown(tmp_path, monkeypatch):
+    svc = LunaService(_cfg(tmp_path))
+    _warm(svc)
+    _force_routes(monkeypatch, [_route(profit=D("5000"))])
+    svc.step(_payload(), 2_000_000)
+    svc.step(_payload(), 2_001_000)  # identical books: must not count twice
+    assert len(svc.ledger.trades) == 1
+    svc.close()
