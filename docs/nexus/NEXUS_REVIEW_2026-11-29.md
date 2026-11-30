@@ -30,6 +30,18 @@ Review method: [NEXUS v4.2](../../skills/nexus-v4.2/SKILL.md). Scope: evidence r
 - The full-run tool's preflight, compile and rules checks passed with the existing owner rules file and returned zero executable markets. The runner now reports `tests_skipped` in JSON and `SKIPPED` in the summary when tests are bypassed. Both outputs were verified on a partial run. [Reporting fix](https://github.com/malune313-creator/LUNA-Arbitrage/commit/47139e944d4a8e4a8fb5ab9b933f23fb2c079581).
 - Dashboard startup, advancing market snapshots, Render health and real-feed validation remain pending.
 
+### NEXUS review of market-data gaps
+
+| Gap | Evidence and action |
+|---|---|
+| Freshness at decision time | The previous gate checked the poll timestamp. WebSocket books arrive independently and a nearly expired leg could pass after processing. The paper gate now checks each route leg's local receive timestamp with the existing inclusive 5,000 ms limit. Rejections record the symbol, measured age and reason. [Code change](https://github.com/malune313-creator/LUNA-Arbitrage/commit/77ae67ad80bf4cc1a10b0c12c192b753c770725f). |
+| Transport and processing latency | Local book age includes time since receipt. To characterize the feed, capture transport timing and receive-to-ready/decision timing with a monotonic clock. Use exchange timestamps for one-way estimates only after verifying their semantics and clock alignment. |
+| Volume, depth and slippage | Captured bid/ask levels allow a snapshot-based depth estimate. Measure coverage and depth on a retained recording. Use timed replay to quantify book movement between legs. Actual fill rates remain unverified. |
+| Tick, step and order minimums | Obtain dated market rules or operator-confirmed evidence and exercise the existing rules loader with that input. Markets with incomplete evidence remain gated. |
+| Fee rate and deducted asset | Obtain dated evidence for the effective account tier, the rate unit and the deduction asset. PR #8 has parsing and provenance work on its own branch. Base-tier assumptions remain appropriate only for labeled analysis. |
+
+Verification: compileall passed. Direct execution of the mixed-age WebSocket regression and both 5,000/5,001 ms boundary tests passed, as did six paper-only checks. The full pytest suite and real-feed verification remain pending. The changes are on the review branch.
+
 ### Startup plan and acceptance checks
 
 | Order | Work | Acceptance check |
