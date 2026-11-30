@@ -70,14 +70,22 @@ def load_verified_rules(path: Path | None, *, now_ms: int | None = None,
     if path is None:
         return {}
     doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(doc, dict):
+        return {}
+    items = doc.get("markets")
+    if not isinstance(items, list):
+        return {}
     activated = owner_activation_present(doc)
     out: dict[str, MarketConstraints] = {}
-    for item in doc.get("markets", []):
-        symbol = item.get("symbol")
-        verification = item.get("verification") or {}
-        if not symbol:
+    for item in items:
+        if not isinstance(item, dict):
             continue
-        if any(verification.get(name) not in ACCEPTED_BY_FIELD[name] for name in REQUIRED):
+        symbol = item.get("symbol")
+        verification = item.get("verification")
+        if not isinstance(symbol, str) or not symbol or not isinstance(verification, dict):
+            continue
+        if any(not isinstance(verification.get(name), str)
+               or verification[name] not in ACCEPTED_BY_FIELD[name] for name in REQUIRED):
             continue
         if verification.get("min_quantity") == VALUE_BASED_STATUS and not activated:
             continue  # DECISION-8 gate: off until the owner approval block is in the file
