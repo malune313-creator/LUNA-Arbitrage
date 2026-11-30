@@ -22,6 +22,14 @@ Review method: [NEXUS v4.2](../../skills/nexus-v4.2/SKILL.md). Scope: evidence r
 - Python 3.12.14 is available. `pytest` is absent, the direct PyPI probe failed at the proxy, and the network-enabled retry was interrupted. Full tests and simulator startup were not run in that attempt. Render was not changed.
 - Continue with file integrity, static checks and dependency verification in the isolated copy. Record each result before claiming readiness.
 
+### File verification and offline execution
+
+- Verified the contents of all 195 retrieved files against their Git blob IDs and reconstructed them in an isolated workspace. The inventory includes 62 source paths, 94 test paths and 11 tool paths. This verifies the selected files' integrity and is not an exhaustive semantic audit of the repository.
+- Python 3.12.14 compiled `src`, `tests` and `tools`. All six checks in `tests/test_paper_only_guard.py` passed when called directly. The full pytest suite remains pending because the configured package source provided no pytest distribution.
+- The offline simulator processed 30 generated snapshots in each of the baseline and gated modes. Both modes applied zero trades and preserved opening balances. This is a synthetic smoke check.
+- The full-run tool's preflight, compile and rules checks passed with the existing owner rules file and returned zero executable markets. The runner now reports `tests_skipped` in JSON and `SKIPPED` in the summary when tests are bypassed. Both outputs were verified on a partial run. [Reporting fix](https://github.com/malune313-creator/LUNA-Arbitrage/commit/47139e944d4a8e4a8fb5ab9b933f23fb2c079581).
+- Dashboard startup, advancing market snapshots, Render health and real-feed validation remain pending.
+
 ### Startup plan and acceptance checks
 
 | Order | Work | Acceptance check |
