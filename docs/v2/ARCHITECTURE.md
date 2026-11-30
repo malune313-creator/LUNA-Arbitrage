@@ -223,6 +223,8 @@ The strategy layer must support closed cycles of 3, 4 or 5 conversion legs. Five
 
 **Decision:** use the existing Python/Decimal engines and a shared decision pipeline for live public-data paper mode and replay. Feed source and clock are explicit inputs. Start with one validated three-leg cycle anchored in IRT or USDT. Capture can cover the entire public spot inventory. The broader route bounds in §12 remain design limits.
 
+The paper hunter can discover four- and five-leg cycles through listed cross pairs between intermediate assets. Each cycle starts and closes in the same configured accounting asset (IRT or USDT). For example, IRT → BTC → ETH → USDT → DOGE → IRT requires a listed BTC/ETH or ETH/BTC market and the other four spot pairs. The engine requires supplied market metadata, fees, rules and books. Existing pricing and data gates still apply. The MVP feed currently supplies verified IRT- and USDT-quoted markets only. Direct discovery callers can enable cross pairs with `DiscoveryConfig(allow_cross_pairs=True, max_legs=5)`.
+
 ### Engine contracts and migration map
 
 Paths under `src/luna/` are relative unless otherwise noted.

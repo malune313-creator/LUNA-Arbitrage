@@ -42,7 +42,7 @@ def _validate_grid(grid: tuple[Decimal, ...]) -> None:
 @dataclass(frozen=True, slots=True)
 class DiscoveryConfig:
     min_legs: int = 3
-    max_legs: int = 4  # two hubs: a simple cycle has at most 4 legs (M-4)
+    max_legs: int = 4
     # Amounts are in the origin asset's unit. For an IRT origin the unit is RIAL (I8): the default
     # grid is far too small for real analysis and must be set by the operator in rial (I9).
     capital_grid: tuple[Decimal, ...] = (Decimal("100"), Decimal("1000"), Decimal("10000"))
@@ -62,9 +62,12 @@ class DiscoveryConfig:
     # mid must have relative spread <= max_spread. None = off.
     max_spread: Decimal | None = None
 
+    allow_cross_pairs: bool = False
+
     def __post_init__(self) -> None:
-        if not (3 <= self.min_legs <= self.max_legs <= 4):
-            raise ValueError("require 3 <= min_legs <= max_legs <= 4 (two-hub policy)")
+        leg_limit = 5 if self.allow_cross_pairs else 4
+        if not (3 <= self.min_legs <= self.max_legs <= leg_limit):
+            raise ValueError(f"require 3 <= min_legs <= max_legs <= {leg_limit}")
         _validate_grid(self.capital_grid)
         if not self.hubs:
             raise ValueError("hubs must not be empty")
@@ -283,12 +286,14 @@ def discover(
     if (now_ms is None) != (max_book_age_ms is None):
         raise ValueError("now_ms and max_book_age_ms must be supplied together")
 
-    policy = apply_market_policy(markets.values(), config.hubs)
+    policy = apply_market_policy(markets.values(), config.hubs, allow_cross_pairs=config.allow_cross_pairs)
     # Denomination exclusion (R-3): 1K_/1M_ markets are not priced until their scale is verified (S7).
     kept_markets = tuple(m for m in policy.permitted if not is_multiplier_denominated(m.symbol))
     denominated = tuple(m.symbol for m in policy.permitted if is_multiplier_denominated(m.symbol))
     permitted = {m.symbol: m for m in kept_markets}
-    edges = build_conversion_edges(kept_markets, hubs=config.hubs)
+    edges = build_conversion_edges(
+        kept_markets, hubs=config.hubs, allow_cross_pairs=config.allow_cross_pairs
+    )
     cycles = tuple(
         find_cycles(edges, min_legs=config.min_legs, max_legs=config.max_legs, starts=config.origins)
     )

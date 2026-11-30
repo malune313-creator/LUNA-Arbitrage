@@ -52,6 +52,8 @@ def hunt_opportunities(
             raise ValueError(f"{origin}: require 0 < min_entry <= capital")
     config = DiscoveryConfig(
         min_legs=min_legs,
+        max_legs=5,
+        allow_cross_pairs=True,
         origins=origins,
         size_bounds={o: (min_entry[o], capital[o]) for o in origins},
         sizing_points=sizing_points,

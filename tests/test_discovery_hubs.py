@@ -47,3 +47,41 @@ def test_default_max_legs_is_four_under_two_hub_policy():
     assert DiscoveryConfig().max_legs == 4
     with pytest.raises(ValueError, match="<= 4"):
         DiscoveryConfig(max_legs=5)
+
+
+def test_five_leg_cycle_requires_a_listed_intermediate_pair():
+    pairs = {
+        "BTCIRT": ("BTC", "IRT"),
+        "ETHBTC": ("ETH", "BTC"),
+        "ETHUSDT": ("ETH", "USDT"),
+        "DOGEUSDT": ("DOGE", "USDT"),
+        "DOGEIRT": ("DOGE", "IRT"),
+    }
+    markets = {
+        symbol: MarketSpec(symbol, base, quote, D("0"))
+        for symbol, (base, quote) in pairs.items()
+    }
+    books = {
+        symbol: OrderBook(
+            symbol,
+            (Level(D("2") if symbol == "DOGEIRT" else D("1"), D("20000")),),
+            (Level(D("3") if symbol == "DOGEIRT" else D("1.01"), D("20000")),),
+            1000,
+            1000,
+        )
+        for symbol in pairs
+    }
+    rule = MarketConstraints(D("0.01"), D("0.01"), D("0"), D("0"))
+    rules = dict.fromkeys(pairs, rule)
+    config = DiscoveryConfig(
+        min_legs=5,
+        max_legs=5,
+        origins=frozenset({"IRT"}),
+        allow_cross_pairs=True,
+    )
+    route_id = "IRT>BTC@BTCIRT|BTC>ETH@ETHBTC|ETH>USDT@ETHUSDT|USDT>DOGE@DOGEUSDT|DOGE>IRT@DOGEIRT"
+    result = discover(markets, books, rules, config)
+    assert any(route.route_id == route_id for route in result.priced)
+    assert "ETHBTC" in discover(markets, books, rules).policy_rejected_markets
+    del markets["ETHBTC"]
+    assert discover(markets, books, rules, config).cycles_considered == 0
