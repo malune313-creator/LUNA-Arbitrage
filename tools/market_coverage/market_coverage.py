@@ -109,7 +109,7 @@ def main() -> int:
     ap.add_argument("--hours", type=float, default=1.0, help="how long to run (default 1 hour)")
     ap.add_argument("--interval", type=float, default=MIN_INTERVAL_S,
                     help=f"seconds between polls (>= {MIN_INTERVAL_S})")
-    ap.add_argument("--timeout", type=float, default=10.0)
+    ap.add_argument("--timeout", type=float, default=5.0)
     ap.add_argument("--out", type=Path, default=Path("coverage_out"))
     args = ap.parse_args()
     if args.interval < MIN_INTERVAL_S:
@@ -128,6 +128,8 @@ def main() -> int:
     changes = 0
     failures = 0
     rate_limited = 0
+    consecutive_failures = 0
+    max_consecutive_failures = 20  # fail fast: a dead host must not burn the whole run
 
     print(f"running {requested} polls every {args.interval} s (about {args.hours} h)", flush=True)
     try:
@@ -139,18 +141,25 @@ def main() -> int:
                     payload = fetch(args.timeout)
                 except urllib.error.HTTPError as exc:
                     failures += 1
+                    consecutive_failures += 1
                     log.write(json.dumps({"poll": i, "ts": stamp, "error": f"HTTP {exc.code}"}) + "\n")
                     print(f"poll {i + 1}/{requested}: HTTP {exc.code}", flush=True)
                     if exc.code == 429:
+                        consecutive_failures = 0
                         rate_limited += 1
                         print(f"rate limited: backing off {BACKOFF_429_S} s", flush=True)
                         time.sleep(BACKOFF_429_S)
                     continue
                 except Exception as exc:  # recorded, never guessed
                     failures += 1
+                    consecutive_failures += 1
                     log.write(json.dumps({"poll": i, "ts": stamp, "error": repr(exc)}) + "\n")
                     print(f"poll {i + 1}/{requested}: error {exc!r}", flush=True)
+                    if consecutive_failures >= max_consecutive_failures:
+                        print(f"{consecutive_failures} consecutive failures: stopping", flush=True)
+                        break
                 else:
+                    consecutive_failures = 0
                     syms = usable_symbols(payload)
                     per_poll_counts.append(len(syms))
                     for s in syms:
