@@ -5,6 +5,10 @@ Status: recommendation only. NEXUS does not approve, authorise, or change anythi
 Basis: `docs/nexus/SESSION_LOG_2026-11-29.md`, `docs/nexus/STATUS.md`, `docs/nexus/OPEN_ITEMS_2026-11-28.md`, and the Render observations recorded there.
 
 
+## Integrated design and current baseline
+
+The [engine contracts and staged implementation plan](../v2/ARCHITECTURE.md#13-nexus-design-and-migration-on-the-current-luna-pipeline) apply the NEXUS redesign to the existing LUNA pipeline. [PR #9](https://github.com/malune313-creator/LUNA-Arbitrage/pull/9) integrated the reviewed pipeline into main. [CI](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46537197035) passed on Python 3.12 and 3.13 against the same contents. The earlier checkpoints below retain their original scope and date.
+
 ## Follow-up review, 2026-11-30
 
 Review method: [NEXUS v4.2](../../skills/nexus-v4.2/SKILL.md). Scope: evidence review and a staged paper-mode startup plan. Deployment and runtime checks are pending. Sections 1–10 below preserve the 2026-11-29 record.
@@ -156,3 +160,4 @@ Primary: owner completes items 1 and 2 above. The next engineering step after th
 - It cannot choose slippage or recurrence values.
 - It cannot verify Nobitex rules from this sandbox.
 - Real-money trading remains blocked until independent review by an accountable qualified person and owner approval are documented.
+

@@ -42,13 +42,15 @@ Statuses are deliberately conservative. Completion of an individual increment do
 - 1.6: read-only historical market-data collector and schema-versioned JSONL archive.
 - 1.7: explicit runtime configuration, public catalogue refresh, configured-market fail-closed validation, collector lifecycle supervision, health snapshot, and graceful shutdown.
 
-## Next increments — ordered, not yet implemented
+## Next increments and acceptance work
+
+The [NEXUS engine migration](v2/ARCHITECTURE.md#13-nexus-design-and-migration-on-the-current-luna-pipeline) maps these increments to existing LUNA modules and defines the staged order and acceptance evidence. The list below identifies capability goals and release work.
 
 1. **1.8 End-to-end paper pipeline:** synchronized snapshot set → graph/cycle scan → profitability → portfolio risk → paper execution → durable decision/event record. Fail closed on stale, skewed, incomplete or conflicting data.
 2. **1.9 Observability:** structured logs, counters, feed health, scan latency, decision reasons, archive health, graceful degradation and bounded resource use.
 3. **2.0 Dashboard/API:** read-only FastAPI endpoints and dashboard only after runtime/event contracts stabilize. No endpoint may trigger real exchange orders.
 4. **2.1 Historical evidence:** collect a sufficiently long real public order-book archive, quantify coverage/data gaps/skew, replay with conservative taker assumptions, and report net results including fees, depth, slippage and residual inventory.
-5. **2.2 Release hardening:** synchronize source to GitHub, clean-install packaging, CI, dependency/security review, configuration validation, backup/retention, runbooks, recovery drills and tagged paper-only release.
+5. **2.2 Release hardening:** verify the integrated source, clean-install packaging, CI, dependency/security review, configuration validation, backup/retention, runbooks, recovery drills and tagged paper-only release.
 
 ## Release gates
 
@@ -65,4 +67,5 @@ Statuses are deliberately conservative. Completion of an individual increment do
 ## Current validation baseline
 - Historical local Increment 1.7 package: 155 offline tests passed. See the [NEXUS review](nexus/NEXUS_REVIEW_2026-11-29.md) for paper pipeline evidence.
 - Tests use fixtures, mocked HTTP/WebSocket transports and fake streams. Live endpoint compatibility, long-duration feed stability and empirical strategy profitability are not established.
+
 

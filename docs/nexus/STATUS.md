@@ -1,10 +1,12 @@
 # LUNA — status (single source of truth)
 
-Updated 2026-11-29 (luna-sim watchdog, badge fix, random gate test values; see `docs/nexus/SESSION_LOG_2026-11-29.md`). Earlier: 2026-11-27 (market rules require a written `source`; tools/ covered by the paper-only guard). All other status documents are superseded by this file and link here. Counts are not repeated elsewhere.
+Current engineering baseline: [main at 35762918](https://github.com/malune313-creator/LUNA-Arbitrage/commit/35762918e853fb5e4691481f7f40783fb803f46a), integrated via PR #9. [CI](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46537197035) passed 656 tests on Python 3.12 and 3.13 for the same contents. See the [NEXUS engine migration plan](../v2/ARCHITECTURE.md#13-nexus-design-and-migration-on-the-current-luna-pipeline) for implementation order and open acceptance work.
 
-- Branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals, no live trading path.
-- Head: the tip of `mvp/paper-pipeline` (see `git log`); this file does not repeat the hash. No market is executable.
-- Tests: 642 passed, 0 xfail (verified 2026-11-29 on `3fafba9`; 628 earlier on 2026-11-29; 623 on 2026-11-28; 613 on 2026-11-27). Includes the seeded random gate sweep (test values only). Includes a regression test on the owner-supplied `/v2/options` excerpt: `analysis/nobitex_options/nobitex_options_excerpt_2026-11-27.json` (7 in-scope symbols only, not the full response). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
+Historical checkpoint updated 2026-11-29 (luna-sim watchdog, badge fix, random gate test values; see `docs/nexus/SESSION_LOG_2026-11-29.md`). Earlier: 2026-11-27 (market rules require a written `source`; tools/ covered by the paper-only guard). All other status documents are superseded by this file and link here. Counts are not repeated elsewhere.
+
+- Historical review branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals, no live trading path.
+- At that checkpoint, no market was executable under the available rules.
+- Historical tests: 642 passed, 0 xfail (verified 2026-11-29 on `3fafba9`; 628 earlier on 2026-11-29; 623 on 2026-11-28; 613 on 2026-11-27). Includes the seeded random gate sweep (test values only). Includes a regression test on the owner-supplied `/v2/options` excerpt: `analysis/nobitex_options/nobitex_options_excerpt_2026-11-27.json` (7 in-scope symbols only, not the full response). Run: `PYTHONPATH=src:tests python -m pytest -q`. Compile check: `python -m compileall -q src tests tools`.
 - Minimum order value (DECISION-6, owner 2026-11-28): the live `minOrders` only: 500,000 rial (50,000 toman) and 0.5 USDT. The documented `SmallOrder` floor (3,000,000 rial; 11 USDT) is ignored and removed from code. Code: `src/luna/min_notional_floor.py`. Supersedes the 2026-11-23 decision.
 - Recorder (read-only, public channels): multi-message WebSocket frames are now classified as publications (fixed 2026-11-24). Known weakness: on mobile networks the connection times out often and the reconnect budget can end a session early. Use a stable connection and check the `reconnect_budget_exhausted` event before trusting a recording's duration.
 - Live observation 2026-11-24 (1 h, trades and market status): price gap 10 rial (BTCIRT) and 0.01 USDT (BTCUSDT); volume grid 0.000001 BTC; `isClosed` false. Observed only, see `docs/nexus/MARKET_RULES_EVIDENCE_2026-11-23.md`.
@@ -103,3 +105,4 @@ No profit is claimed. Results are per snapshot, on short recordings, with offici
 - Simplified limits (owner, 2026-11-28): the service may use up to the order book maximum (300/min) as a ceiling. Default poll is 1 s, which uses about 60/min. The earlier 60/min total is superseded by this request; change `LUNA_REQUEST_BUDGET_PER_MINUTE` to restore it. The sliding window still enforces the ceiling.
 
 - Order guard (2026-11-28): `OrderPlacementGuard` enforces 30 per 60 s and 300 per 600 s atomically. Prepared and tested, not wired. The one-minute cap implies the ten-minute cap.
+

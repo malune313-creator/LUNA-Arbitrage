@@ -216,3 +216,39 @@ Before implementation:
 
 ## 12. Repeated route execution and cycle bound
 The strategy layer must support closed cycles of 3, 4 or 5 conversion legs. Five legs is the absolute maximum. A route that completed successfully is not permanently disabled: if the route's characteristics recur, the scanner may emit a new opportunity instance. Admission must always use fresh book versions and rerun the full calculation and risk checks. The opportunity/execution instance IDs must be new. Deduplication is scoped to the same instance, not to the route forever. Active duplicates are blocked, and incomplete-cycle residual exposure must be reconciled before a new entry is considered.
+
+## 13. NEXUS design and migration on the current LUNA pipeline
+
+**Status:** proposed incremental migration. **Baseline:** main at `35762918`, reviewed in [PR #9](https://github.com/malune313-creator/LUNA-Arbitrage/pull/9). [CI](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46537197035) passed 656 tests on Python 3.12 and 3.13 against the same contents. See the [NEXUS review](../nexus/NEXUS_REVIEW_2026-11-29.md) for known gaps. The design extends the running paper pipeline in `src/luna`. Proposed paths in §4 remain architectural guidance.
+
+**Decision:** use the existing Python/Decimal engines and a shared decision pipeline for live public-data paper mode and replay. Feed source and clock are explicit inputs. Start with one validated three-leg cycle anchored in IRT or USDT. Capture can cover the entire public spot inventory. The broader route bounds in §12 remain design limits.
+
+### Engine contracts and migration map
+
+Paths under `src/luna/` are relative unless otherwise noted.
+
+| Engine | Existing implementation | Incremental change and acceptance |
+|---|---|---|
+| 1. Market intake | `mvp/feed.py`, `mvp/ws_feed.py`, `mvp/wsclient.py` | Record source, session, subscription and receive time. REST supplies inventory and recovery snapshots. Verify reconnect, batched messages and gaps with captured fixtures. |
+| 2. Book model and state | `orderbook.py`, `mvp/ws_feed.py` | Use a shared validated book contract with book ID, unit, source and separate exchange/receive times. Preserve a missing exchange time as unknown. Reject invalid or superseded updates and test that they cannot price a route. |
+| 3. Market rules and fees | `mvp/rules.py`, `market_constraints.py`, `cycle_pricing.py` | Version symbol, tick, step, minimum quantity/value, fee rate/unit and deduction asset with dated evidence. Require supported, verified metadata on every leg of the paper route. Test one verified cycle and a missing-field rejection. |
+| 4. Data quality | `data_quality.py`, `market_data_validation.py`, `mvp/service.py` | Carry quality, skew and reference status into the decision record. Check each leg at discovery and decision time using local receive time. Keep the current 5 s decision limit until replay evidence supports a change. |
+| 5. Graph and cycles | `graph_builder.py`, `market_policy.py`, `cycles.py`, `discovery.py` | Start with one three-leg route and stable IDs scoped to accounting origin. Verify deterministic discovery with shuffled inputs before broadening graph policy or exploring longer routes. |
+| 6. Conversion and depth | `conversion.py`, `leg_depth.py`, `liquidity.py` | Retain Decimal, best-first traversal and exact units. Expose consumed levels, executable volume and unfilled quantity. Validate a multi-level fill and an insufficient-depth example. |
+| 7. Cycle pricing and size | `stepped_pricing.py`, `cycle_pricing.py`, `route_sizing.py` | Reuse the same pricing logic at each stage. Apply quantity step, minimums and supported fees leg by leg. Report residuals separately and verify that changing capital can change acceptance. |
+| 8. Ranking and selection | `selection.py`, `discovery.py` | Compare net amounts within each origin and returns across origins. Test stable ties and rejection of competing routes that would reuse market depth. |
+| 9. Replay and latency | `replay.py`, `execution_eval.py`, `journal.py` | Replay against receive-time history with pinned archive and config. Compare 2/3/5/8 s age limits and measured processing delays. Verify that delayed books cannot appear before arrival and distinguish missing data from a measured rejection. |
+| 10. Risk and admission | `risk.py`, `risk_controls.py`, `controls.py`, `mvp/service.py` | Record a versioned decision with reason, matching capital unit and checked limits. Test kill switch, shared balance limits and unchanged input parity between adapters. |
+| 11. Paper execution and lifecycle | `paper_runner.py`, `mvp/service.py`, `cycle_state.py` | Persist the outcome of each simulated leg, including incomplete conversion and residual assets. Test failure at the second leg and preserve the unresolved exposure. |
+| 12. Accounting and settlement | `paper_ledger.py`, `portfolio.py`, `settlement.py`, `accounting.py`, `controls.py` | Identify the active ledger and migrate in an isolated copy. Place balance delta, P&L record and terminal state in one SQLite transaction with a stable settlement ID. Test interruption, retries, concurrent duplicate requests and recovery of legacy incomplete cycles. |
+| 13. Archive, diagnostics and dashboard | `recorder.py`, `data_log.py`, `funnel_log.py`, `mvp/web.py`, `tools/nobitex_ws_recorder/recorder.py` | Link run, route and decision IDs to input book IDs, capture hash, software revision and rules version. Trace one read-only dashboard result to the original input and regenerate it. |
+
+### Build order on the existing project
+
+1. **Freeze the baseline.** Pin the source SHA, rules format and existing CI run. Save a deterministic test cycle with expected book IDs, amounts and decision reasons. This fixture establishes the comparison contract for later changes.
+2. **Capture and normalize.** Use the public recorder on a laptop or host with a verified API and WebSocket connection. Start with a 30-minute spot-market capture and retain raw data plus a checksum manifest, inventory, subscription outcomes and reconnect gaps. Record actual duration and per-symbol coverage. Test normalization against the captured message format.
+3. **Verify one cycle.** Start with `USDT → BTC → IRT → USDT` if all three markets have supported, dated rules and fee evidence. Otherwise select a cycle that does. Keep screen-only runs explicitly labeled and keep incomplete markets gated. An accepted metadata record may still yield zero eligible trades.
+4. **Align both decision paths and measure.** Feed identical books, timestamps, capital and rule versions to replay and paper evaluation. Compare route IDs, leg amounts, residuals and reason codes. On the same recording compare each age limit's book and route coverage, retained depth and net return after delay, and explain missing periods. Repeat across market conditions before changing the limit.
+5. **Harden settlement in parallel with data collection.** Reproduce the existing interruption after balance application and before P&L recording. Verify rollback/retry behavior at each write boundary in the new design. Back up existing paper state and test the schema upgrade on a copy. Send legacy partial records to reconciliation unless their prior writes can be established.
+6. **Run an isolated paper acceptance session.** Use verified metadata, separate state and persistent archive storage. Check readiness, advancing snapshots, reason counts and traceability. Run full CI and restart tests. Archive the acceptance report with actual coverage and results, including a zero-opportunity outcome if observed.
+7. **Expand from evidence.** Repeat with recordings from independent periods. Increase market eligibility only when metadata is verified and measure actual bottlenecks before changing language or runtime. Acceptance remains paper-only.
