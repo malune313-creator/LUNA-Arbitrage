@@ -33,11 +33,19 @@ jobs:
 
       - name: Run market coverage
         env:
-          HOURS: ${{ inputs.hours || '1' }}
+          HOURS: ${{ inputs.hours || '0.01' }}
           INTERVAL: ${{ inputs.interval || '0.2' }}
         run: |
           python3 tools/market_coverage/market_coverage.py \
             --hours "$HOURS" --interval "$INTERVAL" --out coverage_out
+
+      - name: Fetch public options (rule source, read-only)
+        run: |
+          mkdir -p coverage_out
+          curl -sS --max-time 20 -H "User-Agent: luna-market-coverage/1.0 (read-only)" \
+            https://apiv2.nobitex.ir/v2/options -o coverage_out/options.json
+          python3 -c "import json;d=json.load(open('coverage_out/options.json'));print('options keys:',list(d)[:10]);print('markets:',len(d.get('nobitex',d).get('markets',d.get('markets',{})) if isinstance(d,dict) else 0))" || true
+          head -c 1500 coverage_out/options.json; echo
 
       - name: Print summary to the job log
         if: always()
