@@ -49,6 +49,19 @@ Verification: compileall passed. Direct execution of the mixed-age WebSocket reg
 - The public WebSocket recorder reports publication frame counts, records initial connection budget exhaustion and exits unsuccessfully with no publication frames. A successful exit indicates receipt of at least one publication. Duration and per-market coverage must be verified from the recording.
 - Python compilation, focused rules and WebSocket assertions, a simulated recorder connection failure and all six Paper Only checks passed. The full pytest suite and real-feed verification remain pending. The offline review covered the relevant runtime and recorder paths and does not certify every repository file.
 
+### Engine-by-engine review
+
+| Engine | Review and checks |
+|---|---|
+| Feed and validation | Reviewed local timestamps, market-rule admission and book validity alongside the earlier WebSocket fixes. 35 direct checks passed. Current live feed coverage remains unverified. |
+| Graph, cycles and selection | Reviewed origin-specific route identity, bounded simple cycles, unit-aware ranking and non-overlap. 31 direct checks passed. The wider graph work in PR #8 remains separate. |
+| Depth, conversion and pricing | Reviewed bid/ask traversal, fee deduction, quantity-step flooring and residual exclusion. The conversion primitives now reject non-finite quantities before comparison. 33 direct checks passed. Actual account fee metadata remains unverified. |
+| Execution evaluation and replay | Replay now uses local receive time and receive-ordered history so it cannot use a delayed book before arrival. Cross-origin replay ranking uses return ratios with stable route-ID ties. The delayed-book regression and 26 other direct checks passed. |
+| Risk and admission controls | Reviewed reservation limits, paper controls, recurrence and slippage boundaries. 28 direct checks passed. Fixture-dependent risk controls checks were outside this run. |
+| Portfolio, ledger and settlement | 42 direct checks passed, covering available balances, paper cycle transitions, accounting and settlement. Open finding: the separate SQLite settlement flow can leave a nonterminal cycle if interrupted between portfolio settlement and P&L recording. Safe recovery requires testing interruption and retries at all write boundaries. |
+
+Verification: Python compilation and 196 selected assertions passed via a direct local runner. Parametrized tests and tests requiring unsupported fixtures were excluded. The full pytest run, live-feed validation, and deployment remain pending.
+
 ### Startup plan and acceptance checks
 
 | Order | Work | Acceptance check |
