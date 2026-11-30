@@ -62,6 +62,8 @@ def build_history(snapshots: Sequence[Snapshot]) -> dict[str, list[OrderBook]]:
     for snap in snapshots:
         for sym, book in snap.books.items():
             history.setdefault(sym, []).append(book)
+    for books in history.values():
+        books.sort(key=lambda book: book.received_timestamp_ms)
     return history
 
 
@@ -107,7 +109,7 @@ def replay(
             continue
         cfg = DiscoveryConfig(hubs=HUBS, origins=HUBS)
         res = discover(fm, fb, {s: constraints[s] for s in fb}, cfg, now_ms=snap.received_ms, max_book_age_ms=max_silence_ms)
-        priced = sorted(res.priced, key=lambda r: -r.net_profit)[:top_n]
+        priced = sorted(res.priced, key=lambda r: (-r.net_profit / r.best_amount, r.route_id))[:top_n]
         if not priced:
             results.append({"index": i, "received_ms": snap.received_ms,
                             "note": "no routes priced",
