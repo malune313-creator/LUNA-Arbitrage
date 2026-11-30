@@ -32,6 +32,16 @@ def test_fully_verified_market_is_loaded(tmp_path):
     assert rules["BTCIRT"] == MarketConstraints(D("1"), D("0.000001"), D("0.000001"), D("3000000"))
 
 
+def test_malformed_rule_rows_do_not_block_valid_rows(tmp_path):
+    path = _doc(tmp_path / "r.json")
+    valid, = json.loads(path.read_text(encoding="utf-8"))["markets"]
+    path.write_text(json.dumps({"markets": [
+        None, {**valid, "symbol": []}, {**valid, "verification": True},
+        {**valid, "verification": {**valid["verification"], "tick_size": []}}, valid,
+    ]}), encoding="utf-8")
+    assert set(load_verified_rules(path)) == {"BTCIRT"}
+
+
 def test_unknown_tick_or_step_blocks_the_market(tmp_path):
     assert load_verified_rules(_doc(tmp_path / "a.json", tick_size=None)) == {}
     assert load_verified_rules(_doc(tmp_path / "b.json", step_size=None)) == {}
