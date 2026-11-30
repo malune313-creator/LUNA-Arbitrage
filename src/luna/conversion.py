@@ -27,7 +27,7 @@ class ConversionResult:
 
 def buy_base_with_quote(book: OrderBook, quote_amount: Decimal) -> ConversionResult:
     """Spend quote against asks and return acquired base, consuming best asks first."""
-    if quote_amount <= 0 or not quote_amount.is_finite():
+    if not quote_amount.is_finite() or quote_amount <= 0:
         raise ValueError("quote_amount must be finite and positive")
     remaining = quote_amount
     base_out = Decimal("0")
@@ -65,7 +65,7 @@ def buy_base_with_quote(book: OrderBook, quote_amount: Decimal) -> ConversionRes
 
 def sell_base_for_quote(book: OrderBook, base_amount: Decimal) -> ConversionResult:
     """Sell base against bids and return quote, consuming best bids first."""
-    if base_amount <= 0 or not base_amount.is_finite():
+    if not base_amount.is_finite() or base_amount <= 0:
         raise ValueError("base_amount must be finite and positive")
     remaining = base_amount
     quote_out = Decimal("0")
