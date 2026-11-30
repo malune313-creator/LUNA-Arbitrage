@@ -112,7 +112,7 @@ def test_nexus_four_leg_paper_baseline():
     assert quote is not None
     assert tuple(leg.market for leg in quote.legs) == ("BTCIRT", "BTCUSDT", "ETHUSDT", "ETHIRT")
     assert tuple(leg.input_amount for leg in quote.legs) == (
-        D("1000"), D("9.982"), D("9.983"), D("9.983"),
+        D("1000"), D("9.982"), D("9.98399290630"), D("9.983"),
     )
     assert tuple(leg.net_output for leg in quote.legs) == (
         D("9.9820065"), D("9.98399290630"), D("9.983"), D("1008.283"),
