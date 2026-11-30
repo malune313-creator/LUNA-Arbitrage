@@ -1,5 +1,6 @@
 """Replay harness on a small synthetic recording (checks the pipeline and labels, not profitability)."""
 import json
+import unittest
 from decimal import Decimal as D
 
 from luna.replay import build_history, load_snapshots, replay
@@ -50,3 +51,31 @@ def test_replay_runs_and_labels_evidence_as_recorded(tmp_path):
             }
         else:
             assert "note" in entry
+
+def test_loader_rejects_reversed_recording(tmp_path):
+    path = tmp_path / "reversed.jsonl"
+    _write(path, step_ms=-1)
+    with unittest.TestCase().assertRaisesRegex(ValueError, "line 2.*precedes"):
+        load_snapshots(path)
+
+
+def test_loader_rejects_fractional_and_boolean_timestamps(tmp_path):
+    path = tmp_path / "bad.jsonl"
+    for value in (1.5, True, -1):
+        path.write_text(json.dumps({"received_ms": value, "payload": _payload(1)}), encoding="utf-8")
+        with unittest.TestCase().assertRaisesRegex(ValueError, "line 1.*non-negative integer"):
+            load_snapshots(path)
+
+
+def test_replay_rejects_missing_frame_and_reversed_snapshots(tmp_path):
+    path = tmp_path / "recording.jsonl"
+    _write(path)
+    snapshots = load_snapshots(path)
+    options = dict(fee=D("0.001"), top_n=5, required_latency_ms=5_000,
+                   latency_grid_ms=(0, 5_000), max_age_ms=15_000,
+                   max_unwind_loss_ratio=D("0.05"))
+    for index in (-1, 3, True):
+        with unittest.TestCase().assertRaisesRegex(ValueError, "replay index"):
+            replay(snapshots, indices=[index], **options)
+    with unittest.TestCase().assertRaisesRegex(ValueError, "ordered"):
+        replay(snapshots[::-1], indices=[0], **options)

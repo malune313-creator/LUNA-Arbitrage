@@ -4,8 +4,7 @@ Input: JSONL in the recorder format (source, received_ms, payload). Output: per-
 verdicts with evidence label RECORDED -> REPLAYED. Fee and constraints are operator inputs
 (UNVERIFIED); results are a measurement of the recording, not a profit claim.
 
-Time base: received_ms. Each book's exchange timestamp is set to its received time, because the
-payload's lastUpdate changes on every poll and is not a change signal (see docs/RECORDED_SNAPSHOT_ANALYSIS.md).
+Replay uses received_ms as its time base. Books retain exchange and receive timestamps separately.
 """
 from __future__ import annotations
 
@@ -46,11 +45,18 @@ class Snapshot:
 def load_snapshots(path: Path) -> list[Snapshot]:
     """Parse a recording. Books with an empty or crossed side are skipped (counted by the caller)."""
     out: list[Snapshot] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
         record = json.loads(line)
-        now = int(record["received_ms"])
+        raw_time = record["received_ms"]
+        if type(raw_time) is not int and not (isinstance(raw_time, str) and raw_time.isascii() and raw_time.isdecimal()):
+            raise ValueError(f"line {line_number}: received_ms must be a non-negative integer")
+        now = int(raw_time)
+        if now < 0:
+            raise ValueError(f"line {line_number}: received_ms must be a non-negative integer")
+        if out and now < out[-1].received_ms:
+            raise ValueError(f"line {line_number}: received_ms precedes the previous snapshot")
         payload = record["payload"]
         books = books_from_all_payload(payload, now)
         out.append(Snapshot(now, books))
@@ -86,6 +92,10 @@ def replay(
     quarantine_threshold: D = D("0.05"),
 ) -> list[dict]:
     """Run gated discovery at each index, then evaluate the top_n routes across the whole recording."""
+    if any(type(index) is not int or not 0 <= index < len(snapshots) for index in indices):
+        raise ValueError("every replay index must identify a snapshot in the recording")
+    if any(current.received_ms < prior.received_ms for prior, current in zip(snapshots, snapshots[1:])):
+        raise ValueError("replay snapshots must be ordered by received_ms")
     history = build_history(snapshots)
     tracker, monitor = ContentChangeTracker(), CrossRateMonitor()
     results: list[dict] = []
