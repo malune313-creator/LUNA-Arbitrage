@@ -1,0 +1,23 @@
+# LUNA MVP paper service. Paper only: public reads, no keys, no orders.
+[Unit]
+Description=LUNA MVP paper trading service (public reads only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=luna
+Group=luna
+WorkingDirectory=/opt/luna
+EnvironmentFile=/etc/luna/luna.env
+ExecStart=/opt/luna/venv/bin/python -m luna.mvp run
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/luna
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

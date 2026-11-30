@@ -10,7 +10,7 @@ Deterministic, event-driven **single-exchange Nobitex Spot** triangular and mult
 - Cross-exchange arbitrage is outside the project scope.
 
 ## Engineering baseline
-The reviewed local Increment 1.6 package contains:
+The reviewed local package contains:
 - Nobitex public REST and WebSocket market-data adapters.
 - Order-book normalization, market identity/catalog, fees, precision and constraints.
 - Directed market graph, cycle discovery, executable conversion, paper-cycle execution.
@@ -18,7 +18,7 @@ The reviewed local Increment 1.6 package contains:
 - Historical order-book replay and JSONL market-data archive.
 - Offline automated tests.
 
-**Validation snapshot:** 152 offline tests passed; compile check passed. These tests use fixtures/mocked transports and do not establish live Nobitex connectivity or strategy profitability.
+**Validation:** see `docs/nexus/STATUS.md` (single source of truth for status, counts and open items). Run with `PYTHONPATH=src:tests python -m pytest -q`. These tests use fixtures and mocked transports; they do not establish strategy profitability.
 
 ## Installation
 
@@ -36,14 +36,15 @@ pytest -q
 python -m compileall -q src tests
 ```
 
-See `docs/ENGINEERING_LOG.md` and the increment specifications in `docs/` for scope, assumptions, and limitations.
+See `docs/nexus/STATUS.md` (status), `docs/nexus/` (governance records), and the increment specifications in `docs/` for scope, assumptions, and limitations.
 
 
 ## 14-stage delivery governance
 
-The mandatory lifecycle and release gates are documented in [PROJECT_MASTER_PLAN.md](docs/PROJECT_MASTER_PLAN.md). Current local baseline: Increment 1.6, 152 offline tests passing. The next planned increments are runtime orchestration (1.7), end-to-end paper integration (1.8), observability (1.9), read-only dashboard/API (2.0), real-archive evidence (2.1), and release hardening (2.2). None of these future increments should be marked complete until implementation and acceptance tests exist.
+The mandatory lifecycle and release gates are documented in [PROJECT_MASTER_PLAN.md](docs/PROJECT_MASTER_PLAN.md). Current baseline and open items are in `docs/nexus/STATUS.md`. Remaining planned increments include long-duration stability evidence, observability, and release hardening. An increment is complete only when its implementation and acceptance tests exist.
 
-Live Nobitex connectivity, long-duration stability, and empirical profitability are not yet validated.
+The paper pipeline uses public Nobitex data. Long-duration stability, current market rules and profitability remain under validation.
+
 ## Nobitex data reference
 
 See [NOBITEX_SPOT_ARBITRAGE_DATA_REFERENCE.md](docs/NOBITEX_SPOT_ARBITRAGE_DATA_REFERENCE.md) for the official API research register, endpoint inventory, market-data semantics, rate limits, precision/minimum-order caveats, fee evidence requirements, and outstanding validation items.
@@ -59,3 +60,5 @@ python tools/nobitex_public_capture.py --output-dir nobitex_capture_first --symb
 ```
 
 The collector has mocked unit tests in `tests/test_nobitex_public_capture.py`. These tests do not prove live endpoint compatibility. The script does not collect WebSocket frames; use the separate capture runbook for that stage.
+
+

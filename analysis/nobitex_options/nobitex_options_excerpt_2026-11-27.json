@@ -1,0 +1,84 @@
+{
+  "status": "ok",
+  "nobitex": {
+    "_note": "EXCERPT: only in-scope symbols; activeCurrencies lists only the in-scope assets, not the full response list.",
+    "activeCurrencies": [
+      "rls",
+      "btc",
+      "eth",
+      "usdt",
+      "ada"
+    ],
+    "amountPrecisions": {
+      "BTCIRT": "0.000001",
+      "BTCUSDT": "0.000001",
+      "ETHIRT": "0.00001",
+      "ETHUSDT": "0.00001",
+      "ADAIRT": "0.1",
+      "ADAUSDT": "0.1",
+      "USDTIRT": "0.01"
+    },
+    "pricePrecisions": {
+      "BTCIRT": "10",
+      "BTCUSDT": "0.01",
+      "ETHIRT": "10",
+      "ETHUSDT": "0.01",
+      "ADAIRT": "10",
+      "ADAUSDT": "0.0001",
+      "USDTIRT": "10"
+    },
+    "minOrders": {
+      "rls": "500000",
+      "usdt": "0.5",
+      "2": "500000",
+      "13": "0.5"
+    },
+    "tradingFees": {
+      "levelVolumes": [
+        "0",
+        "1000000000",
+        "3000000000",
+        "10000000000",
+        "50000000000",
+        "200000000000",
+        "800000000000"
+      ],
+      "takerFees": [
+        "0.25",
+        "0.2",
+        "0.19",
+        "0.175",
+        "0.155",
+        "0.145",
+        "0.135"
+      ],
+      "makerFees": [
+        "0.25",
+        "0.17",
+        "0.15",
+        "0.125",
+        "0.1",
+        "0.09",
+        "0.08"
+      ],
+      "takerFeesTether": [
+        "0.13",
+        "0.12",
+        "0.11",
+        "0.1",
+        "0.1",
+        "0.095",
+        "0.09"
+      ],
+      "makerFeesTether": [
+        "0.1",
+        "0.095",
+        "0.09",
+        "0.08",
+        "0.07",
+        "0.065",
+        "0.06"
+      ]
+    }
+  }
+}

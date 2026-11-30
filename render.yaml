@@ -1,0 +1,29 @@
+# Render Blueprint: one FREE web service running the poller and the read-only dashboard.
+# Free plan limits: no persistent disk (state resets on restart/redeploy) and the service sleeps
+# when idle. Paper only: no keys, no orders.
+services:
+  - type: web
+    name: luna-mvp
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -e .
+    startCommand: LUNA_DASHBOARD_PORT=$PORT python -m luna.mvp all
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: LUNA_STATE_DIR
+        value: /tmp/luna-state
+      - key: LUNA_BASE_URL
+        value: https://apiv2.nobitex.ir
+      - key: LUNA_POLL_SECONDS
+        value: "5"
+      - key: LUNA_FEE_TAKER_IRT
+        value: "0.0025"
+      - key: LUNA_FEE_TAKER_USDT
+        value: "0.0013"
+      - key: LUNA_DASHBOARD_HOST
+        value: 0.0.0.0
+      - key: LUNA_DASHBOARD_TOKEN
+        generateValue: true

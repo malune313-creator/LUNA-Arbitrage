@@ -1,5 +1,7 @@
 # LUNA — Master Delivery Plan and 14-Stage Governance
 
+> Plan and governance rules. Test counts and stage states in this file are historical; the current status is `docs/nexus/STATUS.md`.
+
 ## Product boundary
 
 LUNA is a deterministic, event-driven, single-exchange spot-arbitrage research and paper-trading system for Nobitex. The current release scope is read-only with respect to the exchange: it consumes public market data and simulates orders locally, but must not place, amend, cancel, or withdraw real funds. Cross-exchange arbitrage and live execution are out of scope until separately specified and approved.
@@ -16,9 +18,9 @@ All financial calculations use Decimal. Unknown fees, market identity, precision
 | 4 | Evaluation | Risk/feasibility and acceptance criteria | IMPLEMENTED BUT NOT VALIDATED — increment gates exist; whole-system evaluation pending |
 | 5 | Requirements & Specification | Versioned functional/non-functional requirements | IMPLEMENTED BUT NOT VALIDATED — increments 1.0–1.7 specified; end-to-end release spec pending |
 | 6 | Modeling | Asset graph, conversion math, portfolio and replay models | IMPLEMENTED BUT NOT VALIDATED — core models implemented; production data calibration pending |
-| 7 | Architecture Design | Module boundaries, lifecycle, fault isolation, security | IMPLEMENTED BUT NOT VALIDATED — modular architecture and initial runtime lifecycle present; deployment/fault-isolation validation pending |
-| 8 | Engineering | Implemented code, config, docs, reproducible build | IMPLEMENTED BUT NOT VALIDATED — increments 0.1–1.7 implemented locally; complete source package still needs GitHub synchronization |
-| 9 | Validation | Unit, integration, packaging, static and live-contract tests | IMPLEMENTED BUT NOT VALIDATED — 155 offline tests pass locally; live exchange and soak tests outstanding |
+| 7 | Architecture Design | Module boundaries, lifecycle, fault isolation, security | IMPLEMENTED BUT NOT VALIDATED — modular runtime present; fault-isolation validation pending |
+| 8 | Engineering | Implemented code, config, docs, reproducible build | IMPLEMENTED BUT NOT VALIDATED — paper pipeline source in GitHub; integration checks pending |
+| 9 | Validation | Unit, integration, packaging, static and live-contract tests | IMPLEMENTED BUT NOT VALIDATED — see NEXUS review; live exchange and soak tests outstanding |
 | 10 | Problem Diagnosis & Resolution | Defect log, root cause, regression test | IMPLEMENTED BUT NOT VALIDATED — known defects fixed; consolidated issue register pending |
 | 11 | Integration & System Testing | End-to-end feed → scan → risk → paper → archive/replay | NOT IMPLEMENTED — no complete runtime integration acceptance test |
 | 12 | Optimization | Measured bottlenecks, reproducible benchmarks | IMPLEMENTED BUT NOT VALIDATED — microbenchmarks exist; realistic load/soak baseline pending |
@@ -61,8 +63,6 @@ Statuses are deliberately conservative. Completion of an individual increment do
 - Every module status classified only as COMPLETE AND TESTED, IMPLEMENTED BUT NOT VALIDATED, or NOT IMPLEMENTED.
 
 ## Current validation baseline
-
-- Local Increment 1.7 package: **155 offline tests passed**.
-- `PYTHONPATH=src python -m compileall -q src tests`: passed.
+- Historical local Increment 1.7 package: 155 offline tests passed. See the [NEXUS review](nexus/NEXUS_REVIEW_2026-11-29.md) for paper pipeline evidence.
 - Tests use fixtures, mocked HTTP/WebSocket transports and fake streams. Live endpoint compatibility, long-duration feed stability and empirical strategy profitability are not established.
-- The local Increment 1.7 package is not yet synchronized as source files in the GitHub repository; GitHub CI is therefore not yet validating the complete package.
+

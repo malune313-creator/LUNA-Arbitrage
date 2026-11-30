@@ -1,0 +1,105 @@
+{
+  "schema": "luna.market_rules.v1",
+  "decision_id": "OWNER-2026-11-27",
+  "snapshot_sha256": "aa62698afd48cc7051761d76b5164cac65152cc9e2f492c20f8e9d2259ee3171",
+  "markets": [
+    {
+      "symbol": "ADAIRT",
+      "tick_size": "10",
+      "step_size": "0.1",
+      "min_quantity": null,
+      "min_notional": "500000",
+      "verification": {
+        "tick_size": "OPERATOR_CONFIRMED",
+        "step_size": "OPERATOR_CONFIRMED",
+        "min_quantity": "UNKNOWN",
+        "min_notional": "OPERATOR_CONFIRMED"
+      },
+      "source": "OWNER-2026-11-27: owner statement, public /v2/options response 2026-11-27; snapshot sha256 aa62698afd48cc7051761d76b5164cac65152cc9e2f492c20f8e9d2259ee3171"
+    },
+    {
+      "symbol": "ADAUSDT",
+      "tick_size": "0.0001",
+      "step_size": "0.1",
+      "min_quantity": null,
+      "min_notional": "0.5",
+      "verification": {
+        "tick_size": "OPERATOR_CONFIRMED",
+        "step_size": "OPERATOR_CONFIRMED",
+        "min_quantity": "UNKNOWN",
+        "min_notional": "OPERATOR_CONFIRMED"
+      },
+      "source": "OWNER-2026-11-27: owner statement, public /v2/options response 2026-11-27; snapshot sha256 aa62698afd48cc7051761d76b5164cac65152cc9e2f492c20f8e9d2259ee3171"
+    },
+    {
+      "symbol": "BTCIRT",
+      "tick_size": "10",
+      "step_size": "0.000001",
+      "min_quantity": null,
+      "min_notional": "500000",
+      "verification": {
+        "tick_size": "OPERATOR_CONFIRMED",
+        "step_size": "OPERATOR_CONFIRMED",
+        "min_quantity": "UNKNOWN",
+        "min_notional": "OPERATOR_CONFIRMED"
+      },
+      "source": "OWNER-2026-11-27: owner statement, public /v2/options response 2026-11-27; snapshot sha256 aa62698afd48cc7051761d76b5164cac65152cc9e2f492c20f8e9d2259ee3171"
+    },
+    {
+      "symbol": "BTCUSDT",
+      "tick_size": "0.01",
+      "step_size": "0.000001",
+      "min_quantity": null,
+      "min_notional": "0.5",
+      "verification": {
+        "tick_size": "OPERATOR_CONFIRMED",
+        "step_size": "OPERATOR_CONFIRMED",
+        "min_quantity": "UNKNOWN",
+        "min_notional": "OPERATOR_CONFIRMED"
+      },
+      "source": "OWNER-2026-11-27: owner statement, public /v2/options response 2026-11-27; snapshot sha256 aa62698afd48cc7051761d76b5164cac65152cc9e2f492c20f8e9d2259ee3171"
+    },
+    {
+      "symbol": "ETHIRT",
+      "tick_size": "10",
+      "step_size": "0.00001",
+      "min_quantity": null,
+      "min_notional": "500000",
+      "verification": {
+        "tick_size": "OPERATOR_CONFIRMED",
+        "step_size": "OPERATOR_CONFIRMED",
+        "min_quantity": "UNKNOWN",
+        "min_notional": "OPERATOR_CONFIRMED"
+      },
+      "source": "OWNER-2026-11-27: owner statement, public /v2/options response 2026-11-27; snapshot sha256 aa62698afd48cc7051761d76b5164cac65152cc9e2f492c20f8e9d2259ee3171"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "tick_size": "0.01",
+      "step_size": "0.00001",
+      "min_quantity": null,
+      "min_notional": "0.5",
+      "verification": {
+        "tick_size": "OPERATOR_CONFIRMED",
+        "step_size": "OPERATOR_CONFIRMED",
+        "min_quantity": "UNKNOWN",
+        "min_notional": "OPERATOR_CONFIRMED"
+      },
+      "source": "OWNER-2026-11-27: owner statement, public /v2/options response 2026-11-27; snapshot sha256 aa62698afd48cc7051761d76b5164cac65152cc9e2f492c20f8e9d2259ee3171"
+    },
+    {
+      "symbol": "USDTIRT",
+      "tick_size": "10",
+      "step_size": "0.01",
+      "min_quantity": null,
+      "min_notional": "500000",
+      "verification": {
+        "tick_size": "OPERATOR_CONFIRMED",
+        "step_size": "OPERATOR_CONFIRMED",
+        "min_quantity": "UNKNOWN",
+        "min_notional": "OPERATOR_CONFIRMED"
+      },
+      "source": "OWNER-2026-11-27: owner statement, public /v2/options response 2026-11-27; snapshot sha256 aa62698afd48cc7051761d76b5164cac65152cc9e2f492c20f8e9d2259ee3171"
+    }
+  ]
+}

@@ -2,9 +2,9 @@ name: LUNA CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, mvp/paper-pipeline]
   pull_request:
-    branches: [main]
+    branches: [main, mvp/paper-pipeline]
 
 permissions:
   contents: read

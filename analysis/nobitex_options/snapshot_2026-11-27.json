@@ -1,0 +1,138 @@
+{
+  "content_sha256": "aa62698afd48cc7051761d76b5164cac65152cc9e2f492c20f8e9d2259ee3171",
+  "endpoint": "https://apiv2.nobitex.ir/v2/options",
+  "fees": {
+    "level_volumes": [
+      "0",
+      "1000000000",
+      "3000000000",
+      "10000000000",
+      "50000000000",
+      "200000000000",
+      "800000000000"
+    ],
+    "maker_fees": [
+      "0.25",
+      "0.17",
+      "0.15",
+      "0.125",
+      "0.1",
+      "0.09",
+      "0.08"
+    ],
+    "maker_fees_tether": [
+      "0.1",
+      "0.095",
+      "0.09",
+      "0.08",
+      "0.07",
+      "0.065",
+      "0.06"
+    ],
+    "taker_fees": [
+      "0.25",
+      "0.2",
+      "0.19",
+      "0.175",
+      "0.155",
+      "0.145",
+      "0.135"
+    ],
+    "taker_fees_tether": [
+      "0.13",
+      "0.12",
+      "0.11",
+      "0.1",
+      "0.1",
+      "0.095",
+      "0.09"
+    ]
+  },
+  "fetched_at_ms": 1795000000000,
+  "markets": {
+    "ADAIRT": {
+      "amount_precision_raw": "0.1",
+      "min_quantity": null,
+      "min_quantity_status": "UNKNOWN",
+      "price_precision_raw": "10",
+      "price_tick": null,
+      "price_tick_status": "UNKNOWN",
+      "quantity_step": null,
+      "quantity_step_status": "UNKNOWN",
+      "symbol": "ADAIRT"
+    },
+    "ADAUSDT": {
+      "amount_precision_raw": "0.1",
+      "min_quantity": null,
+      "min_quantity_status": "UNKNOWN",
+      "price_precision_raw": "0.0001",
+      "price_tick": null,
+      "price_tick_status": "UNKNOWN",
+      "quantity_step": null,
+      "quantity_step_status": "UNKNOWN",
+      "symbol": "ADAUSDT"
+    },
+    "BTCIRT": {
+      "amount_precision_raw": "0.000001",
+      "min_quantity": null,
+      "min_quantity_status": "UNKNOWN",
+      "price_precision_raw": "10",
+      "price_tick": null,
+      "price_tick_status": "UNKNOWN",
+      "quantity_step": null,
+      "quantity_step_status": "UNKNOWN",
+      "symbol": "BTCIRT"
+    },
+    "BTCUSDT": {
+      "amount_precision_raw": "0.000001",
+      "min_quantity": null,
+      "min_quantity_status": "UNKNOWN",
+      "price_precision_raw": "0.01",
+      "price_tick": null,
+      "price_tick_status": "UNKNOWN",
+      "quantity_step": null,
+      "quantity_step_status": "UNKNOWN",
+      "symbol": "BTCUSDT"
+    },
+    "ETHIRT": {
+      "amount_precision_raw": "0.00001",
+      "min_quantity": null,
+      "min_quantity_status": "UNKNOWN",
+      "price_precision_raw": "10",
+      "price_tick": null,
+      "price_tick_status": "UNKNOWN",
+      "quantity_step": null,
+      "quantity_step_status": "UNKNOWN",
+      "symbol": "ETHIRT"
+    },
+    "ETHUSDT": {
+      "amount_precision_raw": "0.00001",
+      "min_quantity": null,
+      "min_quantity_status": "UNKNOWN",
+      "price_precision_raw": "0.01",
+      "price_tick": null,
+      "price_tick_status": "UNKNOWN",
+      "quantity_step": null,
+      "quantity_step_status": "UNKNOWN",
+      "symbol": "ETHUSDT"
+    },
+    "USDTIRT": {
+      "amount_precision_raw": "0.01",
+      "min_quantity": null,
+      "min_quantity_status": "UNKNOWN",
+      "price_precision_raw": "10",
+      "price_tick": null,
+      "price_tick_status": "UNKNOWN",
+      "quantity_step": null,
+      "quantity_step_status": "UNKNOWN",
+      "symbol": "USDTIRT"
+    }
+  },
+  "raw_min_orders": {
+    "13": "0.5",
+    "2": "500000",
+    "rls": "500000",
+    "usdt": "0.5"
+  },
+  "schema_version": 1
+}

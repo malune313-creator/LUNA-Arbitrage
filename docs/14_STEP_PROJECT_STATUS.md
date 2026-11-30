@@ -1,5 +1,7 @@
 # LUNA — 14-Step Project Status
 
+> SUPERSEDED. Dated record from 2026-11-08. Current status: `docs/nexus/STATUS.md`.
+
 Review date: 2026-11-08
 
 ## Product boundary
@@ -8,9 +10,7 @@ LUNA is a deterministic, event-driven, single-exchange Nobitex Spot triangular a
 
 ## Current verified baseline
 
-- Local reviewed Increment 1.6 package: 66 cleaned files.
-- Increment 1.7 runtime orchestration added locally: explicit market allowlist, public catalogue refresh, fail-closed market validation, collector lifecycle supervision, health snapshot, graceful shutdown.
-- Full local offline suite after Increment 1.7: **155 passed**.
+- The historical local Increment 1.7 package recorded 155 offline tests passing. Current paper pipeline evidence is in [NEXUS review](nexus/NEXUS_REVIEW_2026-11-29.md).
 - Compile check: `PYTHONPATH=src python -m compileall -q src tests` passed.
 - Tests use deterministic fixtures/mocked HTTP, WebSocket, and stream transports.
 - Live Nobitex endpoint compatibility, long-duration feed stability, real archive coverage, and empirical strategy profitability are not established.
@@ -20,7 +20,7 @@ LUNA is a deterministic, event-driven, single-exchange Nobitex Spot triangular a
 
 ## Repository synchronization finding
 
-The GitHub repository `malune313-creator/LUNA-Arbitrage` contains the README and project governance/specification documents. The reviewed package's `src/luna`, `tests`, and `pyproject.toml` source package have not yet been synchronized to GitHub. Therefore the 155-test result is a local-package validation result, not a GitHub CI result.
+The GitHub repository includes the paper pipeline source, tests and packaging files. Current integration checks and remaining evidence gaps are tracked in the NEXUS review.
 
 ## Mandatory 14-stage lifecycle
 
@@ -74,3 +74,4 @@ A completed increment does not mean the whole product is production-ready. Stage
 - Explicit fee tier/configuration and current fee-source review date.
 - Real archive coverage and backtest limitations are disclosed; no profitability claim is based only on synthetic data.
 - Operational health reporting, graceful shutdown, retention, and recovery instructions exist.
+

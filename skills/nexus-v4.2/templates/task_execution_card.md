@@ -1,0 +1,21 @@
+# Task Execution Card — NEXUS v4.1
+
+- **Task ID / parent work package:**
+- **Expected outcome:**
+- **Linked outcome / requirement IDs:**
+- **Owner / reviewer:**
+- **Inputs / dependencies:**
+- **Planned start / finish:**
+- **Actual start / finish:**
+- **Work state:** Not Started / Ready / In Progress / Blocked / In Review / Rework Required / Deferred / Cancelled
+- **Implementation state:** Not Planned / Planned / Partially Implemented / Implemented / Unknown-Not Inspected
+- **Verification state:** Not Planned / Not Run / Passed / Failed / Inconclusive / Not Applicable
+- **Integration state:** Not Assessed / Not Integrated / In Progress / Integrated / Integration Failed / Not Applicable
+- **Acceptance state:** Not Submitted / Pending Review / Accepted / Conditionally Accepted / Rejected / Not Applicable
+- **Operational state (if applicable):** Not Assessed / Not Ready / Ready for Controlled Pilot / Operationally Validated / Not Applicable
+- **Acceptance criteria:**
+- **Verification method / environment / baseline:**
+- **Evidence IDs / result:**
+- **Blockers / risks:**
+- **Change / decision references:**
+- **Exit condition:**

@@ -1,0 +1,22 @@
+# NEXUS Specialist Skill Handoff Contract
+
+- Handoff ID:
+- Parent task / project:
+- Specialist skill name, version, source, trust state:
+- Subproblem / capability needed:
+- Why selected (unique marginal value):
+- Objective / expected outcome:
+- In-scope work:
+- Out-of-scope work:
+- Inputs and exact versions / provenance:
+- Constraints, assumptions, and dependencies:
+- Authorized tools, data, and side effects:
+- Required method / referenced instructions:
+- Expected artifacts and formats:
+- Acceptance criteria (observable):
+- Verification method / evidence required:
+- Stop conditions / escalation triggers:
+- Returned work actually performed:
+- Evidence, test results, and artifact references:
+- Deviations / unresolved issues:
+- NEXUS disposition: ACCEPT / REPAIR / REJECT / BLOCKED / NOT VERIFIED
