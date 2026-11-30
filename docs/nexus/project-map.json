@@ -2,13 +2,13 @@
   "schema_version": "2.1",
   "project_id": "LUNA-NOBITEX-ARB",
   "project_name": "LUNA - Nobitex triangular arbitrage (paper only)",
-  "map_revision": 2,
+  "map_revision": 3,
   "status": "DRAFT_FOR_OWNER_REVIEW",
   "created_at": "2026-11-29T00:00:00Z",
-  "updated_at": "2026-11-30T14:00:00Z",
+  "updated_at": "2026-11-30T19:00:00Z",
   "updated_by": "Claude (NEXUS mapping, recommendation only)",
   "baseline_revision_hash": null,
-  "change_summary": "Registered LUNA with evidence from 2026-11-29 and 2026-11-30 GitHub runs. Not approved by owner.",
+  "change_summary": "Corrected evidence (screen run cancelled, no funnel output; 80 min recording) and replaced fixed-window collection with continuous collection proposal (BLK-11).",
   "project_brief": {
     "goal": "Deterministic, risk-controlled, paper-only triangular arbitrage research on Nobitex spot. Real trading gated.",
     "decision_to_support": "Whether a route is executable and profitable after costs, under owner-approved gates.",
@@ -149,6 +149,13 @@
       "blocker_id": "BLK-10",
       "node_id": "BR-OPS",
       "description": "Render service LUNA-arbitrage mvp still exists; owner to delete in dashboard.",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-11",
+      "node_id": "BR-DATA",
+      "description": "Owner decision needed: polling cadence for continuous collection (proposed: 1 s REST within the 300/min ceiling, or WebSocket push with REST reconciliation). 5 s is the current setting.",
       "owner": "Darvish (decision owner)",
       "status": "OPEN"
     }
@@ -505,7 +512,7 @@
       "node_type": "BRANCH",
       "name": "Market data integrity and freshness",
       "parent_id": "PROJECT-ROOT",
-      "purpose": "Book sync, freshness 5 s (owner-approved), fail-closed.",
+      "purpose": "Continuous book collection (no fixed window). Freshness 5 s (owner-approved). Fail-closed.",
       "owner": "",
       "status": "IN_PROGRESS",
       "goal_links": [],
@@ -514,7 +521,7 @@
         "EV-REST-1H"
       ],
       "created_at": "2026-11-30T14:00:00Z",
-      "updated_at": "2026-11-30T14:00:00Z",
+      "updated_at": "2026-11-30T19:00:00Z",
       "retired": false
     },
     {
@@ -571,14 +578,14 @@
       "node_type": "BRANCH",
       "name": "Operations (Render, GitHub runs, secrets)",
       "parent_id": "PROJECT-ROOT",
-      "purpose": "luna-sim on Render with disk; GitHub Actions for read-only runs; token rotation pending.",
+      "purpose": "Continuous collection host and secrets. GitHub Actions only for bounded checks (job limit 6 h).",
       "owner": "",
       "status": "IN_PROGRESS",
       "goal_links": [],
       "acceptance_criteria": [],
       "evidence_refs": [],
       "created_at": "2026-11-30T14:00:00Z",
-      "updated_at": "2026-11-30T14:00:00Z",
+      "updated_at": "2026-11-30T19:00:00Z",
       "retired": false
     },
     {
@@ -669,10 +676,10 @@
     ]
   },
   "resume_point": {
-    "summary": "Waiting on owner for tick/step source; screen run 46428962192 pending.",
+    "summary": "Owner to choose collection cadence (BLK-11). Screen run has no funnel output. Draft map corrected 2026-11-30.",
     "next_action_id": "NEXT-001",
     "checkpoint_ref": null,
-    "created_at": "2026-11-30T14:00:00Z"
+    "created_at": "2026-11-30T19:00:00Z"
   },
   "checkpoints": [],
   "drift_register": [],
@@ -682,12 +689,18 @@
       "question": "Source or approval path for tick/step meaning",
       "status": "OPEN",
       "owner": "Darvish (decision owner)"
+    },
+    {
+      "decision_id": "DEC-OPEN-2",
+      "question": "Continuous collection cadence (1 s REST or WebSocket) and host (Render disk)",
+      "status": "OPEN",
+      "owner": "Darvish (decision owner)"
     }
   ],
   "evidence_registry": [
     {
       "evidence_id": "EV-REST-1H",
-      "claim": "REST /v3/orderbook/all: 478 symbols present in every poll of a 1 h run (4204 polls, 0 failed, 0 HTTP 429)",
+      "claim": "REST /v3/orderbook all: 478 symbols present in every poll of a 1-hour run (4204 polls, 0 failed, 0 HTTP 429, median fetch 747 ms). Planned 18000 polls; the rate was about 70 polls/min because of fetch latency.",
       "source": "GitHub run 46418396675 (coverage/hourly)",
       "observed_at": "2026-11-30T12:24Z",
       "confidence": "OBSERVED",
@@ -711,11 +724,11 @@
     },
     {
       "evidence_id": "EV-SCREEN-1H",
-      "claim": "One-hour REST recording + funnel (EXECUTABLE and SCREEN_ONLY) on GitHub",
-      "source": "workflow job screen, run 46428962192",
-      "observed_at": "pending",
-      "confidence": "PENDING",
-      "limits": "SCREEN_ONLY uses placeholder constraints; not profit evidence"
+      "claim": "Screen run 46428962192: recording wrote 720 REST records in about 80 min (not 60); the funnel step was cancelled at the 90-min job timeout. No funnel output exists.",
+      "source": "GitHub run 46428962192, job 141883264456, log lines 122-152",
+      "observed_at": "2026-11-30T15:00Z",
+      "confidence": "OBSERVED (recording) / NO RESULT (funnel)",
+      "limits": "No market result can be read from this run."
     },
     {
       "evidence_id": "EV-FUNNEL-CODE",
@@ -724,6 +737,14 @@
       "observed_at": "2026-11-29",
       "confidence": "TESTED",
       "limits": "Synthetic data only"
+    },
+    {
+      "evidence_id": "EV-RECORD-720",
+      "claim": "Recorder timing: 720 polls at a 5 s interval took about 80 min because each poll adds fetch time; wall-clock scheduling is required for a fixed cadence.",
+      "source": "GitHub run 46428962192 log",
+      "observed_at": "2026-11-30T14:49Z",
+      "confidence": "OBSERVED",
+      "limits": "One run on GitHub runner"
     }
   ],
   "issue_register": [
@@ -776,6 +797,11 @@
       "issue_id": "BLK-10",
       "description": "Render service LUNA-arbitrage mvp still exists; owner to delete in dashboard.",
       "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-11",
+      "description": "Polling cadence decision (1 s proposed) and continuous host",
+      "status": "OPEN"
     }
   ],
   "next_actions": [
@@ -818,11 +844,11 @@
     {
       "action_id": "NEXT-003",
       "target_node_id": "BR-SIM",
-      "description": "Read the one-hour screen run output (job screen) and record funnel counts as EV-SCREEN-1H.",
+      "description": "Re-run the funnel on recording 46428962192 data or on a continuous recording; do not record funnel counts until the job finishes.",
       "priority": 3,
-      "readiness": "READY",
+      "readiness": "BLOCKED_BY_RUN_TIMEOUT",
       "parallelizable": true,
-      "rationale": "Run 46428962192 in progress.",
+      "rationale": "Run 46428962192 produced no funnel output (cancelled at timeout).",
       "prerequisites": [],
       "accountable_owner": "Engineering",
       "expected_output": "Funnel summary with counts by reason.",
@@ -862,6 +888,22 @@
       "expected_output": "Confirmation.",
       "acceptance_evidence": [
         "Owner confirmation"
+      ],
+      "blocking_conditions": []
+    },
+    {
+      "action_id": "NEXT-006",
+      "target_node_id": "BR-DATA",
+      "description": "Owner decides collection cadence: continuous 1 s REST polling (60/min, within the 300/min ceiling) or WebSocket push. Engineering then builds a continuous recorder with hourly file rotation on persistent disk.",
+      "priority": 2,
+      "readiness": "WAITING_FOR_OWNER",
+      "parallelizable": true,
+      "rationale": "Fixed windows on GitHub are not continuous; BLK-11.",
+      "prerequisites": [],
+      "accountable_owner": "Darvish (decision owner)",
+      "expected_output": "Decision recorded in decision_log.",
+      "acceptance_evidence": [
+        "Owner approval"
       ],
       "blocking_conditions": []
     }
