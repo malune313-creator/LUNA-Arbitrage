@@ -43,9 +43,10 @@ def test_hunter_caps_three_per_origin_and_respects_minimum_entry():
 
 
 def test_default_hunt_excludes_three_leg_routes():
-    # Owner decision 2026-11-27: the paper path prices four-leg routes only.
+    symbols = {"BTCIRT", "BTCUSDT", "USDTIRT"}
     plan = hunt_opportunities(
-        markets(), _triangle_books(D("3")), constraints(),
+        {symbol: spec for symbol, spec in markets().items() if symbol in symbols},
+        _triangle_books(D("3")), constraints(),
         capital={"IRT": D("10000")}, min_entry={"IRT": D("1")}, max_cross_deviation=None,
     )
     assert not plan.routes
