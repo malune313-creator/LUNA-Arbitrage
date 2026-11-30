@@ -49,6 +49,7 @@ class RecorderConfig:
 @dataclass
 class SessionStats:
     frames: int = 0
+    publication_frames: int = 0
     reconnects: int = 0
     errors: int = 0
     files: list[str] = field(default_factory=list)
@@ -141,6 +142,7 @@ def run(cfg: RecorderConfig, connect: Callable[[str], WsConnection] = WsConnecti
                 writer.write({"received_ms": clock_ms(), "event": "connect_failed", "detail": type(exc).__name__})
                 attempt += 1
                 if attempt > cfg.max_reconnects:
+                    writer.write({"received_ms": clock_ms(), "event": "reconnect_budget_exhausted"})
                     break
                 sleep(min(cfg.backoff_s * 2 ** (attempt - 1), cfg.backoff_cap_s))
                 continue
@@ -163,6 +165,7 @@ def run(cfg: RecorderConfig, connect: Callable[[str], WsConnection] = WsConnecti
                     if event == "ping_or_empty":
                         conn.send_text("{}")  # Centrifugo keepalive reply, required within 25 s
                     stats.frames += 1
+                    stats.publication_frames += event == "publication"
                     writer.write({"received_ms": clock_ms(), "event": event, "parsed": ok, "raw": text})
             except (WsError, OSError, UnicodeDecodeError) as exc:
                 stats.errors += 1
@@ -194,9 +197,10 @@ def main(argv: list[str] | None = None) -> int:
     cfg = RecorderConfig(channels=args.channels, out_dir=args.out_dir, url=args.url,
                          duration_s=args.hours * 3600 if args.hours else None)
     stats = run(cfg)
-    print(json.dumps({"frames": stats.frames, "reconnects": stats.reconnects,
+    print(json.dumps({"frames": stats.frames, "publication_frames": stats.publication_frames,
+                      "reconnects": stats.reconnects,
                       "errors": stats.errors, "files": stats.files}, indent=2))
-    return 0
+    return 0 if stats.publication_frames else 1
 
 
 if __name__ == "__main__":
