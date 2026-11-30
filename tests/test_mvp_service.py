@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import urllib.error
+from dataclasses import replace
 from decimal import Decimal as D
 
 import pytest
@@ -12,6 +13,7 @@ from luna.hunt_session import HuntReport
 from luna.market_constraints import MarketConstraints
 from luna.mvp import service as svc_mod
 from luna.mvp.config import MvpConfig
+from luna.mvp.feed import books_from_poll
 from luna.mvp.service import LunaService
 
 
@@ -550,6 +552,23 @@ def test_book_just_over_5_seconds_is_rejected_at_decision_time(tmp_path, monkeyp
 def test_book_exactly_5_seconds_old_is_not_rejected_for_age(tmp_path, monkeypatch):
     # 5000 ms is the limit itself: not stale.
     assert "STALE_AT_DECISION" not in _decision_rules_at(monkeypatch, tmp_path / "edge", 5_000)
+
+
+def test_older_ws_leg_is_rejected_even_when_poll_is_fresh(tmp_path, monkeypatch):
+    received_ms = 1_010_000
+    with_clock = LunaService(_cfg(tmp_path), clock_ms=lambda: received_ms + 2)
+    _warm(with_clock)
+    _force_routes(monkeypatch, [_route()])
+    books = books_from_poll(_payload(), received_ms)
+    books["BTCUSDT"] = replace(books["BTCUSDT"], received_timestamp_ms=received_ms - 4_999)
+    doc = with_clock.step_books(books, received_ms)
+    with_clock.close()
+
+    decision, = doc["last_snapshot"]["decisions"]
+    assert decision["rule"] == "STALE_AT_DECISION"
+    assert decision["symbol"] == "BTCUSDT"
+    assert decision["book_age_ms"] == 5_001
+    assert doc["trades_total"] == 0
 
 
 def test_default_has_no_time_cooldown(tmp_path):
