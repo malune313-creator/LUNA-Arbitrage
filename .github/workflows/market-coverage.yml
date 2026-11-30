@@ -44,13 +44,20 @@ jobs:
           mkdir -p coverage_out
           curl -sS --max-time 20 -H "User-Agent: luna-market-coverage/1.0 (read-only)" \
             https://apiv2.nobitex.ir/v2/options -o coverage_out/options.json
-          python3 -c "import json;d=json.load(open('coverage_out/options.json'));print('options keys:',list(d)[:10]);print('markets:',len(d.get('nobitex',d).get('markets',d.get('markets',{})) if isinstance(d,dict) else 0))" || true
-          head -c 1500 coverage_out/options.json; echo
+
+      - name: Options rule-field coverage per market
+        env:
+          PYTHONPATH: src
+        run: |
+          python3 tools/market_coverage/options_coverage.py \
+            --coverage coverage_out --options coverage_out/options.json
 
       - name: Print summary to the job log
         if: always()
         run: |
           cat coverage_out/summary.json || echo "no summary.json"
+          echo "---- options_coverage.json ----"
+          cat coverage_out/options_coverage.json || true
           echo "---- symbols.csv ----"
           cat coverage_out/symbols.csv || true
 
