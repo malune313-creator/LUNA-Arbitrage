@@ -2,6 +2,10 @@ name: Market Coverage (read-only)
 
 # Manual only. Public GET requests to Nobitex; no keys, no orders.
 on:
+  # Push to this branch runs the job with the defaults below (GitHub registers workflow_dispatch
+  # only from the default branch, so push is the reliable trigger for a non-default branch).
+  push:
+    branches: [coverage/hourly]
   workflow_dispatch:
     inputs:
       hours:
@@ -29,8 +33,8 @@ jobs:
 
       - name: Run market coverage
         env:
-          HOURS: ${{ inputs.hours }}
-          INTERVAL: ${{ inputs.interval }}
+          HOURS: ${{ inputs.hours || '0.02' }}
+          INTERVAL: ${{ inputs.interval || '0.2' }}
         run: |
           python3 tools/market_coverage/market_coverage.py \
             --hours "$HOURS" --interval "$INTERVAL" --out coverage_out
