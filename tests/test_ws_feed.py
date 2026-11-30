@@ -70,6 +70,20 @@ def test_feed_subscribes_in_chunks_answers_keepalive_and_applies_books(monkeypat
     assert conn.closed
 
 
+def test_feed_applies_multiple_books_in_one_frame():
+    store = WsBookStore()
+    store.set_symbols(["BTCIRT", "ETHIRT"])
+    publications = [
+        json.dumps({"push": {"channel": PREFIX + symbol, "pub": {"data": GOOD}}})
+        for symbol in store.symbols()
+    ]
+    conn = ScriptedConn(["\n".join(["{}", *publications])])
+    feed = WsBookFeed(store, connect=lambda url: conn, clock_ms=lambda: 1000, sleep=lambda s: None)
+    feed.run(max_sessions=1)
+    assert set(store.fresh(1000, 0)) == {"BTCIRT", "ETHIRT"}
+    assert "{}" in conn.sent
+
+
 def test_each_slot_subscribes_only_its_slice_and_slices_stay_under_limit():
     store = WsBookStore()
     symbols = [f"M{i:03d}IRT" for i in range(700)]
