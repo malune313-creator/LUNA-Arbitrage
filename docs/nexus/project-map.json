@@ -2,13 +2,13 @@
   "schema_version": "2.1",
   "project_id": "LUNA-NOBITEX-ARB",
   "project_name": "LUNA - Nobitex triangular arbitrage (paper only)",
-  "map_revision": 3,
+  "map_revision": 4,
   "status": "DRAFT_FOR_OWNER_REVIEW",
   "created_at": "2026-11-29T00:00:00Z",
-  "updated_at": "2026-11-30T19:00:00Z",
+  "updated_at": "2026-11-30T19:30:00Z",
   "updated_by": "Claude (NEXUS mapping, recommendation only)",
   "baseline_revision_hash": null,
-  "change_summary": "Corrected evidence (screen run cancelled, no funnel output; 80 min recording) and replaced fixed-window collection with continuous collection proposal (BLK-11).",
+  "change_summary": "Rev 4: min value confirmed; docs evidence added; latency allowance recorded; blockers and actions refreshed.",
   "project_brief": {
     "goal": "Deterministic, risk-controlled, paper-only triangular arbitrage research on Nobitex spot. Real trading gated.",
     "decision_to_support": "Whether a route is executable and profitable after costs, under owner-approved gates.",
@@ -90,20 +90,6 @@
       "status": "OPEN"
     },
     {
-      "blocker_id": "BLK-2",
-      "node_id": "BR-RULES",
-      "description": "min_quantity per market is UNKNOWN in options (DECISION-8 activation).",
-      "owner": "Darvish (decision owner)",
-      "status": "OPEN"
-    },
-    {
-      "blocker_id": "BLK-3",
-      "node_id": "BR-RULES",
-      "description": "minOrders rls/usdt not mapped to min-notional decisions.",
-      "owner": "Darvish (decision owner)",
-      "status": "OPEN"
-    },
-    {
       "blocker_id": "BLK-4",
       "node_id": "BR-RULES",
       "description": "Scale of 14 multiplier markets (1K_, 1M_, 100K_, 1B_) unverified; excluded.",
@@ -156,6 +142,34 @@
       "blocker_id": "BLK-11",
       "node_id": "BR-DATA",
       "description": "Owner decision needed: polling cadence for continuous collection (proposed: 1 s REST within the 300/min ceiling, or WebSocket push with REST reconciliation). 5 s is the current setting.",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-12",
+      "node_id": "BR-RULES",
+      "description": "Per-market precision table from nobitex.ir/policies/markets not obtained (operator to supply).",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-13",
+      "node_id": "BR-DATA",
+      "description": "Latency allowance scope (book age, end-to-end, or reference age) for DECISION-7B. Not wired.",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-14",
+      "node_id": "BR-DATA",
+      "description": "Operator-network latency (REST and WebSocket) not measured.",
+      "owner": "Operator",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-15",
+      "node_id": "BR-CONNECT",
+      "description": "REST 1 s cadence conflicts with official cache guidance (1-10 s); cadence and WS primary need owner decision.",
       "owner": "Darvish (decision owner)",
       "status": "OPEN"
     }
@@ -497,14 +511,14 @@
       "parent_id": "PROJECT-ROOT",
       "purpose": "Tick, step, min quantity, min notional, fees: source and verification per field. Unknown stays unknown.",
       "owner": "",
-      "status": "BLOCKED",
+      "status": "IN_PROGRESS",
       "goal_links": [],
       "acceptance_criteria": [],
       "evidence_refs": [
         "EV-OPTIONS-PRESENCE"
       ],
       "created_at": "2026-11-30T14:00:00Z",
-      "updated_at": "2026-11-30T14:00:00Z",
+      "updated_at": "2026-11-30T19:30:00Z",
       "retired": false
     },
     {
@@ -512,7 +526,7 @@
       "node_type": "BRANCH",
       "name": "Market data integrity and freshness",
       "parent_id": "PROJECT-ROOT",
-      "purpose": "Continuous book collection (no fixed window). Freshness 5 s (owner-approved). Fail-closed.",
+      "purpose": "Continuous book collection; WebSocket primary (docs), REST snapshot. Book-age limit 5 s wired; 8 s allowance recorded (DECISION-7B), scope pending.",
       "owner": "",
       "status": "IN_PROGRESS",
       "goal_links": [],
@@ -521,7 +535,7 @@
         "EV-REST-1H"
       ],
       "created_at": "2026-11-30T14:00:00Z",
-      "updated_at": "2026-11-30T19:00:00Z",
+      "updated_at": "2026-11-30T19:30:00Z",
       "retired": false
     },
     {
@@ -650,7 +664,7 @@
     "stage_number": 8,
     "stage_name": "Engineering",
     "branch_id": "BR-RULES",
-    "summary": "Engineering partly complete; stage 9 not started because no verified rules exist.",
+    "summary": "Minimum value confirmed; precision meaning documented; latency and cadence decisions open.",
     "evidence_refs": [
       "EV-REST-1H",
       "EV-OPTIONS-PRESENCE"
@@ -660,26 +674,28 @@
   "next_action": {
     "action_id": "NEXT-001",
     "target_node_id": "BR-RULES",
-    "description": "Owner provides written source for tick/step meaning, or approves a verification path.",
+    "description": "Owner acknowledges DECISION-3 (decimal precision = tick/step) using docs-api evidence and the nobitex.ir table, once obtained.",
     "priority": 1,
     "readiness": "WAITING_FOR_OWNER",
     "parallelizable": false,
-    "rationale": "Blocks every executable market (BLK-1).",
-    "prerequisites": [],
+    "rationale": "Blocks executable markets (BLK-1, BLK-12).",
+    "prerequisites": [
+      "Operator supplies precision table (BLK-12)"
+    ],
     "accountable_owner": "Darvish (decision owner)",
-    "expected_output": "Written source or owner approval recorded in decision_log.",
+    "expected_output": "Written acknowledgement.",
     "acceptance_evidence": [
-      "Source URL or document recorded with date"
+      "Owner note with date"
     ],
     "blocking_conditions": [
-      "No source yet"
+      "Table not supplied"
     ]
   },
   "resume_point": {
-    "summary": "Owner to choose collection cadence (BLK-11). Screen run has no funnel output. Draft map corrected 2026-11-30.",
+    "summary": "Waiting on: precision table (operator), latency output (operator), 8 s scope and cadence (owner).",
     "next_action_id": "NEXT-001",
     "checkpoint_ref": null,
-    "created_at": "2026-11-30T19:00:00Z"
+    "created_at": "2026-11-30T19:30:00Z"
   },
   "checkpoints": [],
   "drift_register": [],
@@ -694,6 +710,18 @@
       "decision_id": "DEC-OPEN-2",
       "question": "Continuous collection cadence (1 s REST or WebSocket) and host (Render disk)",
       "status": "OPEN",
+      "owner": "Darvish (decision owner)"
+    },
+    {
+      "decision_id": "DEC-8-CONFIRMED",
+      "question": "Minimum order value",
+      "status": "OWNER_CONFIRMED_2026-11-30",
+      "value": "500000 rial, 0.5 USDT"
+    },
+    {
+      "decision_id": "DEC-7B",
+      "question": "Latency allowance 8 s",
+      "status": "RECORDED_SCOPE_PENDING",
       "owner": "Darvish (decision owner)"
     }
   ],
@@ -745,22 +773,44 @@
       "observed_at": "2026-11-30T14:49Z",
       "confidence": "OBSERVED",
       "limits": "One run on GitHub runner"
+    },
+    {
+      "evidence_id": "EV-DOCS-PRECISION",
+      "claim": "Official docs (nobitex/docs-api d5330f0): monetary precision = decimal places 0-8 per market; amount truncated down, price banker-rounded",
+      "source": "github.com/nobitex/docs-api source/includes/_market_trade.md",
+      "observed_at": "2026-11-30",
+      "confidence": "OFFICIAL_DOCUMENTED",
+      "limits": "Per-market table on nobitex.ir/policies/markets not fetched"
+    },
+    {
+      "evidence_id": "EV-DOCS-CACHE",
+      "claim": "Official docs: REST order book cached under 1 s; advised 1-10 s between loops; WS publishes on change only",
+      "source": "docs-api _market_data.md, _websocket.md",
+      "observed_at": "2026-11-30",
+      "confidence": "OFFICIAL_DOCUMENTED",
+      "limits": "Describes service behaviour; not measured by us"
+    },
+    {
+      "evidence_id": "EV-MIN-VALUE",
+      "claim": "Minimum order value 500,000 rial and 0.5 USDT (owner DECISION-6, re-confirmed 2026-11-30). Docs-api still shows 3,000,000 rial / 11 USDT (stale)",
+      "source": "RULES_CONSOLIDATED; DECISION_8; owner chat",
+      "observed_at": "2026-11-30",
+      "confidence": "OWNER",
+      "limits": "Not activated on service"
+    },
+    {
+      "evidence_id": "EV-LATENCY-GH",
+      "claim": "Fetch latency from GitHub runner, 4204 polls: min 702 ms, median 747, p95 1185, max 3015",
+      "source": "run 46418396675 summary.json",
+      "observed_at": "2026-11-30",
+      "confidence": "OBSERVED",
+      "limits": "GitHub runner only, not operator network"
     }
   ],
   "issue_register": [
     {
       "issue_id": "BLK-1",
       "description": "Written source for meaning of tick/step precision fields (DECISION-3). Blocks all executable markets.",
-      "status": "OPEN"
-    },
-    {
-      "issue_id": "BLK-2",
-      "description": "min_quantity per market is UNKNOWN in options (DECISION-8 activation).",
-      "status": "OPEN"
-    },
-    {
-      "issue_id": "BLK-3",
-      "description": "minOrders rls/usdt not mapped to min-notional decisions.",
       "status": "OPEN"
     },
     {
@@ -800,7 +850,27 @@
     },
     {
       "issue_id": "BLK-11",
-      "description": "Polling cadence decision (1 s proposed) and continuous host",
+      "description": "Owner decision needed: polling cadence for continuous collection (proposed: 1 s REST within the 300/min ceiling, or WebSocket push with REST reconciliation). 5 s is the current setting.",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-12",
+      "description": "Per-market precision table from nobitex.ir/policies/markets not obtained (operator to supply).",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-13",
+      "description": "Latency allowance scope (book age, end-to-end, or reference age) for DECISION-7B. Not wired.",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-14",
+      "description": "Operator-network latency (REST and WebSocket) not measured.",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-15",
+      "description": "REST 1 s cadence conflicts with official cache guidance (1-10 s); cadence and WS primary need owner decision.",
       "status": "OPEN"
     }
   ],
@@ -808,70 +878,68 @@
     {
       "action_id": "NEXT-001",
       "target_node_id": "BR-RULES",
-      "description": "Owner provides written source for tick/step meaning, or approves a verification path.",
+      "description": "Owner acknowledges DECISION-3 (decimal precision = tick/step) using docs-api evidence and the nobitex.ir table, once obtained.",
       "priority": 1,
       "readiness": "WAITING_FOR_OWNER",
       "parallelizable": false,
-      "rationale": "Blocks every executable market (BLK-1).",
-      "prerequisites": [],
+      "rationale": "Blocks executable markets (BLK-1, BLK-12).",
+      "prerequisites": [
+        "Operator supplies precision table (BLK-12)"
+      ],
       "accountable_owner": "Darvish (decision owner)",
-      "expected_output": "Written source or owner approval recorded in decision_log.",
+      "expected_output": "Written acknowledgement.",
       "acceptance_evidence": [
-        "Source URL or document recorded with date"
+        "Owner note with date"
       ],
       "blocking_conditions": [
-        "No source yet"
+        "Table not supplied"
       ]
     },
     {
       "action_id": "NEXT-002",
-      "target_node_id": "BR-RISK",
-      "description": "Owner sets slippage, recurrence, min edge and freshness values.",
+      "target_node_id": "BR-DATA",
+      "description": "Operator runs latency commands (REST 20 samples, WS first message) and sends output.",
       "priority": 2,
-      "readiness": "WAITING_FOR_OWNER",
+      "readiness": "READY_FOR_OPERATOR",
       "parallelizable": true,
-      "rationale": "Needed before paper gates (BLK-6, BLK-7).",
+      "rationale": "BLK-14; decides DECISION-7B and cadence.",
       "prerequisites": [],
-      "accountable_owner": "Darvish (decision owner)",
-      "expected_output": "Versioned config values.",
+      "accountable_owner": "Operator",
+      "expected_output": "Latency tables.",
       "acceptance_evidence": [
-        "Config commit approved by owner"
+        "Command output pasted"
       ],
-      "blocking_conditions": [
-        "No values"
-      ]
+      "blocking_conditions": []
     },
     {
       "action_id": "NEXT-003",
-      "target_node_id": "BR-SIM",
-      "description": "Re-run the funnel on recording 46428962192 data or on a continuous recording; do not record funnel counts until the job finishes.",
+      "target_node_id": "BR-DATA",
+      "description": "Owner states scope of 8 s allowance (book age, end-to-end, or reference age) and cadence (REST 1 s or WebSocket primary).",
       "priority": 3,
-      "readiness": "BLOCKED_BY_RUN_TIMEOUT",
+      "readiness": "WAITING_FOR_OWNER",
       "parallelizable": true,
-      "rationale": "Run 46428962192 produced no funnel output (cancelled at timeout).",
+      "rationale": "BLK-13, BLK-15.",
       "prerequisites": [],
-      "accountable_owner": "Engineering",
-      "expected_output": "Funnel summary with counts by reason.",
+      "accountable_owner": "Darvish (decision owner)",
+      "expected_output": "Decision note.",
       "acceptance_evidence": [
-        "Job log excerpt"
+        "Owner reply"
       ],
-      "blocking_conditions": [
-        "Run not finished"
-      ]
+      "blocking_conditions": []
     },
     {
       "action_id": "NEXT-004",
       "target_node_id": "BR-CONNECT",
-      "description": "Explain WS fresh-set gap (~144 vs 478) using recorded WS and REST data.",
+      "description": "Engineering benchmark on GitHub: persistent connection vs new TLS per request; parse time for 478 books; WebSocket first-message time.",
       "priority": 4,
       "readiness": "READY",
       "parallelizable": true,
-      "rationale": "BLK-8.",
+      "rationale": "Speed is the arbitrage constraint; language change not justified by current data.",
       "prerequisites": [],
       "accountable_owner": "Engineering",
-      "expected_output": "Root cause or a labelled hypothesis.",
+      "expected_output": "Benchmark table with run id.",
       "acceptance_evidence": [
-        "Comparison table"
+        "Job log"
       ],
       "blocking_conditions": []
     },
@@ -888,22 +956,6 @@
       "expected_output": "Confirmation.",
       "acceptance_evidence": [
         "Owner confirmation"
-      ],
-      "blocking_conditions": []
-    },
-    {
-      "action_id": "NEXT-006",
-      "target_node_id": "BR-DATA",
-      "description": "Owner decides collection cadence: continuous 1 s REST polling (60/min, within the 300/min ceiling) or WebSocket push. Engineering then builds a continuous recorder with hourly file rotation on persistent disk.",
-      "priority": 2,
-      "readiness": "WAITING_FOR_OWNER",
-      "parallelizable": true,
-      "rationale": "Fixed windows on GitHub are not continuous; BLK-11.",
-      "prerequisites": [],
-      "accountable_owner": "Darvish (decision owner)",
-      "expected_output": "Decision recorded in decision_log.",
-      "acceptance_evidence": [
-        "Owner approval"
       ],
       "blocking_conditions": []
     }
