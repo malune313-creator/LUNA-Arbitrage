@@ -273,9 +273,11 @@ class LunaService:
         # The hunt measures book age at the fetch time. The decision is made later (the hunt can take
         # tens of seconds on a small host), so the age is checked again at decision time.
         decision_ms = self._clock_ms()
-        # DECISION-7: the book must be at most 5 s old at decision time (not in the future, not stale).
-        fresh_at_decision, freshness_reason = decision_freshness(received_ms, decision_ms, OWNER_MAX_REFERENCE_AGE_MS)
-        stale_at_decision = not fresh_at_decision
+        # WS books arrive independently. Check their own local receive times, not the poll time.
+        book_freshness = {
+            symbol: decision_freshness(book.received_timestamp_ms, decision_ms)
+            for symbol, book in books.items()
+        }
         decisions = []
         allowed: list[PricedRoute] = []
         # Daily realized P&L per origin, computed once per snapshot (not once per route).
@@ -305,10 +307,13 @@ class LunaService:
                                   "rule": "UNCHANGED_BOOK", "reason": "books unchanged since last applied",
                                   "net_profit": str(route.net_profit)})
                 continue
-            if stale_at_decision:
+            stale_symbol = min((symbol for symbol in route.markets if not book_freshness[symbol][0]), default=None)
+            if stale_symbol is not None:
                 decisions.append({"route_id": route.route_id, "origin": route.origin, "allowed": False,
                                   "rule": "STALE_AT_DECISION",
-                                  "reason": "books older than the age limit when the decision was made",
+                                  "reason": book_freshness[stale_symbol][1],
+                                  "symbol": stale_symbol,
+                                  "book_age_ms": decision_ms - books[stale_symbol].received_timestamp_ms,
                                   "net_profit": str(route.net_profit)})
                 continue
             # Losing routes keep their path to the loss controls; the minimum edge applies to profitable routes.
