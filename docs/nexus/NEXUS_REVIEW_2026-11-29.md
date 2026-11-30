@@ -4,6 +4,29 @@ Status: recommendation only. NEXUS does not approve, authorise, or change anythi
 
 Basis: `docs/nexus/SESSION_LOG_2026-11-29.md`, `docs/nexus/STATUS.md`, `docs/nexus/OPEN_ITEMS_2026-11-28.md`, and the Render observations recorded there.
 
+
+## Follow-up review, 2026-11-30
+
+Review method: [NEXUS v4.2](../../skills/nexus-v4.2/SKILL.md). Scope: evidence review and a staged paper-mode startup plan. Deployment and runtime checks are pending. Sections 1–10 below preserve the 2026-11-29 record.
+
+### Findings and evidence
+
+- **Repository:** `mvp/paper-pipeline` was at [13529e7](https://github.com/malune313-creator/LUNA-Arbitrage/commit/13529e7) during this review. The funnel logger, replay runner and focused tests exist at that revision. The runner compares a verified-rules universe and a placeholder-constraints screening universe. The latter is suitable for diagnostics only. The existing tests cover labels, counts and JSONL output. Decision parity and per-cycle lifetime measurement still need evidence.
+- **Validation:** [STATUS.md](STATUS.md) reports 642 tests passed on an earlier revision. This review did not rerun tests, and the GitHub workflow lookup returned no runs for `13529e7`. The current tip's test result and current Render health remain unverified. Feed observations below come from the historical session log.
+- **Integration:** [PR #5](https://github.com/malune313-creator/LUNA-Arbitrage/pull/5) remains open. [PR #8](https://github.com/malune313-creator/LUNA-Arbitrage/pull/8) has a successful CI run on its own head and remains open. Its broader graph and metadata changes are separate from the current paper baseline.
+- **Constraint:** Recorded rules evidence still leaves zero eligible markets on the primary path. Owner-confirmed mappings and public options are inputs to verification. They do not by themselves establish a complete, activated rules set. Synthetic simulation uses virtual capital and can validate the application flow. Profitability and readiness for real funds remain unverified.
+
+### Startup plan and acceptance checks
+
+| Order | Work | Acceptance check |
+|---|---|---|
+| 1 | Verify the paper baseline at the pinned revision in an isolated workspace. Run the full suite, compile check and existing paper-only guard. | Record the commit and actual outputs. Investigate failures before using the build. |
+| 2 | Start the isolated paper simulator with separate state. Check the process, read-only dashboard and data path. | Check `/healthz` and `/readyz` independently where supported, confirm the dashboard labels and check that snapshot timestamps advance. Record access or feed failures explicitly. |
+| 3 | Before an operator-facing Render restart, confirm the dashboard token has been rotated and preserve any needed ledger or recordings. Check both services independently if a Render release is undertaken. | Record service and revision, health and readiness, timestamps, and whether state survived. Keep the primary service gated while its rules are incomplete. |
+| 4 | Run the existing funnel against a retained public recording, then capture a week of data on stable storage. Extend per-cycle measurement only where the funnel cannot answer freshness or lifetime questions. | Record duration and gaps, recording hash, rule provenance and rejection counts. Compare both evidence modes with their labels intact. Use a parity check for any new logging. |
+
+Review decision: proceed to isolated paper-mode verification when implementation starts. Real-data validation and primary paper execution remain gated by verified market rules and usable recordings. This review provides no evidence of positive net returns.
+
 ## 1. Goal and baseline
 
 - Goal (project charter): a deterministic, risk-controlled, paper-only triangular-arbitrage research system for Nobitex spot markets. Real trading stays gated by independent review and owner approval.
