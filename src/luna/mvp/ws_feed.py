@@ -162,14 +162,16 @@ class WsBookFeed:
                     kind, text = conn.recv_message()
                     if kind == "close":
                         break
-                    if text == "{}":
-                        conn.send_text("{}")  # keepalive reply, required within 25 s
-                        continue
-                    parsed = parse_publication(text)
-                    if parsed is None:
-                        continue
-                    channel, data = parsed
-                    self.store.apply(channel, data, self._clock_ms())
+                    received_ms = self._clock_ms()
+                    for part in text.split("\n"):
+                        part = part.strip()
+                        if part == "{}":
+                            conn.send_text("{}")  # keepalive reply, required within 25 s
+                            continue
+                        parsed = parse_publication(part)
+                        if parsed is not None:
+                            channel, data = parsed
+                            self.store.apply(channel, data, received_ms)
             except Exception as exc:
                 self.store.last_error = type(exc).__name__
             finally:
