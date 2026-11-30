@@ -68,3 +68,46 @@ jobs:
           name: market-coverage-${{ github.run_id }}
           path: coverage_out/
           retention-days: 14
+
+  # One hour of REST books every 5 s, then the funnel (EXECUTABLE + SCREEN_ONLY) and its summary.
+  # Runs only when the pushed commit message contains [screen-hour] (the coverage job above is the default).
+  screen:
+    if: contains(github.event.head_commit.message, '[screen-hour]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Record one hour of REST books (5 s interval, 720 polls)
+        env:
+          PYTHONPATH: src
+        run: |
+          python3 src/luna/recorder.py --out-dir coverage_out/rec --interval 5 --max-polls 720
+
+      - name: Funnel over the recording (EXECUTABLE with owner rules; SCREEN_ONLY over all markets)
+        env:
+          PYTHONPATH: src
+        run: |
+          cat coverage_out/rec/*.jsonl > coverage_out/rec_all.jsonl
+          wc -l coverage_out/rec_all.jsonl
+          python3 tools/funnel_log/run_funnel.py --recording coverage_out/rec_all.jsonl \
+            --rules analysis/nobitex_options/owner_rules_2026-11-27.json --out coverage_out/funnel.jsonl
+          python3 tools/funnel_log/summarize.py coverage_out/funnel.jsonl > coverage_out/funnel_summary.json
+
+      - name: Print funnel summary to the job log
+        if: always()
+        run: |
+          cat coverage_out/funnel_summary.json || echo "no funnel summary"
+
+      - name: Upload screen results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-hour-${{ github.run_id }}
+          path: coverage_out/
+          retention-days: 14
+
