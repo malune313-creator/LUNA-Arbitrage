@@ -42,6 +42,13 @@ Review method: [NEXUS v4.2](../../skills/nexus-v4.2/SKILL.md). Scope: evidence r
 
 Verification: compileall passed. Direct execution of the mixed-age WebSocket regression and both 5,000/5,001 ms boundary tests passed, as did six paper-only checks. The full pytest suite and real-feed verification remain pending. The changes are on the review branch.
 
+### Follow-up code review
+
+- The WebSocket feed now processes each newline-delimited message in a frame separately, replies to batched keepalives, and records the same receive timestamp for the frame's books.
+- The market rules loader now excludes malformed document shapes, rows and verification values without losing subsequent valid rows. Verification and owner-activation requirements still apply.
+- The public WebSocket recorder reports publication frame counts, records initial connection budget exhaustion and exits unsuccessfully with no publication frames. A successful exit indicates receipt of at least one publication. Duration and per-market coverage must be verified from the recording.
+- Python compilation, focused rules and WebSocket assertions, a simulated recorder connection failure and all six Paper Only checks passed. The full pytest suite and real-feed verification remain pending. The offline review covered the relevant runtime and recorder paths and does not certify every repository file.
+
 ### Startup plan and acceptance checks
 
 | Order | Work | Acceptance check |
