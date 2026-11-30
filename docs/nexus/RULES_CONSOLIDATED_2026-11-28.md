@@ -25,9 +25,9 @@ Approval of this structure: PENDING owner. Nothing here is a profit claim.
 ## 3. Minimums and tick, step
 | Rule | Value | Status | Enforced in |
 |---|---|---|---|
-| Minimum order value | 500,000 rial (50,000 toman) and 0.5 USDT, from live `minOrders` | OWNER (DECISION-6, 2026-11-28); source VERIFIED on 2026-11-23 | `min_notional_floor`, `rules` |
-| Documented floor 3,000,000 rial / 11 USDT | Removed. Superseded | OWNER (DECISION-6) | — |
-| Tick and step | From `pricePrecisions` and `amountPrecisions` | OWNER (DECISION-3). PENDING written acknowledgement that this is an exception to the "no inference from precision" rule | `rules` (OPERATOR_CONFIRMED) |
+| Minimum order value | 500,000 rial (50,000 toman) and 0.5 USDT, from live `minOrders` | OWNER (DECISION-6, 2026-11-28; re-confirmed by owner in chat 2026-11-30). Source VERIFIED on 2026-11-23 | `min_notional_floor`, `rules` |
+| Documented floor 3,000,000 rial / 11 USDT | Removed. Superseded. Still shown in the public `nobitex/docs-api` repo (commit d5330f0, 2026-04-22), so that repo is stale on this point | OWNER (DECISION-6) | — |
+| Tick and step | From `pricePrecisions` and `amountPrecisions` | OWNER (DECISION-3). PENDING written acknowledgement that this is an exception to the "no inference from precision" rule. New evidence 2026-11-30: `nobitex/docs-api` (d5330f0) states that monetary precision is a number of decimal places, 0 to 8, varying by market; excess amount digits are truncated down and excess price digits are banker-rounded. This supports the meaning of the fields, but the per-market table on nobitex.ir/policies/markets was NOT fetched (not reachable from sandbox) | `rules` (OPERATOR_CONFIRMED) |
 | Minimum base quantity | Value-based: `min_quantity = 0`, and the value minimum applies | OWNER (DECISION-8), implemented, NOT deployed | `rules.VALUE_BASED_MINIMUM` |
 | Derived base quantity | `ceil_to_step(min_notional ÷ reference_price)`, label `DERIVED_FROM_MIN_NOTIONAL`. Alternative to DECISION-8, requires fresh reference | OWNER (DECISION-5), implemented, disabled | `derived_min_quantity` |
 
@@ -53,7 +53,7 @@ Choice between DECISION-8 and DECISION-5: DECISION-8 is the active rule. DECISIO
 ## 6. Request budgets (owner)
 | Class | Limit | Status | Used |
 |---|---|---|---|
-| Order book (service ceiling) | 300 per minute, ceiling not target; poll every 1 s (about 60 per minute) | OWNER_PROVIDED (table, 2026-11-28; request to use maximum) | Yes |
+| Order book (service ceiling) | 300 per minute, ceiling not target; poll every 1 s (about 60 per minute) | OWNER_PROVIDED (table, 2026-11-28; request to use maximum). OPEN QUESTION 2026-11-30: the official docs say calls under 1 s return cached data, advise waiting 1 to 10 s between loops, and recommend WebSocket (`public:orderbook-*`, sent on change only) with one REST snapshot first. Owner to decide cadence and whether WebSocket is the primary feed | Yes |
 | Private queries | 30 per minute | OWNER_PROVIDED | No |
 | Spot order placement | 300 per 10 minutes | OWNER_PROVIDED | No (orders disabled) |
 | Options refresh `/v2/options` | Once per 6 hours | OWNER | Yes; reports changes, does not change eligibility |
@@ -86,8 +86,9 @@ Choice between DECISION-8 and DECISION-5: DECISION-8 is the active rule. DECISIO
 - Private 30 per minute: superseded by the owner table (order status 300 per minute).
 
 ## 10. Owner actions pending
+(Owner decision 2026-11-30: minimum order value stays 500,000 rial and 0.5 USDT. Activation on the service still needs item 3 below.)
 1. Approve this structure.
-2. Acknowledge DECISION-3 (precision as tick and step) in writing.
+2. Acknowledge DECISION-3 (precision as tick and step) in writing. Evidence now on file: docs-api d5330f0 (decimal-place meaning), options `pricePrecisions` and `amountPrecisions`.
 3. Approve activation of the rules file (DECISION-8) on the service. The code gate is in place and default off: the owner adds an `owner_activation` block with `approved_by` and `approved_on` by hand.
 4. Give slippage and recurrence values, or keep those gates off.
 5. Confirm the Render workspace and whether storage is needed.
