@@ -110,10 +110,13 @@ def main(argv: list[str] | None = None) -> int:
 
     report = {"schema": "luna.full_run.v1", "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
               "paper_only": True, "network_calls": False, "stages": stages, "gates": GATES,
+              "tests_skipped": args.skip_tests,
               "all_stages_passed": all(s.get("passed") for s in stages)}
     (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    lines = [f"# LUNA full run {stamp}", "", f"All stages passed: {report['all_stages_passed']}", "", "## Stages"]
+    lines = [f"# LUNA full run {stamp}", "", f"All executed stages passed: {report['all_stages_passed']}", "", "## Stages"]
+    if args.skip_tests:
+        lines.append("- tests: SKIPPED (--skip-tests)")
     for s in stages:
         lines.append(f"- {s['stage']}: {'PASS' if s.get('passed') else 'FAIL'}")
     lines += ["", "## Gates (OFF or NOT_WIRED unless the owner approves)"]
