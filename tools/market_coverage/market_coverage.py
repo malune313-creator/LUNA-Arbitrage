@@ -28,7 +28,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-URL = "https://api.nobitex.ir/v3/orderbook/all"
+URL = "https://apiv2.nobitex.ir/v3/orderbook/all"  # same REST host as src/luna/nobitex_rest.py BASE_URL
 USER_AGENT = "luna-market-coverage/1.0 (read-only)"
 MIN_INTERVAL_S = 0.2  # 300 requests per minute: the owner-approved order-book ceiling
 BACKOFF_429_S = 60
