@@ -16,6 +16,12 @@ Review method: [NEXUS v4.2](../../skills/nexus-v4.2/SKILL.md). Scope: evidence r
 - **Integration:** [PR #5](https://github.com/malune313-creator/LUNA-Arbitrage/pull/5) remains open. [PR #8](https://github.com/malune313-creator/LUNA-Arbitrage/pull/8) has a successful CI run on its own head and remains open. Its broader graph and metadata changes are separate from the current paper baseline.
 - **Constraint:** Recorded rules evidence still leaves zero eligible markets on the primary path. Owner-confirmed mappings and public options are inputs to verification. They do not by themselves establish a complete, activated rules set. Synthetic simulation uses virtual capital and can validate the application flow. Profitability and readiness for real funds remain unverified.
 
+### Execution checkpoint, 2026-11-30
+
+- The direct Git connection failed at the Cloud proxy. The GitHub connector retrieved 195 selected files from `13529e7` using the changed-file inventory for PR #5. This inventory is not a full Git checkout.
+- Python 3.12.14 is available. `pytest` is absent, the direct PyPI probe failed at the proxy, and the network-enabled retry was interrupted. Full tests and simulator startup were not run in that attempt. Render was not changed.
+- Continue with file integrity, static checks and dependency verification in the isolated copy. Record each result before claiming readiness.
+
 ### Startup plan and acceptance checks
 
 | Order | Work | Acceptance check |
