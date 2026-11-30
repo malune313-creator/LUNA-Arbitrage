@@ -117,7 +117,8 @@ def main() -> int:
     if args.hours <= 0:
         raise SystemExit("hours must be positive")
 
-    requested = max(1, round(args.hours * 3600 / args.interval))
+    requested = max(1, round(args.hours * 3600 / args.interval))  # planned polls (reporting only)
+    deadline = time.monotonic() + args.hours * 3600
     args.out.mkdir(parents=True, exist_ok=True)
 
     seen: Counter = Counter()
@@ -128,17 +129,22 @@ def main() -> int:
     changes = 0
     failures = 0
     rate_limited = 0
+    latencies: list[float] = []
     consecutive_failures = 0
     max_consecutive_failures = 20  # fail fast: a dead host must not burn the whole run
 
     print(f"running {requested} polls every {args.interval} s (about {args.hours} h)", flush=True)
     try:
         with (args.out / "polls.jsonl").open("w", encoding="utf-8") as log:
-            for i in range(requested):
+            i = -1
+            while time.monotonic() < deadline:
+                i += 1
                 started = time.monotonic()
                 stamp = datetime.now(timezone.utc).isoformat()
                 try:
+                    t_fetch = time.monotonic()
                     payload = fetch(args.timeout)
+                    fetch_ms = round((time.monotonic() - t_fetch) * 1000, 1)
                 except urllib.error.HTTPError as exc:
                     failures += 1
                     consecutive_failures += 1
@@ -169,12 +175,12 @@ def main() -> int:
                     if previous is not None and syms != previous:
                         changes += 1
                     previous = syms
-                    log.write(json.dumps({"poll": i, "ts": stamp, "count": len(syms),
-                                          "symbols": sorted(syms)}) + "\n")
+                    latencies.append(fetch_ms)
+                    log.write(json.dumps({"poll": i, "ts": stamp, "fetch_ms": fetch_ms,
+                                          "count": len(syms), "symbols": sorted(syms)}) + "\n")
                     if i % 100 == 0:
                         print(f"poll {i + 1}/{requested}: {len(syms)} usable symbols", flush=True)
-                if i < requested - 1:
-                    time.sleep(max(0.0, args.interval - (time.monotonic() - started)))
+                time.sleep(max(0.0, args.interval - (time.monotonic() - started)))
     except KeyboardInterrupt:
         print("\nstopped by user; writing summary for completed polls", flush=True)
 
@@ -184,6 +190,13 @@ def main() -> int:
 
     summary = write_summary(args.out, per_poll_counts, seen, first_poll, last_poll,
                             changes, failures, rate_limited, requested, args.interval)
+    if latencies:
+        ordered = sorted(latencies)
+        summary["fetch_ms"] = {
+            "min": ordered[0], "median": statistics.median(ordered),
+            "p95": ordered[int(0.95 * (len(ordered) - 1))], "max": ordered[-1],
+        }
+        (args.out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
     return 0
 
