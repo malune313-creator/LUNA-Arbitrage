@@ -1,3 +1,4 @@
+from dataclasses import replace
 from decimal import Decimal as D
 
 import pytest
@@ -59,6 +60,14 @@ def test_book_at_never_uses_future_snapshots():
     assert book_at(hist, "BTCUSDT", 10_050, 1_000).exchange_timestamp_ms == 10_000
     with pytest.raises(ValueError, match="no snapshot"):
         book_at({"X": [book("X", "1", "2", ts=20_000)]}, "X", 10_000, 1_000)
+
+
+def test_book_at_ignores_exchange_time_until_snapshot_has_arrived():
+    previous = book("X", "1", "2", ts=10_000)
+    delayed = replace(book("X", "2", "3", ts=10_050), received_timestamp_ms=10_200)
+    history = {"X": [previous, delayed]}
+    assert book_at(history, "X", 10_100, 1_000) == previous
+    assert book_at(history, "X", 10_200, 1_000) == delayed
 
 
 def test_book_at_rejects_stale_snapshot():
