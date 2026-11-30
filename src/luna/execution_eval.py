@@ -33,7 +33,7 @@ SOURCES = {"RECORDED": "REPLAYED", "SYNTHETIC": "SIMULATED"}
 
 
 def book_at(history: Mapping[str, Sequence[OrderBook]], market: str, t_ms: int, max_age_ms: int) -> OrderBook:
-    """Latest snapshot with exchange timestamp <= t_ms. History must be sorted ascending."""
+    """Latest locally received snapshot at t_ms. History must be sorted by receive time."""
     if max_age_ms < 0:
         raise ValueError("max_age_ms must be non-negative")
     books = history.get(market)
@@ -41,13 +41,13 @@ def book_at(history: Mapping[str, Sequence[OrderBook]], market: str, t_ms: int, 
         raise ValueError(f"no history for {market}")
     chosen: OrderBook | None = None
     for book in books:
-        if book.exchange_timestamp_ms <= t_ms:
+        if book.received_timestamp_ms <= t_ms:
             chosen = book
         else:
             break
     if chosen is None:
         raise ValueError(f"no snapshot at or before t for {market}")
-    if t_ms - chosen.exchange_timestamp_ms > max_age_ms:
+    if t_ms - chosen.received_timestamp_ms > max_age_ms:
         raise ValueError(f"stale snapshot: {market}")
     return chosen
 
