@@ -1,0 +1,870 @@
+{
+  "schema_version": "2.1",
+  "project_id": "LUNA-NOBITEX-ARB",
+  "project_name": "LUNA - Nobitex triangular arbitrage (paper only)",
+  "map_revision": 2,
+  "status": "DRAFT_FOR_OWNER_REVIEW",
+  "created_at": "2026-11-29T00:00:00Z",
+  "updated_at": "2026-11-30T14:00:00Z",
+  "updated_by": "Claude (NEXUS mapping, recommendation only)",
+  "baseline_revision_hash": null,
+  "change_summary": "Registered LUNA with evidence from 2026-11-29 and 2026-11-30 GitHub runs. Not approved by owner.",
+  "project_brief": {
+    "goal": "Deterministic, risk-controlled, paper-only triangular arbitrage research on Nobitex spot. Real trading gated.",
+    "decision_to_support": "Whether a route is executable and profitable after costs, under owner-approved gates.",
+    "success_criteria": [],
+    "scope": [
+      "Public REST and WS data",
+      "Rules and fees per field",
+      "Paper ledger and funnel"
+    ],
+    "out_of_scope": [
+      "Live orders",
+      "Keys or private endpoints",
+      "Cross-exchange arbitrage",
+      "Profit claims without evidence"
+    ],
+    "stakeholders": [],
+    "decision_owner": "Darvish (decision owner)",
+    "system_boundary": "Nobitex public API + repo + luna-sim on Render + GitHub Actions",
+    "system_components": [],
+    "interfaces": [],
+    "dependencies": [],
+    "constraints": [
+      "Paper only",
+      "Fail closed",
+      "Decimal money",
+      "Push only to approved branches",
+      "No unverified rule inference"
+    ],
+    "resources": [],
+    "deadlines": [],
+    "sources": [
+      "docs/nexus/NEXUS_REVIEW_2026-11-29.md",
+      "GitHub runs 46418396675, 46428609922, 46428962192"
+    ],
+    "unknowns": [
+      "Tick/step meaning",
+      "min_quantity",
+      "Slippage",
+      "Recurrence",
+      "Account fee tier",
+      "WS vs REST gap"
+    ]
+  },
+  "option_catalogue": [],
+  "build_map": {
+    "modules": [
+      {
+        "name": "nobitex_rest / ws_feed",
+        "status": "IN_PROGRESS"
+      },
+      {
+        "name": "rules / exchange_snapshot",
+        "status": "BLOCKED"
+      },
+      {
+        "name": "discovery / cycle_pricing / route_sizing",
+        "status": "IN_PROGRESS"
+      },
+      {
+        "name": "risk gates",
+        "status": "BLOCKED"
+      },
+      {
+        "name": "funnel_log / simulation",
+        "status": "IN_PROGRESS"
+      }
+    ],
+    "contracts": [],
+    "build_sequence": [],
+    "tests": [],
+    "rollback_points": []
+  },
+  "blocker_register": [
+    {
+      "blocker_id": "BLK-1",
+      "node_id": "BR-RULES",
+      "description": "Written source for meaning of tick/step precision fields (DECISION-3). Blocks all executable markets.",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-2",
+      "node_id": "BR-RULES",
+      "description": "min_quantity per market is UNKNOWN in options (DECISION-8 activation).",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-3",
+      "node_id": "BR-RULES",
+      "description": "minOrders rls/usdt not mapped to min-notional decisions.",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-4",
+      "node_id": "BR-RULES",
+      "description": "Scale of 14 multiplier markets (1K_, 1M_, 100K_, 1B_) unverified; excluded.",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-5",
+      "node_id": "BR-RULES",
+      "description": "Account fee tier: only base taker tier used (IRT 0.25%, USDT 0.13%).",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-6",
+      "node_id": "BR-RISK",
+      "description": "Slippage and recurrence values not given by owner.",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-7",
+      "node_id": "BR-DATA",
+      "description": "Freshness 5 s vs 8 s not decided by owner; min edge default 0 to confirm.",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-8",
+      "node_id": "BR-CONNECT",
+      "description": "WS fresh-set (~144) vs REST (478) gap unexplained.",
+      "owner": "Operator/engineering",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-9",
+      "node_id": "BR-OPS",
+      "description": "Dashboard token LUNA_SIM_TOKEN exposed in chat; rotation pending.",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-10",
+      "node_id": "BR-OPS",
+      "description": "Render service LUNA-arbitrage mvp still exists; owner to delete in dashboard.",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    }
+  ],
+  "route_criteria": {
+    "preregistered_at": null,
+    "criteria": [],
+    "weights": {},
+    "hard_gates": [],
+    "tie_break_rule": "",
+    "decision_owner": "",
+    "delegated_envelope": ""
+  },
+  "candidate_routes": [],
+  "selection_record": {
+    "selected_route_id": null,
+    "status": "NOT_SELECTED",
+    "rationale": "",
+    "rejected_or_deferred_routes": [],
+    "approver": null,
+    "approval_status": "NOT_REQUESTED",
+    "residual_uncertainty": []
+  },
+  "stages": [
+    {
+      "stage_id": "S1",
+      "name": "Understand project",
+      "status": "PROPOSED",
+      "owner": "",
+      "ticks": [
+        {
+          "tick_id": "S1-T01",
+          "description": "Project brief captured",
+          "status": "PROPOSED",
+          "evidence": [],
+          "options": [],
+          "selected_option": null,
+          "rationale": "",
+          "blockers": [],
+          "unknowns": [],
+          "owner": "",
+          "updated_at": ""
+        }
+      ]
+    },
+    {
+      "stage_id": "S2",
+      "name": "Discover models and methods",
+      "status": "PROPOSED",
+      "owner": "",
+      "ticks": [
+        {
+          "tick_id": "S2-T01",
+          "description": "Needs mapped to model/method option cards",
+          "status": "PROPOSED",
+          "evidence": [],
+          "options": [],
+          "selected_option": null,
+          "rationale": "",
+          "blockers": [],
+          "unknowns": [],
+          "owner": "",
+          "updated_at": ""
+        }
+      ]
+    },
+    {
+      "stage_id": "S3",
+      "name": "Structure and build method",
+      "status": "PROPOSED",
+      "owner": "",
+      "ticks": [
+        {
+          "tick_id": "S3-T01",
+          "description": "Architecture and build map defined",
+          "status": "PROPOSED",
+          "evidence": [],
+          "options": [],
+          "selected_option": null,
+          "rationale": "",
+          "blockers": [],
+          "unknowns": [],
+          "owner": "",
+          "updated_at": ""
+        }
+      ]
+    },
+    {
+      "stage_id": "S4",
+      "name": "Blockers and route optimization",
+      "status": "PROPOSED",
+      "owner": "",
+      "ticks": [
+        {
+          "tick_id": "S4-T01",
+          "description": "Material blockers have three solution pathways and routes compared",
+          "status": "PROPOSED",
+          "evidence": [],
+          "options": [],
+          "selected_option": null,
+          "rationale": "",
+          "blockers": [],
+          "unknowns": [],
+          "owner": "",
+          "updated_at": ""
+        }
+      ]
+    },
+    {
+      "stage_id": "S5",
+      "name": "Select route",
+      "status": "PROPOSED",
+      "owner": "",
+      "ticks": [
+        {
+          "tick_id": "S5-T01",
+          "description": "Pre-registered selection rule applied and decision recorded",
+          "status": "PROPOSED",
+          "evidence": [],
+          "options": [],
+          "selected_option": null,
+          "rationale": "",
+          "blockers": [],
+          "unknowns": [],
+          "owner": "",
+          "updated_at": ""
+        }
+      ]
+    }
+  ],
+  "change_log": [
+    {
+      "revision": 1,
+      "timestamp": "YYYY-MM-DDThh:mm:ssZ",
+      "actor": "RECORD_ACTOR_OR_ROLE",
+      "summary": "Initial map created",
+      "changed_paths": []
+    }
+  ],
+  "completion": {
+    "tick_record_completeness": "NOT_ASSESSED",
+    "project_readiness": "NOT_ASSESSED",
+    "unresolved_blockers": [],
+    "human_approvals_pending": []
+  },
+  "goal_contract": {
+    "approved_goal": "",
+    "success_criteria": [],
+    "scope": [],
+    "non_goals": [],
+    "hard_invariants": [
+      "Paper only",
+      "No orders, cancels, withdrawals",
+      "No LLM in decisions",
+      "Fail closed"
+    ],
+    "negotiable_conditions": [],
+    "decision_owner": "Darvish (decision owner)",
+    "approval_status": "PENDING",
+    "approval_evidence": []
+  },
+  "baseline": {
+    "baseline_id": "BASELINE-001",
+    "map_revision": 2,
+    "baseline_hash": null,
+    "approved_by": "",
+    "approved_at": null,
+    "snapshot_refs": [
+      "mvp/paper-pipeline@13529e7",
+      "coverage/hourly@7c2797b"
+    ]
+  },
+  "lifecycle_position": [
+    {
+      "stage_number": 1,
+      "stage_name": "System Mapping",
+      "status": "IN_PROGRESS",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 2,
+      "stage_name": "Research",
+      "status": "IN_PROGRESS",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 3,
+      "stage_name": "Exploration",
+      "status": "COMPLETED",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 4,
+      "stage_name": "Evaluation",
+      "status": "COMPLETED",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 5,
+      "stage_name": "Requirements & Specification",
+      "status": "IN_PROGRESS",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 6,
+      "stage_name": "Modeling",
+      "status": "IN_PROGRESS",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 7,
+      "stage_name": "Architecture Design",
+      "status": "IN_PROGRESS",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 8,
+      "stage_name": "Engineering",
+      "status": "IN_PROGRESS",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 9,
+      "stage_name": "Validation",
+      "status": "NOT_STARTED",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 10,
+      "stage_name": "Problem Diagnosis & Resolution",
+      "status": "NOT_STARTED",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 11,
+      "stage_name": "Integration & System Testing",
+      "status": "NOT_STARTED",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 12,
+      "stage_name": "Optimization",
+      "status": "NOT_STARTED",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 13,
+      "stage_name": "Completion & Release",
+      "status": "NOT_STARTED",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    },
+    {
+      "stage_number": 14,
+      "stage_name": "Monitoring & Maintenance",
+      "status": "NOT_STARTED",
+      "entered_at": null,
+      "exit_criteria": [],
+      "evidence_refs": [],
+      "history_refs": []
+    }
+  ],
+  "project_tree": [
+    {
+      "node_id": "PROJECT-ROOT",
+      "node_type": "PROJECT",
+      "name": "LUNA - Nobitex intra-exchange triangular arbitrage (paper only)",
+      "parent_id": null,
+      "purpose": "Paper-only, read-only research system for Nobitex spot. Real orders disabled.",
+      "owner": "Darvish (decision owner)",
+      "status": "IN_PROGRESS",
+      "goal_links": [],
+      "acceptance_criteria": [],
+      "evidence_refs": [],
+      "created_at": "2026-11-30T14:00:00Z",
+      "updated_at": "2026-11-30T14:00:00Z",
+      "retired": false
+    },
+    {
+      "node_id": "BR-CONNECT",
+      "node_type": "BRANCH",
+      "name": "Public connectivity (REST + WebSocket)",
+      "parent_id": "PROJECT-ROOT",
+      "purpose": "Public REST order book and WS feed; no keys.",
+      "owner": "",
+      "status": "IN_PROGRESS",
+      "goal_links": [],
+      "acceptance_criteria": [],
+      "evidence_refs": [
+        "EV-REST-1H",
+        "EV-WS-GAP"
+      ],
+      "created_at": "2026-11-30T14:00:00Z",
+      "updated_at": "2026-11-30T14:00:00Z",
+      "retired": false
+    },
+    {
+      "node_id": "BR-RULES",
+      "node_type": "BRANCH",
+      "name": "Verified exchange rules and fees",
+      "parent_id": "PROJECT-ROOT",
+      "purpose": "Tick, step, min quantity, min notional, fees: source and verification per field. Unknown stays unknown.",
+      "owner": "",
+      "status": "BLOCKED",
+      "goal_links": [],
+      "acceptance_criteria": [],
+      "evidence_refs": [
+        "EV-OPTIONS-PRESENCE"
+      ],
+      "created_at": "2026-11-30T14:00:00Z",
+      "updated_at": "2026-11-30T14:00:00Z",
+      "retired": false
+    },
+    {
+      "node_id": "BR-DATA",
+      "node_type": "BRANCH",
+      "name": "Market data integrity and freshness",
+      "parent_id": "PROJECT-ROOT",
+      "purpose": "Book sync, freshness 5 s (owner-approved), fail-closed.",
+      "owner": "",
+      "status": "IN_PROGRESS",
+      "goal_links": [],
+      "acceptance_criteria": [],
+      "evidence_refs": [
+        "EV-REST-1H"
+      ],
+      "created_at": "2026-11-30T14:00:00Z",
+      "updated_at": "2026-11-30T14:00:00Z",
+      "retired": false
+    },
+    {
+      "node_id": "BR-DISCOVERY",
+      "node_type": "BRANCH",
+      "name": "Graph, route discovery and profit maths",
+      "parent_id": "PROJECT-ROOT",
+      "purpose": "3- and 4-leg cycles through IRT/USDT hubs; Decimal maths; cross-rate guard.",
+      "owner": "",
+      "status": "IN_PROGRESS",
+      "goal_links": [],
+      "acceptance_criteria": [],
+      "evidence_refs": [
+        "EV-SCREEN-1H"
+      ],
+      "created_at": "2026-11-30T14:00:00Z",
+      "updated_at": "2026-11-30T14:00:00Z",
+      "retired": false
+    },
+    {
+      "node_id": "BR-RISK",
+      "node_type": "BRANCH",
+      "name": "Feasibility and risk gates",
+      "parent_id": "PROJECT-ROOT",
+      "purpose": "Slippage, recurrence, min edge and depth gates. Owner values pending.",
+      "owner": "",
+      "status": "BLOCKED",
+      "goal_links": [],
+      "acceptance_criteria": [],
+      "evidence_refs": [],
+      "created_at": "2026-11-30T14:00:00Z",
+      "updated_at": "2026-11-30T14:00:00Z",
+      "retired": false
+    },
+    {
+      "node_id": "BR-SIM",
+      "node_type": "BRANCH",
+      "name": "Simulation, paper ledger and funnel log",
+      "parent_id": "PROJECT-ROOT",
+      "purpose": "Paper trades and measurement funnel; no profit evidence yet.",
+      "owner": "",
+      "status": "IN_PROGRESS",
+      "goal_links": [],
+      "acceptance_criteria": [],
+      "evidence_refs": [
+        "EV-FUNNEL-CODE"
+      ],
+      "created_at": "2026-11-30T14:00:00Z",
+      "updated_at": "2026-11-30T14:00:00Z",
+      "retired": false
+    },
+    {
+      "node_id": "BR-OPS",
+      "node_type": "BRANCH",
+      "name": "Operations (Render, GitHub runs, secrets)",
+      "parent_id": "PROJECT-ROOT",
+      "purpose": "luna-sim on Render with disk; GitHub Actions for read-only runs; token rotation pending.",
+      "owner": "",
+      "status": "IN_PROGRESS",
+      "goal_links": [],
+      "acceptance_criteria": [],
+      "evidence_refs": [],
+      "created_at": "2026-11-30T14:00:00Z",
+      "updated_at": "2026-11-30T14:00:00Z",
+      "retired": false
+    },
+    {
+      "node_id": "BR-GOV",
+      "node_type": "BRANCH",
+      "name": "Governance and owner approvals",
+      "parent_id": "PROJECT-ROOT",
+      "purpose": "Approval gates for rules, risk values, Render changes, branch pushes.",
+      "owner": "",
+      "status": "IN_PROGRESS",
+      "goal_links": [],
+      "acceptance_criteria": [],
+      "evidence_refs": [],
+      "created_at": "2026-11-30T14:00:00Z",
+      "updated_at": "2026-11-30T14:00:00Z",
+      "retired": false
+    }
+  ],
+  "dependency_graph": [
+    {
+      "edge_id": "DEP-1",
+      "from_node_id": "BR-RULES",
+      "to_node_id": "BR-DISCOVERY",
+      "relation": "BLOCKS",
+      "status": "ACTIVE",
+      "note": "Discovery cannot mark any market executable until tick/step/min are verified."
+    },
+    {
+      "edge_id": "DEP-2",
+      "from_node_id": "BR-DATA",
+      "to_node_id": "BR-DISCOVERY",
+      "relation": "BLOCKS",
+      "status": "ACTIVE",
+      "note": "Stale or unsynchronised books must reject opportunities."
+    },
+    {
+      "edge_id": "DEP-3",
+      "from_node_id": "BR-RISK",
+      "to_node_id": "BR-SIM",
+      "relation": "BLOCKS",
+      "status": "ACTIVE",
+      "note": "Slippage and recurrence values are needed before paper approval gates."
+    },
+    {
+      "edge_id": "DEP-4",
+      "from_node_id": "BR-CONNECT",
+      "to_node_id": "BR-DATA",
+      "relation": "FEEDS",
+      "status": "ACTIVE",
+      "note": "REST snapshots and WS deltas feed the book store."
+    },
+    {
+      "edge_id": "DEP-5",
+      "from_node_id": "BR-OPS",
+      "to_node_id": "BR-SIM",
+      "relation": "FEEDS",
+      "status": "ACTIVE",
+      "note": "luna-sim needs persistent disk for ledger and recordings."
+    }
+  ],
+  "current_position": {
+    "stage_number": 8,
+    "stage_name": "Engineering",
+    "branch_id": "BR-RULES",
+    "summary": "Engineering partly complete; stage 9 not started because no verified rules exist.",
+    "evidence_refs": [
+      "EV-REST-1H",
+      "EV-OPTIONS-PRESENCE"
+    ]
+  },
+  "work_state": [],
+  "next_action": {
+    "action_id": "NEXT-001",
+    "target_node_id": "BR-RULES",
+    "description": "Owner provides written source for tick/step meaning, or approves a verification path.",
+    "priority": 1,
+    "readiness": "WAITING_FOR_OWNER",
+    "parallelizable": false,
+    "rationale": "Blocks every executable market (BLK-1).",
+    "prerequisites": [],
+    "accountable_owner": "Darvish (decision owner)",
+    "expected_output": "Written source or owner approval recorded in decision_log.",
+    "acceptance_evidence": [
+      "Source URL or document recorded with date"
+    ],
+    "blocking_conditions": [
+      "No source yet"
+    ]
+  },
+  "resume_point": {
+    "summary": "Waiting on owner for tick/step source; screen run 46428962192 pending.",
+    "next_action_id": "NEXT-001",
+    "checkpoint_ref": null,
+    "created_at": "2026-11-30T14:00:00Z"
+  },
+  "checkpoints": [],
+  "drift_register": [],
+  "decision_log": [
+    {
+      "decision_id": "DEC-OPEN-1",
+      "question": "Source or approval path for tick/step meaning",
+      "status": "OPEN",
+      "owner": "Darvish (decision owner)"
+    }
+  ],
+  "evidence_registry": [
+    {
+      "evidence_id": "EV-REST-1H",
+      "claim": "REST /v3/orderbook/all: 478 symbols present in every poll of a 1 h run (4204 polls, 0 failed, 0 HTTP 429)",
+      "source": "GitHub run 46418396675 (coverage/hourly)",
+      "observed_at": "2026-11-30T12:24Z",
+      "confidence": "OBSERVED",
+      "limits": "Runner network only; not operator network"
+    },
+    {
+      "evidence_id": "EV-OPTIONS-PRESENCE",
+      "claim": "/v2/options: all 478 feed markets have raw pricePrecisions and amountPrecisions; minOrders keys rls and usdt present",
+      "source": "GitHub run 46428609922, options sha256 1d715cf1...",
+      "observed_at": "2026-11-30T13:27Z",
+      "confidence": "OBSERVED_PRESENCE_ONLY",
+      "limits": "Meaning of precision fields NOT verified; min_quantity absent"
+    },
+    {
+      "evidence_id": "EV-WS-GAP",
+      "claim": "luna-sim WS path shows about 144 fresh books vs 478 on REST",
+      "source": "luna-sim logs (earlier session)",
+      "observed_at": "2026-11-29",
+      "confidence": "HYPOTHESIS",
+      "limits": "Cause not identified"
+    },
+    {
+      "evidence_id": "EV-SCREEN-1H",
+      "claim": "One-hour REST recording + funnel (EXECUTABLE and SCREEN_ONLY) on GitHub",
+      "source": "workflow job screen, run 46428962192",
+      "observed_at": "pending",
+      "confidence": "PENDING",
+      "limits": "SCREEN_ONLY uses placeholder constraints; not profit evidence"
+    },
+    {
+      "evidence_id": "EV-FUNNEL-CODE",
+      "claim": "funnel_log and run_funnel: 5 unit tests pass (measurement only)",
+      "source": "commit 13529e7 on mvp/paper-pipeline",
+      "observed_at": "2026-11-29",
+      "confidence": "TESTED",
+      "limits": "Synthetic data only"
+    }
+  ],
+  "issue_register": [
+    {
+      "issue_id": "BLK-1",
+      "description": "Written source for meaning of tick/step precision fields (DECISION-3). Blocks all executable markets.",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-2",
+      "description": "min_quantity per market is UNKNOWN in options (DECISION-8 activation).",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-3",
+      "description": "minOrders rls/usdt not mapped to min-notional decisions.",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-4",
+      "description": "Scale of 14 multiplier markets (1K_, 1M_, 100K_, 1B_) unverified; excluded.",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-5",
+      "description": "Account fee tier: only base taker tier used (IRT 0.25%, USDT 0.13%).",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-6",
+      "description": "Slippage and recurrence values not given by owner.",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-7",
+      "description": "Freshness 5 s vs 8 s not decided by owner; min edge default 0 to confirm.",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-8",
+      "description": "WS fresh-set (~144) vs REST (478) gap unexplained.",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-9",
+      "description": "Dashboard token LUNA_SIM_TOKEN exposed in chat; rotation pending.",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-10",
+      "description": "Render service LUNA-arbitrage mvp still exists; owner to delete in dashboard.",
+      "status": "OPEN"
+    }
+  ],
+  "next_actions": [
+    {
+      "action_id": "NEXT-001",
+      "target_node_id": "BR-RULES",
+      "description": "Owner provides written source for tick/step meaning, or approves a verification path.",
+      "priority": 1,
+      "readiness": "WAITING_FOR_OWNER",
+      "parallelizable": false,
+      "rationale": "Blocks every executable market (BLK-1).",
+      "prerequisites": [],
+      "accountable_owner": "Darvish (decision owner)",
+      "expected_output": "Written source or owner approval recorded in decision_log.",
+      "acceptance_evidence": [
+        "Source URL or document recorded with date"
+      ],
+      "blocking_conditions": [
+        "No source yet"
+      ]
+    },
+    {
+      "action_id": "NEXT-002",
+      "target_node_id": "BR-RISK",
+      "description": "Owner sets slippage, recurrence, min edge and freshness values.",
+      "priority": 2,
+      "readiness": "WAITING_FOR_OWNER",
+      "parallelizable": true,
+      "rationale": "Needed before paper gates (BLK-6, BLK-7).",
+      "prerequisites": [],
+      "accountable_owner": "Darvish (decision owner)",
+      "expected_output": "Versioned config values.",
+      "acceptance_evidence": [
+        "Config commit approved by owner"
+      ],
+      "blocking_conditions": [
+        "No values"
+      ]
+    },
+    {
+      "action_id": "NEXT-003",
+      "target_node_id": "BR-SIM",
+      "description": "Read the one-hour screen run output (job screen) and record funnel counts as EV-SCREEN-1H.",
+      "priority": 3,
+      "readiness": "READY",
+      "parallelizable": true,
+      "rationale": "Run 46428962192 in progress.",
+      "prerequisites": [],
+      "accountable_owner": "Engineering",
+      "expected_output": "Funnel summary with counts by reason.",
+      "acceptance_evidence": [
+        "Job log excerpt"
+      ],
+      "blocking_conditions": [
+        "Run not finished"
+      ]
+    },
+    {
+      "action_id": "NEXT-004",
+      "target_node_id": "BR-CONNECT",
+      "description": "Explain WS fresh-set gap (~144 vs 478) using recorded WS and REST data.",
+      "priority": 4,
+      "readiness": "READY",
+      "parallelizable": true,
+      "rationale": "BLK-8.",
+      "prerequisites": [],
+      "accountable_owner": "Engineering",
+      "expected_output": "Root cause or a labelled hypothesis.",
+      "acceptance_evidence": [
+        "Comparison table"
+      ],
+      "blocking_conditions": []
+    },
+    {
+      "action_id": "NEXT-005",
+      "target_node_id": "BR-OPS",
+      "description": "Owner rotates LUNA_SIM_TOKEN and deletes LUNA-arbitrage mvp in Render.",
+      "priority": 1,
+      "readiness": "WAITING_FOR_OWNER",
+      "parallelizable": true,
+      "rationale": "Security and cost hygiene (BLK-9, BLK-10).",
+      "prerequisites": [],
+      "accountable_owner": "Darvish (decision owner)",
+      "expected_output": "Confirmation.",
+      "acceptance_evidence": [
+        "Owner confirmation"
+      ],
+      "blocking_conditions": []
+    }
+  ],
+  "recommended_primary_action_id": "NEXT-001"
+}
