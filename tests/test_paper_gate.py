@@ -37,7 +37,7 @@ def _controls(tmp_path):
 
 
 def _run(b, cycles, tmp_path=None, **extra):
-    permitted = {s: m for s, m in markets().items() if s != "BTCBNB"}
+    permitted = markets()
     kwargs = dict(initial_amounts=AMOUNTS, freshness_policy=FRESH, liquidity_policy=LIQ, now_ms=NOW)
     if tmp_path is not None and "controls" not in extra and "ungated" not in extra:
         kwargs["controls"] = _controls(tmp_path)
@@ -59,6 +59,16 @@ def test_single_snapshot_is_fail_closed_during_warm_up(tmp_path):
     report = _run(b, cycles, tmp_path=tmp_path, feed_gate=gate)
     assert not any(d.accepted for d in report.decisions)
     assert all(d.reason.startswith("GATE:CROSS_RATE_UNCONFIRMED") for d in report.decisions)
+
+
+def test_single_anchor_intermediate_does_not_require_impossible_cross_rate_warmup():
+    b = _at_now(books())
+    market_specs = markets()
+    gate = MarketFeedGate()
+    gate.observe(b, NOW)
+    kept, _, report = gate.admit(market_specs, b, NOW)
+    assert "BNBIRT" in kept
+    assert report.rejected.get("BNBIRT") != "CROSS_RATE_UNCONFIRMED:BNB"
 
 
 def test_stable_books_are_accepted_after_warm_up(tmp_path):

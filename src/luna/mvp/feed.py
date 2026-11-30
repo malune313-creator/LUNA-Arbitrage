@@ -10,6 +10,8 @@ from urllib.request import Request, urlopen
 
 from luna.cycle_pricing import MarketSpec
 from luna.market_constraints import MarketConstraints
+from luna.market_registry import MarketRegistry
+from luna.canonical import CanonicalMarket, MarketStatus, normalize_book_set, to_internal_orderbook
 from luna.orderbook import OrderBook, books_from_all_payload
 from luna.recorder import PATH
 from luna.replay import _split
@@ -53,14 +55,74 @@ def books_from_poll(payload: dict, received_ms: int) -> dict[str, OrderBook]:
     return books_from_all_payload(payload, received_ms)
 
 
+def markets_for_registry(
+    books: dict[str, OrderBook],
+    registry: MarketRegistry,
+    *,
+    source: str,
+    verified_rules: dict[str, MarketConstraints],
+) -> tuple[dict[str, MarketSpec], dict[str, MarketConstraints], dict[str, OrderBook]]:
+    """Build executable specs only from explicit canonical metadata and normalize their books.
+
+    No fee rates are inferred from quote currency or process defaults. Markets without
+    active status, verified constraints, fee rate, fee asset or provenance are excluded.
+    """
+    specs: dict[str, MarketSpec] = {}
+    constraints: dict[str, MarketConstraints] = {}
+    canonical_markets: dict[str, CanonicalMarket] = {}
+    for item in registry.eligible():
+        if item.symbol not in books or item.symbol not in verified_rules:
+            continue
+        try:
+            metadata_constraints = item.to_constraints()
+            if metadata_constraints != verified_rules[item.symbol]:
+                continue
+            specs[item.symbol] = item.to_market_spec()
+            constraints[item.symbol] = verified_rules[item.symbol]
+            canonical_markets[item.symbol] = CanonicalMarket(
+                exchange=item.exchange,
+                symbol=item.symbol,
+                base_asset=item.base_asset,
+                quote_asset=item.quote_asset,
+                quote_unit=item.quote_unit or ("RLS" if item.quote_asset == "IRT" else item.quote_asset),
+                status=MarketStatus.ACTIVE,
+                price_tick=item.price_tick,
+                quantity_step=item.quantity_step,
+                min_quantity=item.min_quantity,
+                min_notional=item.min_notional,
+                fee_rate=item.fee_rate,
+                fee_asset=item.fee_asset,
+                fee_source=item.fee_source,
+                fee_observed_ms=item.fee_observed_ms,
+                fee_profile_id=item.fee_profile_id,
+                price_precision=item.price_precision,
+                amount_precision=item.amount_precision,
+                source=item.source,
+            )
+        except (ValueError, TypeError):
+            specs.pop(item.symbol, None)
+            constraints.pop(item.symbol, None)
+            canonical_markets.pop(item.symbol, None)
+    normalized = normalize_book_set(books, canonical_markets, source=source)
+    specs = {s: m for s, m in specs.items() if s in normalized}
+    constraints = {s: c for s, c in constraints.items() if s in normalized}
+    internal_books = {s: to_internal_orderbook(b) for s, b in normalized.items()}
+    return specs, constraints, internal_books
+
+
 def markets_for(
     books: dict[str, OrderBook], fee_irt: Decimal, fee_usdt: Decimal,
     rules: dict[str, MarketConstraints],
+    *,
+    allow_legacy_fee_assumption: bool = False,
 ) -> tuple[dict[str, MarketSpec], dict[str, MarketConstraints]]:
-    """Executable markets: IRT or USDT quote AND verified constraints present. Others are dropped.
+    """Legacy fixture helper. Production MUST use markets_for_registry.
 
-    Without verified rules nothing is executable (fail closed). No placeholder is ever used here.
+    Quote-based fee defaults are disabled unless a test explicitly opts in. The live service
+    never calls this helper; it requires per-market fee asset and provenance metadata.
     """
+    if not allow_legacy_fee_assumption:
+        return {}, {}
     fee_by_quote = {"IRT": fee_irt, "USDT": fee_usdt}
     markets: dict[str, MarketSpec] = {}
     constraints: dict[str, MarketConstraints] = {}

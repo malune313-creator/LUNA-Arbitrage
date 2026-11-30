@@ -1,6 +1,9 @@
-"""Two-hub market policy: only markets that touch a hub asset are permitted.
+"""Market graph admission policy.
 
-Pure predicate and filter. Wired into discovery (`discover` applies it before building edges).
+IRT and USDT are route-accounting anchors, not a whitelist for graph edges.
+Every validated spot market may contribute conversion edges; only cycle origins
+are restricted to the configured anchors. Venue-specific denomination exclusions
+remain explicit and fail closed.
 """
 from __future__ import annotations
 
@@ -9,10 +12,8 @@ from dataclasses import dataclass
 
 from luna.cycle_pricing import MarketSpec
 
-# Price unit contract (decision 2026-11-21, I8 option 1): prices and quantities are kept exactly as
-# Nobitex's public API delivers them. For IRT-quoted markets the API price is in RIAL, although the
-# symbol says IRT. No IRT/IRR conversion is performed. Absolute thresholds on IRT-quoted notionals
-# must be expressed in rial.
+# For IRT-quoted Nobitex markets, public API prices are in RIAL even though the
+# market symbol uses IRT. No IRT/IRR conversion is performed.
 DEFAULT_HUBS: frozenset[str] = frozenset({"IRT", "USDT"})
 
 
@@ -26,22 +27,24 @@ MULTIPLIER_PREFIXES = ("1K_", "1M_")
 
 
 def is_multiplier_denominated(symbol: str) -> bool:
-    """Symbols quoted per 1,000 or 1,000,000 units (e.g. 1K_SHIB). Excluded until the scale of
-    price, quantity and fee is verified (S7): a scale mismatch would misprice every leg."""
+    """Exclude 1K_/1M_ symbols until price, quantity and fee scales are verified."""
     return symbol.startswith(MULTIPLIER_PREFIXES)
 
 
 def is_permitted_market(market: MarketSpec, hubs: Collection[str] = DEFAULT_HUBS) -> bool:
-    """A market is permitted when at least one side is a hub asset.
+    """Return whether a validated market may enter the graph.
 
-    Hub/hub (IRT/USDT) is permitted. Intermediate/intermediate (e.g. BTC/BNB) is not.
+    `hubs` is retained for call compatibility and validated, but it does not
+    filter graph membership. Intermediate/intermediate pairs are required to
+    discover routes such as IRT -> BTC -> ETH -> USDT -> IRT.
     """
     if not hubs:
-        raise ValueError("hub set must not be empty")
-    return market.base_asset in hubs or market.quote_asset in hubs
+        raise ValueError("anchor asset set must not be empty")
+    return bool(market.base_asset and market.quote_asset and market.base_asset != market.quote_asset)
 
 
 def apply_market_policy(markets: Iterable[MarketSpec], hubs: Collection[str] = DEFAULT_HUBS) -> PolicyResult:
+    """Admit all well-formed markets; anchor restrictions are applied to cycle origins."""
     permitted: list[MarketSpec] = []
     rejected: list[MarketSpec] = []
     for market in markets:

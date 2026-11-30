@@ -25,14 +25,16 @@ from luna.mvp.derived_min_quantity import OWNER_MAX_REFERENCE_AGE_MS, decision_f
 from luna.risk_controls import AuditLog, ControlConfig, HaltStore
 from luna.mvp.config import MvpConfig
 from luna.orderbook import Level, OrderBook
-from luna.mvp.feed import FeedError, books_from_poll, fetch_all, markets_for
+from luna.mvp.feed import FeedError, books_from_poll, fetch_all, markets_for_registry
 from luna.mvp.rules import load_verified_rules
+from luna.market_metadata import load_market_registry
+from luna.market_registry import MarketRegistry
 from luna.mvp.ws_feed import WsBookFeed, WsBookStore
 from luna.request_budget import RequestBudgetPolicy, SlidingWindowRequestBudget
 
 LABELS = {
     "mode": "PAPER ONLY",
-    "fee": "official taker fee, base tier (nobitex.ir/pricing, 2026-11-23); VIP tiers not applied",
+    "fee": "per-market fee metadata required; profile rate unit and fee asset must be explicitly verified",
     "constraints": "operator-verified rules only; markets without them are not executable",
     "evidence": "single 5.5-minute recording; replay trades are NOT profit evidence",
 }
@@ -123,8 +125,12 @@ def _depth_adjusted(book: OrderBook, used: dict) -> OrderBook | None:
     asks = remaining(book.asks, "ask")
     if not bids or not asks:
         return None
-    return OrderBook(book.symbol, bids, asks, book.exchange_timestamp_ms,
-                     book.received_timestamp_ms, book.status)
+    return OrderBook(
+        book.symbol, bids, asks, book.exchange_timestamp_ms,
+        book.received_timestamp_ms, book.status, book.exchange,
+        book.base_asset, book.quote_asset, book.quote_unit, book.source, book.snapshot_id,
+        book.schema_version,
+    )
 
 
 def _book_fp(book) -> str:
@@ -142,9 +148,11 @@ class LunaService:
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
         rules: dict | None = None,
+        market_registry: MarketRegistry | None = None,
     ) -> None:
         self.cfg = cfg
         self._rules = rules if rules is not None else load_verified_rules(cfg.market_rules_path)
+        self._market_registry = market_registry if market_registry is not None else load_market_registry(cfg.market_metadata_path)
         self._clock_ms = clock_ms if clock_ms is not None else (lambda: _now_ms())
         self._sleep = sleep
         self._ws_store = WsBookStore()
@@ -236,7 +244,10 @@ class LunaService:
 
     def step_books(self, books: dict, received_ms: int) -> dict:
         self.gate.observe(books, received_ms)
-        markets, constraints = markets_for(books, self.cfg.fee_taker_irt, self.cfg.fee_taker_usdt, self._rules)
+        source = "WS_PUBLICATION" if self._source == "ws" else "REST_SNAPSHOT"
+        markets, constraints, books = markets_for_registry(
+            books, self._market_registry, source=source, verified_rules=self._rules
+        )
         # Depth records of a level that is no longer in the book are cleared (the level was replaced).
         for symbol in list(self._level_used):
             book = books.get(symbol)
@@ -399,6 +410,10 @@ class LunaService:
             "received_ms": received_ms,
             "markets": len(markets),
             "books": len(books),
+            "canonical_schema_version": "1.0",
+            "book_source": self._source.upper() + ("_SNAPSHOT" if self._source == "rest" else "_PUBLICATION"),
+            "fee_sources": sorted({m.fee_source for m in markets.values() if m.fee_source}),
+            "fee_profile_ids": sorted({m.fee_profile_id for m in markets.values() if m.fee_profile_id}),
             "routes_found": len(report.routes),
             "routes_allowed": len(allowed),
             "applied": applied,
@@ -501,7 +516,7 @@ class LunaService:
             "polls": self.state.polls,
             "last_error": self.state.last_error,
             "warm_up_required_observations": self.gate.consecutive,
-            "execution_blocked_reason": None if self._rules else "NO_VERIFIED_MARKET_RULES: tick, step and minimum quantity are not verified, so no market is executable",
+            "execution_blocked_reason": None if any(m.symbol in self._rules for m in self._market_registry.eligible()) else "NO_VERIFIED_CANONICAL_MARKET_METADATA: active status, per-market fee rate/asset/source and matching verified constraints are required; no fee defaults are used",
             "feed": {"mode": self.cfg.feed_mode, "source": self._source,
                      "ws_connected": bool(self._ws_store.connected) if self._ws else False,
                      "ws_fresh_books": len(self._ws_store.fresh(self._clock_ms(), self.cfg.ws_max_age_ms)) if self._ws else 0,

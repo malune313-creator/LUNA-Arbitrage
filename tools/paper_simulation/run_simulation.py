@@ -39,6 +39,7 @@ if str(ROOT / "src") not in sys.path:
 import luna.mvp.service as service_mod  # noqa: E402
 from luna.hunt_session import HuntReport  # noqa: E402
 from luna.market_constraints import MarketConstraints  # noqa: E402
+from luna.market_registry import MarketMetadata, MarketRegistry  # noqa: E402
 from luna.mvp.config import MvpConfig  # noqa: E402
 from luna.mvp.service import LunaService  # noqa: E402
 from luna.orderbook import BookStatus, Level, OrderBook  # noqa: E402
@@ -168,7 +169,24 @@ class Gates:
 
 def run(snapshots, cfg_dir: Path, *, gated: Gates | None, clock: dict, caps: dict) -> dict:
     cfg = MvpConfig(state_dir=cfg_dir, **caps)
-    svc = LunaService(cfg, rules=dict(SYNTHETIC_RULES), clock_ms=lambda: clock["now"])
+    synthetic_markets = []
+    for symbol, rule in SYNTHETIC_RULES.items():
+        quote = "USDT" if symbol.endswith("USDT") else "IRT"
+        base = symbol[:-len(quote)]
+        synthetic_markets.append(MarketMetadata(
+            symbol=symbol, base_asset=base, quote_asset=quote,
+            is_spot=True, is_active=True,
+            fee_rate=Decimal("0.0013") if quote == "USDT" else Decimal("0.0025"),
+            price_tick=rule.price_tick, quantity_step=rule.quantity_step,
+            min_quantity=rule.min_quantity, min_notional=rule.min_notional,
+            source="SYNTHETIC SIMULATION ONLY",
+            fee_asset="OUTPUT", fee_source="SYNTHETIC SIMULATION ONLY",
+            fee_observed_ms=1, fee_profile_id="synthetic",
+            quote_unit="RLS" if quote == "IRT" else "USDT",
+        ))
+    registry = MarketRegistry(synthetic_markets)
+    svc = LunaService(cfg, rules=dict(SYNTHETIC_RULES), market_registry=registry,
+                      clock_ms=lambda: clock["now"])
     original = service_mod.run_paper_hunt
     seen = {"trades": 0}
 

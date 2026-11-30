@@ -34,15 +34,48 @@ def _pin_wall_clock(monkeypatch):
 def _payload() -> dict:
     return {
         "status": "ok",
-        "BTCIRT": {"bids": [["6000000000", "0.1"]], "asks": [["6000100000", "0.1"]]},
-        "BTCUSDT": {"bids": [["60000", "0.1"]], "asks": [["60001", "0.1"]]},
-        "USDTIRT": {"bids": [["100000", "10"]], "asks": [["100100", "10"]]},
+        "BTCIRT": {"lastUpdate": 1000000, "bids": [["6000000000", "0.1"]], "asks": [["6000100000", "0.1"]]},
+        "BTCUSDT": {"lastUpdate": 1000000, "bids": [["60000", "0.1"]], "asks": [["60001", "0.1"]]},
+        "USDTIRT": {"lastUpdate": 1000000, "bids": [["100000", "10"]], "asks": [["100100", "10"]]},
     }
 
 
 def _cfg(tmp_path, **kw) -> MvpConfig:
+    rules_path = tmp_path / "verified-rules.json"
+    metadata_path = tmp_path / "canonical-markets.json"
+    symbols = (("BTCIRT", "BTC", "IRT", "3000000"),
+               ("BTCUSDT", "BTC", "USDT", "11"),
+               ("USDTIRT", "USDT", "IRT", "3000000"),
+               ("ETHIRT", "ETH", "IRT", "3000000"),
+               ("ETHUSDT", "ETH", "USDT", "11"),
+               ("ETHBTC", "ETH", "BTC", "1"))
+    rules = []
+    markets = []
+    for symbol, base_asset, quote_asset, min_notional in symbols:
+        rules.append({
+            "symbol": symbol, "tick_size": "1", "step_size": "0.000001",
+            "min_quantity": "0.000001", "min_notional": min_notional,
+            "source": "synthetic unit-test fixture",
+            "verification": {"tick_size": "OPERATOR_CONFIRMED",
+                             "step_size": "OPERATOR_CONFIRMED",
+                             "min_quantity": "OPERATOR_CONFIRMED",
+                             "min_notional": "OFFICIAL_DOCUMENTED"},
+        })
+        markets.append({
+            "exchange": "nobitex", "symbol": symbol, "market_type": "SPOT",
+            "status": "ACTIVE", "base_asset": base_asset, "quote_asset": quote_asset,
+            "quote_unit": "RLS" if quote_asset == "IRT" else quote_asset,
+            "price_tick": "1", "quantity_step": "0.000001",
+            "min_quantity": "0.000001", "min_notional": min_notional,
+            "fee_rate": "0.001", "fee_asset": "OUTPUT",
+            "fee_source": "synthetic unit-test fee evidence", "fee_observed_ms": 1700000000000,
+            "fee_profile_id": "synthetic-test-profile", "source": "synthetic unit-test market catalog",
+        })
+    rules_path.write_text(json.dumps({"markets": rules}), encoding="utf-8")
+    metadata_path.write_text(json.dumps({"schema_version": "1.0", "markets": markets}), encoding="utf-8")
     base = dict(state_dir=tmp_path / "state", base_url="https://example.invalid",
-                max_consecutive_failures=2)
+                max_consecutive_failures=2, market_rules_path=rules_path,
+                market_metadata_path=metadata_path)
     base.update(kw)
     return MvpConfig(**base)
 
@@ -68,6 +101,17 @@ def _force_routes(monkeypatch, routes):
 def _warm(svc: LunaService, n: int = 4, start: int = 1_000_000) -> None:
     for i in range(n):
         svc.step(_payload(), start + i * 1000)
+
+
+def test_service_fixture_loads_canonical_markets_rules_and_exchange_timestamps(tmp_path):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg)
+    assert len(svc._market_registry.eligible()) == 6
+    assert len(svc._rules) == 6
+    parsed = svc_mod.books_from_poll(_payload(), 1_000_000)
+    assert set(parsed) == {"BTCIRT", "BTCUSDT", "USDTIRT"}
+    assert all(book.exchange_timestamp_ms == 1_000_000 for book in parsed.values())
+    svc.close()
 
 
 def test_no_warm_up_means_no_routes_and_status_written(tmp_path):
@@ -209,9 +253,9 @@ def test_changed_book_allows_the_route_again(tmp_path, monkeypatch):
     svc.step(_payload(), 2_000_000)
     moved = _payload()
     # Every leg changed: a route with any unchanged, consumed leg stays blocked (depth model).
-    moved["USDTIRT"] = {"bids": [["100000", "9"]], "asks": [["100100", "10"]]}
-    moved["BTCIRT"] = {"bids": [["6000000000", "0.09"]], "asks": [["6000100000", "0.1"]]}
-    moved["BTCUSDT"] = {"bids": [["60000", "0.09"]], "asks": [["60001", "0.1"]]}
+    moved["USDTIRT"] = {"lastUpdate": 2000000, "bids": [["100000", "9"]], "asks": [["100100", "10"]]}
+    moved["BTCIRT"] = {"lastUpdate": 2000000, "bids": [["6000000000", "0.09"]], "asks": [["6000100000", "0.1"]]}
+    moved["BTCUSDT"] = {"lastUpdate": 2000000, "bids": [["60000", "0.09"]], "asks": [["60001", "0.1"]]}
     svc.step(moved, 2_005_000)
     assert len(svc.ledger.trades) == 2
     svc.close()
@@ -252,13 +296,13 @@ def test_consumed_market_frees_when_its_book_changes(tmp_path, monkeypatch):
     _force_routes(monkeypatch, [_route(profit=D("5000"))])
     svc.step(_payload(), 2_000_000)
     blocked = _payload()
-    blocked["BTCUSDT"] = {"bids": [["60000", "0.2"]], "asks": [["60001", "0.1"]]}  # one leg moved
+    blocked["BTCUSDT"] = {"lastUpdate": 2000000, "bids": [["60000", "0.2"]], "asks": [["60001", "0.1"]]}  # one leg moved
     svc.step(blocked, 2_005_000)
     assert len(svc.ledger.trades) == 1  # other legs unchanged, still consumed
     moved = _payload()
-    moved["BTCUSDT"] = {"bids": [["60000", "0.2"]], "asks": [["60001", "0.1"]]}
-    moved["BTCIRT"] = {"bids": [["6000000000", "0.2"]], "asks": [["6000100000", "0.1"]]}
-    moved["USDTIRT"] = {"bids": [["100000", "9"]], "asks": [["100100", "10"]]}
+    moved["BTCUSDT"] = {"lastUpdate": 2000000, "bids": [["60000", "0.2"]], "asks": [["60001", "0.1"]]}
+    moved["BTCIRT"] = {"lastUpdate": 2000000, "bids": [["6000000000", "0.2"]], "asks": [["6000100000", "0.1"]]}
+    moved["USDTIRT"] = {"lastUpdate": 2000000, "bids": [["100000", "9"]], "asks": [["100100", "10"]]}
     _force_routes(monkeypatch, [_route(profit=D("5000"))])
     svc.step(moved, 2_010_000)
     assert len(svc.ledger.trades) == 2
@@ -285,16 +329,16 @@ def test_market_cooldown_blocks_reuse_then_expires(tmp_path, monkeypatch):
     _force_routes(monkeypatch, [_route(profit=D("5000"))])
     svc.step(_payload(), 2_000_000)
     moved = _payload()
-    moved["USDTIRT"] = {"bids": [["100000", "9"]], "asks": [["100100", "10"]]}
-    moved["BTCIRT"] = {"bids": [["6000000000", "0.09"]], "asks": [["6000100000", "0.1"]]}
-    moved["BTCUSDT"] = {"bids": [["60000", "0.09"]], "asks": [["60001", "0.1"]]}
+    moved["USDTIRT"] = {"lastUpdate": 2000000, "bids": [["100000", "9"]], "asks": [["100100", "10"]]}
+    moved["BTCIRT"] = {"lastUpdate": 2000000, "bids": [["6000000000", "0.09"]], "asks": [["6000100000", "0.1"]]}
+    moved["BTCUSDT"] = {"lastUpdate": 2000000, "bids": [["60000", "0.09"]], "asks": [["60001", "0.1"]]}
     svc.step(moved, 2_010_000)  # 10 s later, books changed: cooldown still blocks
     assert len(svc.ledger.trades) == 1
     assert svc.state.last_report["decisions"][0]["rule"] == "MARKET_COOLDOWN"
     later = _payload()
-    later["USDTIRT"] = {"bids": [["100000", "8"]], "asks": [["100100", "10"]]}
-    later["BTCIRT"] = {"bids": [["6000000000", "0.08"]], "asks": [["6000100000", "0.1"]]}
-    later["BTCUSDT"] = {"bids": [["60000", "0.08"]], "asks": [["60001", "0.1"]]}
+    later["USDTIRT"] = {"lastUpdate": 2000000, "bids": [["100000", "8"]], "asks": [["100100", "10"]]}
+    later["BTCIRT"] = {"lastUpdate": 2000000, "bids": [["6000000000", "0.08"]], "asks": [["6000100000", "0.1"]]}
+    later["BTCUSDT"] = {"lastUpdate": 2000000, "bids": [["60000", "0.08"]], "asks": [["60001", "0.1"]]}
     svc.step(later, 2_000_000 + 301_000)  # after cooldown
     assert len(svc.ledger.trades) == 2
     svc.close()
@@ -302,9 +346,9 @@ def test_market_cooldown_blocks_reuse_then_expires(tmp_path, monkeypatch):
 
 def _payload_eth() -> dict:
     p = _payload()
-    p["ETHIRT"] = {"bids": [["300000000", "1"]], "asks": [["300100000", "1"]]}
-    p["ETHUSDT"] = {"bids": [["3000", "1"]], "asks": [["3001", "1"]]}
-    p["ETHBTC"] = {"bids": [["0.05", "1"]], "asks": [["0.0501", "1"]]}
+    p["ETHIRT"] = {"lastUpdate": 1000000, "bids": [["300000000", "1"]], "asks": [["300100000", "1"]]}
+    p["ETHUSDT"] = {"lastUpdate": 1000000, "bids": [["3000", "1"]], "asks": [["3001", "1"]]}
+    p["ETHBTC"] = {"lastUpdate": 1000000, "bids": [["0.05", "1"]], "asks": [["0.0501", "1"]]}
     return p
 
 
@@ -380,7 +424,7 @@ def test_fresh_books_at_decision_time_are_applied(tmp_path, monkeypatch):
 
 def _two_level_payload() -> dict:
     p = _payload()
-    p["BTCIRT"] = {"bids": [["6000000000", "0.1"]],
+    p["BTCIRT"] = {"lastUpdate": 2000000, "bids": [["6000000000", "0.1"]],
                    "asks": [["6000100000", "0.1"], ["6000200000", "0.1"]]}
     return p
 
@@ -426,7 +470,7 @@ def test_depth_record_clears_when_its_level_leaves_the_book(tmp_path, monkeypatc
 
     monkeypatch.setattr(svc_mod, "run_paper_hunt", fake_hunt)
     p = _payload()
-    p["BTCIRT"] = {"bids": [["6000000000", "0.1"]], "asks": [["6000300000", "0.1"]]}  # old level gone
+    p["BTCIRT"] = {"lastUpdate": 2000000, "bids": [["6000000000", "0.1"]], "asks": [["6000300000", "0.1"]]}  # old level gone
     svc.step(p, 1_000_000)
     assert svc._level_used == {}
     assert [(str(l.price), str(l.quantity)) for l in seen[-1]["BTCIRT"].asks] == [("6000300000", "0.1")]

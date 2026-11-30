@@ -13,13 +13,13 @@ def test_hub_to_intermediate_is_permitted():
 def test_hub_to_hub_is_permitted():
     assert is_permitted_market(m("USDTIRT", "USDT", "IRT"))
 
-def test_intermediate_to_intermediate_is_rejected():
-    assert not is_permitted_market(m("BTCBNB", "BTC", "BNB"))
+def test_intermediate_to_intermediate_is_admitted_to_graph():
+    assert is_permitted_market(m("BTCBNB", "BTC", "BNB"))
 
-def test_apply_policy_partitions_markets():
+def test_apply_policy_admits_anchor_and_intermediate_pairs():
     result = apply_market_policy([m("BTCUSDT", "BTC", "USDT"), m("BTCBNB", "BTC", "BNB")])
-    assert [x.symbol for x in result.permitted] == ["BTCUSDT"]
-    assert [x.symbol for x in result.rejected] == ["BTCBNB"]
+    assert [x.symbol for x in result.permitted] == ["BTCUSDT", "BTCBNB"]
+    assert result.rejected == ()
 
 def test_custom_hub_set_and_empty_rejection():
     import pytest

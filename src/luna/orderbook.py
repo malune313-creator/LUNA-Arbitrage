@@ -36,6 +36,13 @@ class OrderBook:
     exchange_timestamp_ms: int
     received_timestamp_ms: int
     status: BookStatus = BookStatus.VALID
+    exchange: str = "unknown"
+    base_asset: str | None = None
+    quote_asset: str | None = None
+    quote_unit: str | None = None
+    source: str = "UNKNOWN"
+    snapshot_id: str | None = None
+    schema_version: str = "1.0"
 
     def __post_init__(self) -> None:
         if not self.symbol:
@@ -93,14 +100,18 @@ def books_from_all_payload(payload: dict, received_ms: int) -> dict[str, OrderBo
 
     books: dict[str, OrderBook] = {}
     for sym, value in payload.items():
-        if sym == "status" or not isinstance(value, dict) or not value.get("bids") or not value.get("asks"):
+        if (sym == "status" or not isinstance(value, dict) or not value.get("bids")
+                or not value.get("asks") or value.get("lastUpdate") is None):
             continue
         try:
+            exchange_ms = int(value["lastUpdate"])
+            if exchange_ms <= 0:
+                continue
             books[sym] = OrderBook(
                 sym,
                 tuple(Level(_D(a), _D(q)) for a, q in value["bids"]),
                 tuple(Level(_D(a), _D(q)) for a, q in value["asks"]),
-                received_ms, received_ms, BookStatus.VALID,
+                exchange_ms, received_ms, BookStatus.VALID,
             )
         except (ValueError, TypeError, ArithmeticError):
             continue

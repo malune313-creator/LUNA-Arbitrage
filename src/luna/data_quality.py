@@ -204,7 +204,7 @@ class MarketFeedGate:
     """Stateful feed gate for the paper path: call observe() once per snapshot, then admit().
 
     Fail closed: liveness, optional content freshness, cross-rate quarantine, and a
-    warm-up of `consecutive` observations for every non-hub asset.
+    warm-up of `consecutive` cross-rate observations for non-hub assets that have both direct IRT and USDT markets.
     """
     max_silence_ms: int = 30_000
     max_unchanged_ms: int | None = None
@@ -227,13 +227,18 @@ class MarketFeedGate:
         self.jumps.observe(books)  # type: ignore[union-attr]
 
     def admit(self, markets: Mapping[str, MarketSpec], books: Mapping[str, OrderBook], now_ms: int):
-        # Fail closed warm-up: every non-hub asset needs `consecutive` cross-rate observations.
-        # One snapshot therefore admits nothing. Kept out of filter_for_discovery, which stays
-        # a pure filter for replay.
+        # Cross-rate warm-up applies only when an asset has BOTH direct IRT- and
+        # USDT-quoted markets. A single-anchor asset (for example BNBIRT without BNBUSDT)
+        # cannot produce an independent cross-rate comparison; requiring one would make
+        # legitimate intermediate paths impossible. Such markets still pass liveness,
+        # book-integrity, freshness and pricing gates.
+        irt_assets = {m.base_asset for m in markets.values() if m.quote_asset == "IRT"}
+        usdt_assets = {m.base_asset for m in markets.values() if m.quote_asset == "USDT"}
+        cross_rate_assets = irt_assets & usdt_assets
         warm: dict[str, str] = {}
         for sym, spec in markets.items():
             for asset in (spec.base_asset, spec.quote_asset):
-                if asset not in HUB_QUOTES and len(self.monitor.history.get(asset, ())) < self.consecutive:
+                if asset in cross_rate_assets and len(self.monitor.history.get(asset, ())) < self.consecutive:
                     warm[sym] = f"CROSS_RATE_UNCONFIRMED:{asset}"
                     break
         # Price-jump hold (R-3) and denomination exclusion (1K_/1M_ until verified, S7).

@@ -25,6 +25,12 @@ class MarketMetadata:
     # Decimal places published by the exchange. These are NOT tick or step sizes.
     price_precision: Decimal | None = None
     amount_precision: Decimal | None = None
+    exchange: str = "nobitex"
+    fee_asset: str | None = None
+    fee_source: str | None = None
+    fee_observed_ms: int | None = None
+    fee_profile_id: str | None = None
+    quote_unit: str | None = None
 
     def __post_init__(self) -> None:
         if not self.symbol or not self.base_asset or not self.quote_asset:
@@ -33,6 +39,10 @@ class MarketMetadata:
             raise ValueError("base and quote assets must differ")
         if not self.source.strip():
             raise ValueError("metadata source must be recorded")
+        if not self.exchange.strip():
+            raise ValueError("exchange is required")
+        if self.fee_observed_ms is not None and self.fee_observed_ms <= 0:
+            raise ValueError("fee_observed_ms must be positive")
         if self.fee_rate is not None and (
             not self.fee_rate.is_finite()
             or not Decimal("0") <= self.fee_rate < Decimal("1")
@@ -41,20 +51,24 @@ class MarketMetadata:
 
     @property
     def missing_fields(self) -> tuple[str, ...]:
-        names = ("fee_rate", "price_tick", "quantity_step", "min_quantity", "min_notional")
+        names = ("fee_rate", "fee_asset", "fee_source", "fee_observed_ms", "price_tick", "quantity_step", "min_quantity", "min_notional")
         return tuple(name for name in names if getattr(self, name) is None)
 
     @property
     def eligible(self) -> bool:
-        return self.is_spot and self.is_active and not self.missing_fields
+        return self.is_spot and self.is_active and not self.missing_fields and self.fee_asset == "OUTPUT"
 
     def to_market_spec(self) -> MarketSpec:
         if not self.is_spot or not self.is_active:
             raise ValueError(f"market is not active Spot: {self.symbol}")
         if self.fee_rate is None:
             raise ValueError(f"unknown fee_rate: {self.symbol}")
+        if self.fee_asset != "OUTPUT":
+            raise ValueError(f"unsupported or unknown fee asset: {self.symbol}")
+        if not self.fee_source:
+            raise ValueError(f"unknown fee source: {self.symbol}")
         return MarketSpec(self.symbol, self.base_asset, self.quote_asset,
-                          self.fee_rate, FeeAsset.OUTPUT)
+                          self.fee_rate, FeeAsset.OUTPUT, self.fee_source, self.fee_observed_ms, self.fee_profile_id)
 
     def to_constraints(self) -> MarketConstraints:
         names = ("price_tick", "quantity_step", "min_quantity", "min_notional")

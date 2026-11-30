@@ -140,5 +140,5 @@ def test_rest_is_used_when_ws_books_are_too_few(tmp_path, monkeypatch):
 def test_status_explains_why_nothing_is_executable(tmp_path):
     svc = LunaService(_cfg(tmp_path), rules={})
     doc = svc._publish_status()
-    assert doc["execution_blocked_reason"].startswith("NO_VERIFIED_MARKET_RULES")
+    assert doc["execution_blocked_reason"].startswith("NO_VERIFIED_CANONICAL_MARKET_METADATA")
     svc.close()
