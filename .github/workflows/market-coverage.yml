@@ -74,7 +74,8 @@ jobs:
   screen:
     if: contains(github.event.head_commit.message, '[screen-hour]')
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # Run 46428962192: recording took 80 min and the funnel did not finish within 90 min (cancelled).
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
 
