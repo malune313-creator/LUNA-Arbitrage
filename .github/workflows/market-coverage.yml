@@ -39,6 +39,13 @@ jobs:
           python3 tools/market_coverage/market_coverage.py \
             --hours "$HOURS" --interval "$INTERVAL" --out coverage_out
 
+      - name: Print summary to the job log
+        if: always()
+        run: |
+          cat coverage_out/summary.json || echo "no summary.json"
+          echo "---- symbols.csv ----"
+          cat coverage_out/symbols.csv || true
+
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
