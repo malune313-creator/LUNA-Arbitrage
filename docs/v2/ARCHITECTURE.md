@@ -350,7 +350,7 @@ The owner confirmed automatic spot arbitrage as the eventual objective on 2026-1
 
 ### Progress checkpoint
 
-The migration is at step 6 of 7. The plan assigns no percentage weights. The source and synthetic baselines are pinned, public-feed and sample-based replay checks have run, and the SQLite settlement fault and backup drills passed on temporary data. The real-feed acceptance run must still show progressing snapshots and a traceable outcome under dated market rules. The isolated GitHub probe exercises the closed-rules case first using two real public REST polls and loopback readiness. Full CI, replay of the retained event archive and operational recovery on a copy of the actual paper state remain open.
+The migration is at step 6 of 7. The plan assigns no percentage weights. The source and synthetic baselines are pinned, public-feed and sample-based replay checks have run, and the SQLite settlement fault and backup drills passed on temporary data. The real-feed acceptance run must still show progressing snapshots and a traceable outcome under dated market rules. The [isolated GitHub probe](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46569466613/job/142376688040) passed the closed-rules case with two public REST polls, progressing receive timestamps, HTTP readiness on both polls, and zero trades. REST retrieval took 1,439 and 1,537 ms. Service processing took 77 and 76 ms. The verified-rules acceptance run remains open. Full CI, replay of the retained event archive and operational recovery on a copy of the actual paper state remain open.
 
 ### Build order on the existing project
 
