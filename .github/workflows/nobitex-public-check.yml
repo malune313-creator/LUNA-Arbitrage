@@ -29,6 +29,21 @@ jobs:
               assert books, "REST returned no valid books"
               print(f"REST: {len(books)} valid books")
 
+              examples = {
+                  "USDT-SOL-IRT-USDT": (("SOLUSDT",), ("SOLIRT",), ("USDTIRT",)),
+                  "USDT-BTC-IRT-ETH-USDT": (("BTCUSDT",), ("BTCIRT",), ("ETHIRT",), ("ETHUSDT",)),
+                  "IRT-BTC-ETH-USDT-DOGE-IRT": (
+                      ("BTCIRT",), ("ETHBTC", "BTCETH"), ("ETHUSDT",), ("DOGEUSDT",), ("DOGEIRT",)
+                  ),
+              }
+              for route, legs in examples.items():
+                  absent = ["/".join(leg) for leg in legs if not any(symbol in data for symbol in leg)]
+                  invalid = [
+                      "/".join(leg) for leg in legs
+                      if any(symbol in data for symbol in leg) and not any(symbol in books for symbol in leg)
+                  ]
+                  print(f"Route inventory {route}: absent={absent}, without_valid_book={invalid}")
+
           def websocket():
               channel = PREFIX + "BTCUSDT"
               conn = WsConnection.connect(DEFAULT_URL, timeout=10)
