@@ -294,6 +294,15 @@ The [2026-12-01 directional depth probe](https://github.com/malune313-creator/LU
 
 Visible quote value is the sum of price times quantity over the returned levels. The seven raw `lastUpdate` values spanned 529 ms. This is a spread between exchange fields in one response. Decision-time freshness uses local receive time. The depth figures cover one sample and exclude fees and size rounding. Run stepped pricing with a specified input amount and supported rules to measure whole-route feasibility.
 
+The [2026-12-01 virtual balance check](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46562566818/job/142353467901) priced each route independently with 100 virtual USDT on the same public REST snapshot (SHA-256 `93fd265bf3e240f6f795af09cf35dc4820b42ee1270a79c3e6db02bcfcd427fb`). It used stepped pricing, visible depth, dated options precision as provisional tick/step, value-based minimums and base-tier taker fees deducted from each output. Local snapshot ages at pricing start were 35 and 36 ms.
+
+| Route | Returned USDT | Net USDT before residual valuation |
+|---|---:|---:|
+| USDT → SOL → IRT → USDT | 98.802375 | −1.197625 |
+| USDT → BTC → IRT → ETH → USDT | 99.05481352188 | −0.94518647812 |
+
+The run logs per-leg output, fees, levels traversed and residuals. Both calculations completed with negative returns. This was screen-only: no ledger application or execution acceptance. The provisional rules and one snapshot limit the result to this sample.
+
 `BTCUSDT`, `BTCIRT` and `USDTIRT` are the markets in the measured reference example. Choose an acceptance route from the catalog using the same evidence checks for every leg. Verify overlapping book freshness at decision time from the receive-time history, then establish dated tick, step, minimum quantity/value and fee evidence for every leg. The [consolidated operating rules](../nexus/RULES_CONSOLIDATED_2026-11-28.md) record base taker fees of 0.25% for IRT and 0.13% for USDT. The [market evidence](../nexus/MARKET_RULES_EVIDENCE_2026-11-23.md) records observed BTC price and quantity grids, with minimum quantity still unknown. Treat those observations as evidence for investigation and use the configured rules gate for acceptance. A subscription acknowledgment establishes channel access only. If any leg lacks sufficient coverage or verified metadata, keep the cycle in screen-only evaluation.
 
 ### Build order on the existing project
