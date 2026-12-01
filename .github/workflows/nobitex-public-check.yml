@@ -25,11 +25,29 @@ jobs:
 
           def rest():
               with urlopen("https://apiv2.nobitex.ir/v3/orderbook/all", timeout=10) as response:
-                  data = json.load(response)
+                  raw = response.read()
+              received_ms = time.time_ns() // 1_000_000
+              data = json.loads(raw)
               assert data.get("status") == "ok", "REST response was not ok"
-              books = books_from_all_payload(data, time.time_ns() // 1_000_000)
+              books = books_from_all_payload(data, received_ms)
               assert books, "REST returned no valid books"
               print(f"REST: {len(books)} valid books")
+              print(f"Depth snapshot: received_ms={received_ms} sha256={hashlib.sha256(raw).hexdigest()}")
+              legs = (
+                  ("SOLUSDT", "asks"), ("SOLIRT", "bids"), ("USDTIRT", "asks"),
+                  ("BTCUSDT", "asks"), ("BTCIRT", "bids"), ("ETHIRT", "asks"), ("ETHUSDT", "bids"),
+              )
+              for symbol, side in legs:
+                  book = books.get(symbol)
+                  levels = getattr(book, side) if book is not None else ()
+                  if not levels:
+                      print(f"Depth {symbol} {side}: missing")
+                      continue
+                  base_total = sum(level.quantity for level in levels)
+                  quote_total = sum(level.price * level.quantity for level in levels)
+                  print(f"Depth {symbol} {side}: levels={len(levels)} best_base={levels[0].quantity} "
+                        f"visible_base={base_total} visible_quote={quote_total} "
+                        f"lastUpdate={data[symbol].get('lastUpdate')}")
 
               examples = {
                   "USDT-SOL-IRT-USDT": (("SOLUSDT",), ("SOLIRT",), ("USDTIRT",)),
