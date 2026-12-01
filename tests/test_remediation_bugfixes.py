@@ -72,14 +72,16 @@ def test_sized_amounts_never_exceed_the_bounds(lo, hi):
         assert sized.capacity <= D(hi)
 
 
-# --- missing book is INVALID_ROUTE on the sized path
-def test_missing_book_on_sized_path_is_invalid_route_not_negative_profit():
+# --- discovery reports a missing book before sizing
+def test_missing_book_on_sized_path_reports_blocking_symbol():
     b = dict(books())
     del b["BTCUSDT"]
     cfg = DiscoveryConfig(size_bounds={"IRT": (D("1"), D("10000"))})
     result = discover(markets(), b, constraints(), cfg)
-    codes = {r.code for r in result.rejections}
-    assert "INVALID_ROUTE" in codes
+    assert not result.priced
+    assert {(r.code, r.detail) for r in result.rejections} == {
+        ("MISSING_ORDERBOOK", "BTCUSDT"),
+    }
 
 
 # --- liveness: backwards clock is not liveness
