@@ -378,6 +378,20 @@ The focused regression passed locally with the project's publication parser and 
 | Verify recovery of the actual paper state | Restore a quiesced backup into isolation. Reconcile incomplete cycles and verify balances and P&L across restart and retry. Record which ledger backend the acceptance run uses. |
 | Close stage 6 | Run the isolated paper session and full CI. Archive readiness, progressing snapshots, reason counts, rule versions and a traceable outcome. Stage 7 expansion uses independent recordings after acceptance. |
 
+#### Reference route evidence for paper acceptance
+
+Use the NEXUS [change-impact review](https://github.com/malune313-creator/NEXUS/blob/feature/whale-flight-core/nexus-core/docs/CIE_CHANGE_IMPACT.md) to trace the prerequisites for one paper decision. The reference candidate is `USDT → BTC → IRT → USDT`. Its three markets were present in the [public options probe](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46562079558/job/142351814050) on 2026-12-01.
+
+| Leg | Market | Observed price / amount precision | Quote minimum from `minOrders` | Documented base taker tier |
+|---|---|---|---|---|
+| Buy BTC with USDT | BTCUSDT | 0.01 USDT / 0.000001 BTC | 0.5 USDT | 0.13% |
+| Sell BTC for IRT | BTCIRT | 10 rial / 0.000001 BTC | 500,000 rial | 0.25% |
+| Buy USDT with IRT | USDTIRT | 10 rial / 0.01 USDT | 500,000 rial | 0.25% |
+
+The [consolidated rules](../nexus/RULES_CONSOLIDATED_2026-11-28.md) record the operator's precision interpretation and its still-pending written acknowledgment, plus the outstanding fee tier check. The table records the observed precision fields and base tiers. Use the approved minimum-quantity model for each leg, confirm the fee tier and deduction asset, and obtain any [required owner activation](../nexus/DECISION_8_VALUE_BASED_MINIMUM_2026-11-28.md) before treating the route as eligible.
+
+The [same-sample freshness check](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46566122584/job/142365387095) found 29 of 30 complete sets at the five-second threshold with REST recovery and zero with WebSocket alone. Use this evidence to preserve the existing threshold for the reference candidate. For event-archive parity, retain the input source and receive time per book and apply a REST recovery book only after its recorded arrival. The short probe does not supply the complete time-aligned input needed for that replay. Record the route as an acceptance candidate with rules confirmation and event-archive parity open.
+
 ### Build order on the existing project
 
 1. **Freeze the baseline.** Pin the source SHA, rules format and existing CI run. Use the [deterministic paper baselines](../../tests/test_nexus_baseline.py) for the IRT → BTC → USDT → IRT and IRT → BTC → USDT → ETH → IRT cycles. The fixtures pin route IDs, leg amounts, residuals and acceptance and stale-book decisions. The four-leg fixture also checks discovery and rejection when only the final book is stale. Both fixtures use synthetic inputs. Step 3 requires dated market evidence for each leg of the initial acceptance cycle.
