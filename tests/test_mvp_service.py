@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import urllib.error
 from dataclasses import replace
 from decimal import Decimal as D
@@ -334,7 +335,8 @@ def test_daily_loss_counts_losses_already_planned_in_the_same_snapshot(tmp_path,
     svc.close()
 
 
-def test_restart_does_not_rebook_a_route_on_unchanged_books(tmp_path, monkeypatch):
+@pytest.mark.parametrize("legacy", [False, True])
+def test_restart_does_not_rebook_a_route_on_unchanged_books(tmp_path, monkeypatch, legacy):
     cfg = _cfg(tmp_path)
     svc = LunaService(cfg)
     _warm(svc)
@@ -342,6 +344,11 @@ def test_restart_does_not_rebook_a_route_on_unchanged_books(tmp_path, monkeypatc
     svc.step(_payload(), 2_000_000)
     assert len(svc.ledger.trades) == 1
     svc.close()
+    if legacy:
+        doc = json.loads(cfg.ledger_path.read_text(encoding="utf-8"))
+        cfg.dedupe_path.write_text(json.dumps(doc.pop("dedupe")), encoding="utf-8")
+        cfg.ledger_path.write_text(json.dumps(doc), encoding="utf-8")
+
     restarted = LunaService(cfg)  # same state directory, same books
     doc = restarted.step(_payload(), 3_000_000)
     rules = {d["rule"] for d in doc["last_snapshot"]["decisions"]}
@@ -449,6 +456,38 @@ def test_ledger_trades_must_reconcile_with_realized_pnl(tmp_path, monkeypatch):
         LunaService(cfg, clock_ms=lambda: 2_000_000)
 
 
+def test_failed_ledger_commit_retries_once_after_restart(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg, clock_ms=lambda: 2_000_000)
+    try:
+        _warm(svc)
+        _force_routes(monkeypatch, [_route()])
+        replace_file = os.replace
+
+        def fail_ledger_replace(source, target):
+            if target == cfg.ledger_path:
+                raise OSError("interrupted ledger write")
+            replace_file(source, target)
+
+        with monkeypatch.context() as failure:
+            failure.setattr(os, "replace", fail_ledger_replace)
+            with pytest.raises(OSError, match="interrupted ledger write"):
+                svc.step(_payload(), 2_000_000)
+        assert not cfg.ledger_path.exists()
+        assert not cfg.dedupe_path.exists()
+        assert not svc.ledger.trades
+    finally:
+        svc.close()
+
+    for _ in range(2):
+        restarted = LunaService(cfg, clock_ms=lambda: 2_000_000)
+        try:
+            restarted.step(_payload(), 2_000_000)
+            assert len(restarted.ledger.trades) == 1
+        finally:
+            restarted.close()
+
+
 def test_restart_refused_when_trades_exist_but_dedupe_state_is_missing(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
     svc = LunaService(cfg, clock_ms=lambda: 2_000_000)
@@ -456,7 +495,9 @@ def test_restart_refused_when_trades_exist_but_dedupe_state_is_missing(tmp_path,
     _force_routes(monkeypatch, [_route()])
     svc.step(_payload(), 2_000_000)
     svc.close()
-    cfg.dedupe_path.unlink()
+    ledger_doc = json.loads(cfg.ledger_path.read_text(encoding="utf-8"))
+    del ledger_doc["dedupe"]
+    cfg.ledger_path.write_text(json.dumps(ledger_doc), encoding="utf-8")
     with pytest.raises(RuntimeError, match="dedupe state missing"):
         LunaService(cfg, clock_ms=lambda: 2_000_000)
 
