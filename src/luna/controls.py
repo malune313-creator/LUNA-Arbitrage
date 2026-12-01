@@ -27,19 +27,27 @@ class PnlLedger:
     """Realized P&L per UTC day and asset. Idempotent per settlement_id."""
 
     def __init__(self, db_path: str | Path) -> None:
-        self._db = sqlite3.connect(str(db_path))
+        self.database_path = str(db_path)
+        self._db = sqlite3.connect(self.database_path)
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS realized_pnl("
             "settlement_id TEXT PRIMARY KEY, utc_day TEXT NOT NULL, asset TEXT NOT NULL, amount TEXT NOT NULL)"
         )
         self._db.commit()
 
-    def record(self, settlement_id: str, utc_day: str, asset: str, amount: Decimal) -> None:
+    def record(self, settlement_id: str, utc_day: str, asset: str, amount: Decimal, *, db: sqlite3.Connection | None = None) -> None:
         if not settlement_id or not utc_day or not asset:
             raise ValueError("settlement_id, utc_day and asset are required")
         if not amount.is_finite():
             raise ValueError("amount must be finite")
-        row = self._db.execute(
+        if db is None:
+            with self._db:
+                self._db.execute("BEGIN IMMEDIATE")
+                self.record(settlement_id, utc_day, asset, amount, db=self._db)
+            return
+        if not db.in_transaction:
+            raise ValueError("the supplied SQLite connection must own an active transaction")
+        row = db.execute(
             "SELECT utc_day, asset, amount FROM realized_pnl WHERE settlement_id=?", (settlement_id,)
         ).fetchone()
         new = (utc_day, asset, str(amount))
@@ -47,8 +55,7 @@ class PnlLedger:
             if tuple(row) == new:
                 return
             raise ValueError("settlement_id already recorded with different values")
-        self._db.execute("INSERT INTO realized_pnl VALUES(?,?,?,?)", (settlement_id, *new))
-        self._db.commit()
+        db.execute("INSERT INTO realized_pnl VALUES(?,?,?,?)", (settlement_id, *new))
 
     def realized_on(self, utc_day: str, asset: str) -> Decimal:
         rows = self._db.execute(

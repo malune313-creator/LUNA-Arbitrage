@@ -52,3 +52,101 @@ def test_restart_mid_cycle_keeps_reservation_and_state(tmp_path):
     reopened = PaperPortfolio(tmp_path / "pf.db")
     assert reopened.available_balance("IRT") == D("0")
     assert PaperCycleStore(tmp_path / "c.db").get("c1").state is CycleState.CREATED
+
+
+def test_interrupted_settlement_rolls_back_at_each_write_boundary(tmp_path):
+    from unittest.mock import patch
+
+    for boundary in ("balance", "pnl", "completed"):
+        work = tmp_path / boundary
+        work.mkdir()
+        pf, cycles, ledger = setup(work)
+        args = dict(cycle_id="c1", route_id="r", accounting_asset="IRT",
+                    initial_amount=D("1000"), final_amount=D("1060.5"), utc_day="2026-11-20",
+                    portfolio=pf, cycles=cycles, ledger=ledger)
+        owner, method = {
+            "balance": (pf, "settle_many"), "pnl": (ledger, "record"),
+            "completed": (cycles, "transition"),
+        }[boundary]
+        original = getattr(owner, method)
+
+        def interrupt_after_write(*a, **kw):
+            result = original(*a, **kw)
+            if boundary != "completed" or a[2] is CycleState.COMPLETED:
+                raise RuntimeError("injected interruption")
+            return result
+
+        with patch.object(owner, method, interrupt_after_write):
+            try:
+                settle_paper_cycle(**args)
+            except RuntimeError as exc:
+                assert str(exc) == "injected interruption"
+            else:
+                raise AssertionError("fault injection was not reached")
+        assert pf.available_balance("IRT") == D("1000")
+        assert ledger.realized_on("2026-11-20", "IRT") == D("0")
+        try:
+            cycles.get("c1")
+        except KeyError:
+            pass
+        else:
+            raise AssertionError("cycle write survived rollback")
+
+        ledger.close()
+        args.update(portfolio=PaperPortfolio(work / "pf.db"),
+                    cycles=PaperCycleStore(work / "c.db"), ledger=PnlLedger(work / "pnl.db"))
+        assert settle_paper_cycle(**args).state is CycleState.COMPLETED
+        assert settle_paper_cycle(**args).reason == "ALREADY_TERMINAL"
+        assert args["portfolio"].available_balance("IRT") == D("1060.5")
+        assert args["ledger"].realized_on("2026-11-20", "IRT") == D("60.5")
+        args["ledger"].close()
+
+
+def test_legacy_partial_balance_write_requires_reconciliation(tmp_path):
+    pf, cycles, ledger = setup(tmp_path)
+    snap = cycles.create("c1", "batch:c1", "r")
+    pf.reserve_many("batch:c1", {"IRT": D("1000")})
+    for target in (CycleState.RESERVED, CycleState.RUNNING, CycleState.FILLED):
+        snap = cycles.transition("c1", target.value, target, expected_version=snap.version)
+    pf.settle_many("batch:c1", "settle:c1", {"IRT": D("60.5")})
+    outcome = settle_paper_cycle(
+        cycle_id="c1", route_id="r", accounting_asset="IRT", initial_amount=D("1000"),
+        final_amount=D("1060.5"), utc_day="2026-11-20", portfolio=pf, cycles=cycles, ledger=ledger,
+    )
+    assert outcome.state is CycleState.NEEDS_RECONCILIATION
+    assert pf.available_balance("IRT") == D("1060.5")
+    assert ledger.realized_on("2026-11-20", "IRT") == D("0")
+    ledger.close()
+
+
+def test_concurrent_duplicate_settlement_commits_once_in_shared_database(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    path = tmp_path / "paper.db"
+    pf = PaperPortfolio(path)
+    pf.set_balance("IRT", D("1000"))
+    PaperCycleStore(path)
+    PnlLedger(path).close()
+    ready = Barrier(2)
+
+    def settle():
+        portfolio = PaperPortfolio(path)
+        cycles = PaperCycleStore(path)
+        ledger = PnlLedger(path)
+        try:
+            ready.wait(timeout=5)
+            return settle_paper_cycle(
+                cycle_id="c1", route_id="r", accounting_asset="IRT",
+                initial_amount=D("1000"), final_amount=D("1060.5"), utc_day="2026-11-20",
+                portfolio=portfolio, cycles=cycles, ledger=ledger,
+            ).reason
+        finally:
+            ledger.close()
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        assert sorted(workers.map(lambda _: settle(), range(2))) == ["ALREADY_TERMINAL", "SETTLED"]
+    assert pf.available_balance("IRT") == D("1060.5")
+    ledger = PnlLedger(path)
+    assert ledger.realized_on("2026-11-20", "IRT") == D("60.5")
+    ledger.close()
