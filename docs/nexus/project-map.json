@@ -2,13 +2,13 @@
   "schema_version": "2.1",
   "project_id": "LUNA-NOBITEX-ARB",
   "project_name": "LUNA - Nobitex triangular arbitrage (paper only)",
-  "map_revision": 4,
+  "map_revision": 5,
   "status": "DRAFT_FOR_OWNER_REVIEW",
   "created_at": "2026-11-29T00:00:00Z",
-  "updated_at": "2026-11-30T19:30:00Z",
+  "updated_at": "2026-12-01T13:50:00Z",
   "updated_by": "Claude (NEXUS mapping, recommendation only)",
   "baseline_revision_hash": null,
-  "change_summary": "Rev 4: min value confirmed; docs evidence added; latency allowance recorded; blockers and actions refreshed.",
+  "change_summary": "Rev 5: screen run 46481574496 read (counts suspect, multiplier markets, not evidence); WS 30-market first-push evidence; new blockers BLK-16 to BLK-18.",
   "project_brief": {
     "goal": "Deterministic, risk-controlled, paper-only triangular arbitrage research on Nobitex spot. Real trading gated.",
     "decision_to_support": "Whether a route is executable and profitable after costs, under owner-approved gates.",
@@ -160,17 +160,38 @@
       "status": "OPEN"
     },
     {
-      "blocker_id": "BLK-14",
-      "node_id": "BR-DATA",
-      "description": "Operator-network latency (REST and WebSocket) not measured.",
-      "owner": "Operator",
-      "status": "OPEN"
-    },
-    {
       "blocker_id": "BLK-15",
       "node_id": "BR-CONNECT",
       "description": "REST 1 s cadence conflicts with official cache guidance (1-10 s); cadence and WS primary need owner decision.",
       "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-14",
+      "node_id": "BR-DATA",
+      "description": "Operator-network latency: one WebSocket run on file (handshake 244 to 308 ms, first book 186 ms for BTCIRT). Needs more samples (20+) and a REST run.",
+      "owner": "Operator",
+      "status": "PARTIAL"
+    },
+    {
+      "blocker_id": "BLK-16",
+      "node_id": "BR-SIM",
+      "description": "Funnel counting audit: positive equals priced (182,141 of 182,141) while examples show negative net; must be fixed before any funnel number is quoted.",
+      "owner": "Engineering",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-17",
+      "node_id": "BR-DISCOVERY",
+      "description": "Multiplier-denominated markets (100K_, 1B_ and similar) are in the SCREEN universe with placeholder constraints and dominate the top screen results. Exclude from any screen until scale is verified.",
+      "owner": "Darvish (decision owner)",
+      "status": "OPEN"
+    },
+    {
+      "blocker_id": "BLK-18",
+      "node_id": "BR-DATA",
+      "description": "Only about half the markets publish within 8 s of subscription; the first book must come from REST snapshot, with WebSocket deltas after it.",
+      "owner": "Engineering",
       "status": "OPEN"
     }
   ],
@@ -664,7 +685,7 @@
     "stage_number": 8,
     "stage_name": "Engineering",
     "branch_id": "BR-RULES",
-    "summary": "Minimum value confirmed; precision meaning documented; latency and cadence decisions open.",
+    "summary": "Screen run succeeded but its numbers are not usable (counting and scale issues). WebSocket first-push is slow for half the markets. Precision and latency decisions remain open.",
     "evidence_refs": [
       "EV-REST-1H",
       "EV-OPTIONS-PRESENCE"
@@ -674,28 +695,26 @@
   "next_action": {
     "action_id": "NEXT-001",
     "target_node_id": "BR-RULES",
-    "description": "Owner acknowledges DECISION-3 (decimal precision = tick/step) using docs-api evidence and the nobitex.ir table, once obtained.",
+    "description": "Owner: operator supplies nobitex.ir precision table, then owner acknowledges DECISION-3.",
     "priority": 1,
     "readiness": "WAITING_FOR_OWNER",
     "parallelizable": false,
-    "rationale": "Blocks executable markets (BLK-1, BLK-12).",
-    "prerequisites": [
-      "Operator supplies precision table (BLK-12)"
-    ],
+    "rationale": "BLK-1, BLK-12",
+    "prerequisites": [],
     "accountable_owner": "Darvish (decision owner)",
-    "expected_output": "Written acknowledgement.",
+    "expected_output": "Table and written acknowledgement.",
     "acceptance_evidence": [
-      "Owner note with date"
+      "Owner note"
     ],
     "blocking_conditions": [
       "Table not supplied"
     ]
   },
   "resume_point": {
-    "summary": "Waiting on: precision table (operator), latency output (operator), 8 s scope and cadence (owner).",
+    "summary": "Next: funnel audit (NEXT-002), operator latency (NEXT-003), owner decisions (NEXT-001, NEXT-004).",
     "next_action_id": "NEXT-001",
     "checkpoint_ref": null,
-    "created_at": "2026-11-30T19:30:00Z"
+    "created_at": "2026-12-01T13:50:00Z"
   },
   "checkpoints": [],
   "drift_register": [],
@@ -752,11 +771,11 @@
     },
     {
       "evidence_id": "EV-SCREEN-1H",
-      "claim": "Screen run 46428962192: recording wrote 720 REST records in about 80 min (not 60); the funnel step was cancelled at the 90-min job timeout. No funnel output exists.",
+      "claim": "Screen run 46481574496 (commit 7a0878e) succeeded: 695 REST snapshots recorded; funnel completed in about 114 min. Output was measurement only.",
       "source": "GitHub run 46428962192, job 141883264456, log lines 122-152",
       "observed_at": "2026-11-30T15:00Z",
-      "confidence": "OBSERVED (recording) / NO RESULT (funnel)",
-      "limits": "No market result can be read from this run."
+      "confidence": "OBSERVED",
+      "limits": "Funnel counters not yet audited (see BLK-16)."
     },
     {
       "evidence_id": "EV-FUNNEL-CODE",
@@ -805,6 +824,22 @@
       "observed_at": "2026-11-30",
       "confidence": "OBSERVED",
       "limits": "GitHub runner only, not operator network"
+    },
+    {
+      "evidence_id": "EV-SCREEN-COUNTS",
+      "claim": "SCREEN_ONLY: cycles_considered 75,785,580; priced 182,141; positive 182,141; NEGATIVE_NET_PROFIT 75,278,177; INSUFFICIENT_DEPTH 325,262; max return 73.8% from multiplier-denominated markets (100K_FLOKI, 1B_BABYDOGE). EXECUTABLE: 0 cycles (no verified rules).",
+      "source": "run 46481574496, job log funnel summary",
+      "observed_at": "2026-11-30T21:26Z",
+      "confidence": "OBSERVED_BUT_SUSPECT",
+      "limits": "positive equals priced, which looks like a counting bug; the 73.8% figure is not evidence of profit"
+    },
+    {
+      "evidence_id": "EV-WS-FIRSTPUSH-30",
+      "claim": "WebSocket test, 30 markets after ACK: 26 pushed, 4 no push within timeout. Median first push about 4.9 s; 14 of 30 within 8 s; 12 cluster at about 10.5 to 12 s. Handshake 244 ms; average ACK 69 ms.",
+      "source": "operator WS test output 2026-11-30 18:46 UTC (pasted)",
+      "observed_at": "2026-11-30T18:46Z",
+      "confidence": "OBSERVED (single run, one client)",
+      "limits": "Operator location not stated; cluster at 10 s is a hypothesis (periodic full publication)"
     }
   ],
   "issue_register": [
@@ -864,13 +899,28 @@
       "status": "OPEN"
     },
     {
-      "issue_id": "BLK-14",
-      "description": "Operator-network latency (REST and WebSocket) not measured.",
+      "issue_id": "BLK-15",
+      "description": "REST 1 s cadence conflicts with official cache guidance (1-10 s); cadence and WS primary need owner decision.",
       "status": "OPEN"
     },
     {
-      "issue_id": "BLK-15",
-      "description": "REST 1 s cadence conflicts with official cache guidance (1-10 s); cadence and WS primary need owner decision.",
+      "issue_id": "BLK-14",
+      "description": "Operator-network latency: one WebSocket run on file (handshake 244 to 308 ms, first book 186 ms for BTCIRT). Needs more samples (20+) and a REST run.",
+      "status": "PARTIAL"
+    },
+    {
+      "issue_id": "BLK-16",
+      "description": "Funnel counting audit: positive equals priced (182,141 of 182,141) while examples show negative net; must be fixed before any funnel number is quoted.",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-17",
+      "description": "Multiplier-denominated markets (100K_, 1B_ and similar) are in the SCREEN universe with placeholder constraints and dominate the top screen results. Exclude from any screen until scale is verified.",
+      "status": "OPEN"
+    },
+    {
+      "issue_id": "BLK-18",
+      "description": "Only about half the markets publish within 8 s of subscription; the first book must come from REST snapshot, with WebSocket deltas after it.",
       "status": "OPEN"
     }
   ],
@@ -878,18 +928,16 @@
     {
       "action_id": "NEXT-001",
       "target_node_id": "BR-RULES",
-      "description": "Owner acknowledges DECISION-3 (decimal precision = tick/step) using docs-api evidence and the nobitex.ir table, once obtained.",
+      "description": "Owner: operator supplies nobitex.ir precision table, then owner acknowledges DECISION-3.",
       "priority": 1,
       "readiness": "WAITING_FOR_OWNER",
       "parallelizable": false,
-      "rationale": "Blocks executable markets (BLK-1, BLK-12).",
-      "prerequisites": [
-        "Operator supplies precision table (BLK-12)"
-      ],
+      "rationale": "BLK-1, BLK-12",
+      "prerequisites": [],
       "accountable_owner": "Darvish (decision owner)",
-      "expected_output": "Written acknowledgement.",
+      "expected_output": "Table and written acknowledgement.",
       "acceptance_evidence": [
-        "Owner note with date"
+        "Owner note"
       ],
       "blocking_conditions": [
         "Table not supplied"
@@ -897,28 +945,44 @@
     },
     {
       "action_id": "NEXT-002",
-      "target_node_id": "BR-DATA",
-      "description": "Operator runs latency commands (REST 20 samples, WS first message) and sends output.",
+      "target_node_id": "BR-SIM",
+      "description": "Engineering: audit the funnel counters (BLK-16) and exclude multiplier markets from SCREEN (BLK-17); add a test that positive never exceeds priced-with-positive-net.",
       "priority": 2,
-      "readiness": "READY_FOR_OPERATOR",
+      "readiness": "READY",
       "parallelizable": true,
-      "rationale": "BLK-14; decides DECISION-7B and cadence.",
+      "rationale": "Current screen numbers are not usable.",
       "prerequisites": [],
-      "accountable_owner": "Operator",
-      "expected_output": "Latency tables.",
+      "accountable_owner": "Engineering",
+      "expected_output": "Fixed funnel plus test; rerun.",
       "acceptance_evidence": [
-        "Command output pasted"
+        "Unit test and rerun log"
       ],
       "blocking_conditions": []
     },
     {
       "action_id": "NEXT-003",
       "target_node_id": "BR-DATA",
-      "description": "Owner states scope of 8 s allowance (book age, end-to-end, or reference age) and cadence (REST 1 s or WebSocket primary).",
+      "description": "Operator: repeat the WebSocket test 20 times and the REST latency command; send outputs.",
       "priority": 3,
+      "readiness": "READY_FOR_OPERATOR",
+      "parallelizable": true,
+      "rationale": "BLK-14, DECISION-7B scope",
+      "prerequisites": [],
+      "accountable_owner": "Operator",
+      "expected_output": "Two tables.",
+      "acceptance_evidence": [
+        "Pasted output"
+      ],
+      "blocking_conditions": []
+    },
+    {
+      "action_id": "NEXT-004",
+      "target_node_id": "BR-DATA",
+      "description": "Owner: choose the meaning of the 8 s allowance (DECISION-7B a/b/c) and the hybrid design: REST snapshot first, then WebSocket deltas, book age from lastUpdate.",
+      "priority": 4,
       "readiness": "WAITING_FOR_OWNER",
       "parallelizable": true,
-      "rationale": "BLK-13, BLK-15.",
+      "rationale": "BLK-13, BLK-18",
       "prerequisites": [],
       "accountable_owner": "Darvish (decision owner)",
       "expected_output": "Decision note.",
@@ -928,29 +992,13 @@
       "blocking_conditions": []
     },
     {
-      "action_id": "NEXT-004",
-      "target_node_id": "BR-CONNECT",
-      "description": "Engineering benchmark on GitHub: persistent connection vs new TLS per request; parse time for 478 books; WebSocket first-message time.",
-      "priority": 4,
-      "readiness": "READY",
-      "parallelizable": true,
-      "rationale": "Speed is the arbitrage constraint; language change not justified by current data.",
-      "prerequisites": [],
-      "accountable_owner": "Engineering",
-      "expected_output": "Benchmark table with run id.",
-      "acceptance_evidence": [
-        "Job log"
-      ],
-      "blocking_conditions": []
-    },
-    {
       "action_id": "NEXT-005",
       "target_node_id": "BR-OPS",
-      "description": "Owner rotates LUNA_SIM_TOKEN and deletes LUNA-arbitrage mvp in Render.",
+      "description": "Owner: rotate LUNA_SIM_TOKEN and delete the LUNA-arbitrage mvp service in Render.",
       "priority": 1,
       "readiness": "WAITING_FOR_OWNER",
       "parallelizable": true,
-      "rationale": "Security and cost hygiene (BLK-9, BLK-10).",
+      "rationale": "BLK-9, BLK-10",
       "prerequisites": [],
       "accountable_owner": "Darvish (decision owner)",
       "expected_output": "Confirmation.",
