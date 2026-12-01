@@ -571,6 +571,38 @@ def test_older_ws_leg_is_rejected_even_when_poll_is_fresh(tmp_path, monkeypatch)
     assert doc["trades_total"] == 0
 
 
+@pytest.mark.parametrize("reference_age_ms", [5_000, 5_001])
+def test_reference_outside_route_is_checked_at_decision(tmp_path, monkeypatch, reference_age_ms):
+    received_ms = 1_010_000
+    decision_ms = received_ms + 2
+    svc = LunaService(_cfg(tmp_path), clock_ms=lambda: decision_ms)
+    try:
+        _warm(svc)
+        route = replace(
+            _route(),
+            assets=("IRT", "ETH", "BTC", "IRT"),
+            markets=frozenset({"ETHIRT", "ETHBTC", "BTCIRT"}),
+        )
+        _force_routes(monkeypatch, [route])
+        books = books_from_poll(_payload_eth(), received_ms)
+        books["USDTIRT"] = replace(
+            books["USDTIRT"], received_timestamp_ms=decision_ms - reference_age_ms,
+        )
+        doc = svc.step_books(books, received_ms)
+    finally:
+        svc.close()
+
+    decision, = doc["last_snapshot"]["decisions"]
+    if reference_age_ms == 5_000:
+        assert decision["rule"] == "ALLOWED"
+        assert doc["trades_total"] == 1
+    else:
+        assert decision["rule"] == "STALE_AT_DECISION"
+        assert decision["symbol"] == "USDTIRT"
+        assert decision["book_age_ms"] == 5_001
+        assert doc["trades_total"] == 0
+
+
 def test_default_has_no_time_cooldown(tmp_path):
     # DECISION-9 (owner, 2026-11-29): trades are gated by freshness, discovery and book change, not by a time lock.
     assert _cfg(tmp_path).market_cooldown_seconds == D("0")
