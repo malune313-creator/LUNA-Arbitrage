@@ -247,6 +247,14 @@ Paths under `src/luna/` are relative unless otherwise noted.
 | 12. Accounting and settlement | `paper_ledger.py`, `portfolio.py`, `settlement.py`, `accounting.py`, `controls.py` | Identify the active ledger and migrate in an isolated copy. Place balance delta, P&L record and terminal state in one SQLite transaction with a stable settlement ID. Test interruption, retries, concurrent duplicate requests and recovery of legacy incomplete cycles. |
 | 13. Archive, diagnostics and dashboard | `recorder.py`, `data_log.py`, `funnel_log.py`, `mvp/web.py`, `tools/nobitex_ws_recorder/recorder.py` | Link run, route and decision IDs to input book IDs, capture hash, software revision and rules version. Trace one read-only dashboard result to the original input and regenerate it. |
 
+### Public feed evidence recorded on 2026-12-01
+
+- A [live connectivity check](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46542432650) normalized 478 valid REST books and one WebSocket `BTCUSDT` publication from GitHub Actions.
+- A [20.32-second capture](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46542698592/job/142285238606) listed 534 market entries in the raw REST inventory. WebSocket acknowledged all seven requested subscriptions. It normalized 161 book updates across six symbols, with zero reconnects. `USDTIRT` acknowledged the subscription but produced no publication during the capture, so the reference-cycle coverage check failed. The [run artifacts](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46542698592) include the raw inventory, JSONL frames and SHA-256 manifest.
+- The [30-minute capture](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46542698592/job/142285238534) targets the same seven symbols. Check actual elapsed time, acknowledged subscriptions, per-symbol valid books and reconnect gaps before using its data for replay.
+
+For the next acceptance check, use `BTCUSDT`, `BTCIRT` and `USDTIRT`. Verify overlapping book freshness at decision time from the receive-time history, then establish dated tick, step, minimum quantity/value and fee evidence for every leg. A subscription acknowledgment establishes channel access only. If any leg lacks sufficient coverage or verified metadata, keep the cycle in screen-only evaluation.
+
 ### Build order on the existing project
 
 1. **Freeze the baseline.** Pin the source SHA, rules format and existing CI run. Use the [deterministic paper baselines](../../tests/test_nexus_baseline.py) for the IRT → BTC → USDT → IRT and IRT → BTC → USDT → ETH → IRT cycles. The fixtures pin route IDs, leg amounts, residuals and acceptance and stale-book decisions. The four-leg fixture also checks discovery and rejection when only the final book is stale. Both fixtures use synthetic inputs. Step 3 requires dated market evidence for each leg of the initial acceptance cycle.
