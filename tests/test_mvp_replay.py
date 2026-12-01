@@ -4,6 +4,8 @@ from decimal import Decimal
 from io import BytesIO
 from unittest.mock import Mock
 
+import pytest
+
 from luna.market_constraints import MarketConstraints
 from luna.mvp.config import MvpConfig
 from luna.mvp.service import LunaService
@@ -76,3 +78,22 @@ def test_replay_reproduces_decisions_and_ledger(tmp_path):
     assert [[doc[key] for key in fields] for doc in polled] == [
         [doc[key] for key in fields] for doc in first[0]
     ]
+
+
+def test_replay_rejects_regressing_receive_time_before_processing(tmp_path):
+    cfg = MvpConfig(state_dir=tmp_path)
+    service = LunaService(cfg, clock_ms=lambda: 42)
+    payload = {"status": "ok"}
+    records = [
+        {"received_ms": timestamp, "payload": payload}
+        for timestamp in (1_000, 1_000, 999)
+    ]
+    try:
+        replay = service.replay(records)
+        assert [next(replay)["generated_ms"] for _ in range(2)] == [1_000, 1_000]
+        with pytest.raises(ValueError, match=r"record 3.*999.*1000"):
+            next(replay)
+        assert service.state.snapshots_admitted == 2
+        assert service._clock_ms() == 42
+    finally:
+        service.close()

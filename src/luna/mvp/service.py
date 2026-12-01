@@ -490,9 +490,13 @@ class LunaService:
         return doc
 
     def replay(self, records: Iterable[dict]) -> Iterator[dict]:
-        """Feed recorded lines ({received_ms, payload}) through the same step() path."""
-        for record in records:
+        """Process records in nondecreasing receive-time order through step()."""
+        previous_ms = None
+        for record_number, record in enumerate(records, start=1):
             ms = int(record["received_ms"])
+            if previous_ms is not None and ms < previous_ms:
+                raise ValueError(f"replay record {record_number}: received_ms {ms} precedes {previous_ms}")
+            previous_ms = ms
             live_clock = self._clock_ms
             self._clock_ms = lambda ms=ms: ms
             try:
