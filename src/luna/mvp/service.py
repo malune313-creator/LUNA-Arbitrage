@@ -227,11 +227,11 @@ class LunaService:
 
     def _dedupe_document(self) -> dict:
         return {
-            "last_seen": self._last_seen.copy(),
-            "consumed": self._consumed.copy(),
-            "cooldown": self._cooldown.copy(),
-            "level_used": {m: [[side, price, str(qty)] for (side, price), qty in used.items()]
-                           for m, used in self._level_used.items()},
+            "last_seen": dict(sorted(self._last_seen.items())),
+            "consumed": dict(sorted(self._consumed.items())),
+            "cooldown": dict(sorted(self._cooldown.items())),
+            "level_used": {m: [[side, price, str(qty)] for (side, price), qty in sorted(used.items())]
+                           for m, used in sorted(self._level_used.items())},
         }
 
     def kill_switch_on(self) -> bool:
