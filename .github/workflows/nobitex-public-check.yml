@@ -1,0 +1,67 @@
+name: Nobitex public feed check
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/nobitex-public-check.yml']
+permissions:
+  contents: read
+jobs:
+  public-feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check public REST and WebSocket
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          import json
+          import time
+          from urllib.request import urlopen
+          from luna.mvp.wsclient import WsConnection
+          from luna.mvp.ws_feed import DEFAULT_URL, PREFIX, parse_publication
+          from luna.orderbook import books_from_all_payload
+
+          def rest():
+              with urlopen("https://apiv2.nobitex.ir/v3/orderbook/all", timeout=10) as response:
+                  data = json.load(response)
+              assert data.get("status") == "ok", "REST response was not ok"
+              books = books_from_all_payload(data, time.time_ns() // 1_000_000)
+              assert books, "REST returned no valid books"
+              print(f"REST: {len(books)} valid books")
+
+          def websocket():
+              channel = PREFIX + "BTCUSDT"
+              conn = WsConnection.connect(DEFAULT_URL, timeout=10)
+              try:
+                  conn.send_text(json.dumps({"id": 1, "connect": {}}))
+                  conn.send_text(json.dumps({"id": 2, "subscribe": {"channel": channel}}))
+                  deadline = time.monotonic() + 30
+                  while time.monotonic() < deadline:
+                      kind, frame = conn.recv_message()
+                      if kind == "close":
+                          raise RuntimeError("WebSocket closed before a valid book")
+                      for line in frame.splitlines():
+                          if line.strip() == "{}":
+                              conn.send_text("{}")
+                              continue
+                          publication = parse_publication(line)
+                          if publication and publication[0] == channel:
+                              books = books_from_all_payload(
+                                  {"BTCUSDT": publication[1]}, time.time_ns() // 1_000_000
+                              )
+                              if books:
+                                  print("WebSocket: valid BTCUSDT publication")
+                                  return
+                  raise RuntimeError("WebSocket timed out before a valid book")
+              finally:
+                  conn.close_quietly()
+
+          failed = False
+          for probe in (rest, websocket):
+              try:
+                  probe()
+              except Exception as exc:
+                  print(f"{probe.__name__}: {type(exc).__name__}: {exc}")
+                  failed = True
+          raise SystemExit(int(failed))
+          PY
