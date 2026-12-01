@@ -88,6 +88,21 @@ Pass only the selected cycle's markets and required reference to `--symbols`. Re
 
 The acceptance freshness limit is 5,000 ms. For an offline comparison, rerun the WebSocket report with different `--joint-max-age-ms` values on the same files, symbols and window boundaries. Joint coverage measures input availability. Record rule eligibility and paper decisions in their own rows above.
 
+## Package the capture evidence
+
+Use one directory containing the raw JSONL parts from the same capture. Supply the selected route ID, the rules file and the planned capture bounds.
+
+```bash
+python tools/full_run/run_all.py --skip-tests \
+  --rules "$LUNA_MARKET_RULES_PATH" --cycle "$LUNA_PAPER_ROUTE_ID" \
+  --recordings recordings/rest --coverage-format rest \
+  --coverage-span-ms "$LUNA_CAPTURE_START_MS" "$LUNA_CAPTURE_END_MS" 5000
+```
+
+For raw WebSocket recordings, use their directory and `--coverage-format websocket`. The archive contains `report.json` with the rule verdict and file hash, `summary.md` with joint coverage, and `coverage.json` with the source file hashes and measurement. The raw recordings stay in their capture directory. Store the archive with them.
+
+A structurally valid but blocked cycle still produces coverage and the command exits 1. Review the measured ratios and capture gaps before completing the coverage row. The acceptance session also requires its full test and recovery evidence.
+
 ## Outcome
 
 - **Session verdict** (Passed, Failed, or Pending)
