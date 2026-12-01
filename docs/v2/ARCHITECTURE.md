@@ -344,6 +344,10 @@ A [synthetic five-leg regression](../../tests/test_discovery_hubs.py) verifies t
 
 `BTCUSDT`, `BTCIRT` and `USDTIRT` are the markets in the measured reference example. Choose an acceptance route from the catalog using the same evidence checks for every leg. Verify overlapping book freshness at decision time from the receive-time history, then establish dated tick, step, minimum quantity/value and fee evidence for every leg. The [consolidated operating rules](../nexus/RULES_CONSOLIDATED_2026-11-28.md) record base taker fees of 0.25% for IRT and 0.13% for USDT. The [market evidence](../nexus/MARKET_RULES_EVIDENCE_2026-11-23.md) records observed BTC price and quantity grids, with minimum quantity still unknown. Treat those observations as evidence for investigation and use the configured rules gate for acceptance. A subscription acknowledgment establishes channel access only. If any leg lacks sufficient coverage or verified metadata, keep the cycle in screen-only evaluation.
 
+### Automatic execution objective
+
+The owner confirmed automatic spot arbitrage as the eventual objective on 2026-12-01. The current migration delivers and validates the paper decision engine. The [live readiness model](../nexus/LIVE_READINESS_MODEL_2026-11-29.md) carries the subsequent L1 account-read, L2 dry-run intent, L3 capped execution and L4 scaling gates, including the documented limitations on order identification and fill reconciliation.
+
 ### Progress checkpoint
 
 The migration is at step 6 of 7. The plan assigns no percentage weights. The source and synthetic baselines are pinned, public-feed and sample-based replay checks have run, and the SQLite settlement fault and backup drills passed on temporary data. The real-feed acceptance run must still show progressing snapshots and a traceable outcome under dated market rules. The isolated GitHub probe exercises the closed-rules case first using two real public REST polls and loopback readiness. Full CI, replay of the retained event archive and operational recovery on a copy of the actual paper state remain open.
