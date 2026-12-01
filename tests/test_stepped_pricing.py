@@ -59,3 +59,27 @@ def test_missing_constraints_are_rejected():
     del rules["USDTIRT"]
     with pytest.raises(ValueError, match="missing market metadata"):
         price_cycle_stepped(cycle, D("1000"), markets, books, rules)
+
+
+def test_reference_cycle_deducts_fees_from_each_received_asset():
+    _, _, books, rules = fixture()
+    cycle = ArbitrageCycle((
+        ConversionEdge("USDT", "BTC", "BTCUSDT"),
+        ConversionEdge("BTC", "IRT", "BTCIRT"),
+        ConversionEdge("IRT", "USDT", "USDTIRT"),
+    ))
+    markets = {
+        "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", D("0.0013")),
+        "BTCIRT": MarketSpec("BTCIRT", "BTC", "IRT", D("0.0025")),
+        "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRT", D("0.0025")),
+    }
+    result = price_cycle_stepped(cycle, D("10"), markets, books, rules)
+    buy_btc, sell_btc, buy_usdt = result.quote.legs
+    assert (buy_btc.output_asset, sell_btc.output_asset, buy_usdt.output_asset) == ("BTC", "IRT", "USDT")
+    for leg in result.quote.legs:
+        assert leg.fee_amount == leg.gross_output * markets[leg.market].fee_rate
+        assert leg.net_output == leg.gross_output - leg.fee_amount
+    assert sell_btc.input_amount == D("9.976")
+    assert result.residuals["BTC"] == buy_btc.net_output - sell_btc.input_amount == D("0.0000143")
+    assert buy_usdt.input_amount == sell_btc.net_output
+    assert result.quote.final_amount == buy_usdt.net_output
