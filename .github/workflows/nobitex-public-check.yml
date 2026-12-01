@@ -17,8 +17,13 @@ jobs:
           import hashlib
           import json
           from datetime import UTC, datetime
+          from decimal import Decimal
           import time
           from urllib.request import urlopen
+          from luna.cycle_pricing import MarketSpec
+          from luna.cycles import ArbitrageCycle, ConversionEdge
+          from luna.market_constraints import MarketConstraints
+          from luna.stepped_pricing import price_cycle_stepped
           from luna.mvp.wsclient import WsConnection
           from luna.mvp.ws_feed import DEFAULT_URL, PREFIX, parse_publication
           from luna.orderbook import books_from_all_payload
@@ -63,6 +68,57 @@ jobs:
                       if any(symbol in data for symbol in leg) and not any(symbol in books for symbol in leg)
                   ]
                   print(f"Route inventory {route}: absent={absent}, without_valid_book={invalid}")
+
+              screen_virtual_wallet(books, received_ms)
+
+          def screen_virtual_wallet(books, received_ms):
+              # Dated public options values used only for this isolated screening calculation.
+              specs = {
+                  "SOLUSDT": ("SOL", "USDT", "0.001", "0.0001"),
+                  "SOLIRT": ("SOL", "IRT", "10", "0.0001"),
+                  "USDTIRT": ("USDT", "IRT", "10", "0.01"),
+                  "BTCUSDT": ("BTC", "USDT", "0.01", "0.000001"),
+                  "BTCIRT": ("BTC", "IRT", "10", "0.000001"),
+                  "ETHIRT": ("ETH", "IRT", "10", "0.00001"),
+                  "ETHUSDT": ("ETH", "USDT", "0.01", "0.00001"),
+              }
+              fees = {"IRT": Decimal("0.0025"), "USDT": Decimal("0.0013")}
+              minimums = {"IRT": Decimal("500000"), "USDT": Decimal("0.5")}
+              markets = {
+                  symbol: MarketSpec(symbol, base, quote, fees[quote])
+                  for symbol, (base, quote, _, _) in specs.items()
+              }
+              rules = {
+                  symbol: MarketConstraints(Decimal(tick), Decimal(step), Decimal(0), minimums[quote])
+                  for symbol, (_, quote, tick, step) in specs.items()
+              }
+              examples = (
+                  (("USDT", "SOL", "IRT", "USDT"), ("SOLUSDT", "SOLIRT", "USDTIRT")),
+                  (("USDT", "BTC", "IRT", "ETH", "USDT"), ("BTCUSDT", "BTCIRT", "ETHIRT", "ETHUSDT")),
+              )
+              opening = Decimal("100")
+              for assets, symbols in examples:
+                  route = "->".join(assets)
+                  age_ms = time.time_ns() // 1_000_000 - received_ms
+                  if not 0 <= age_ms <= 5000:
+                      print(f"Virtual wallet {route}: held=STALE_ORDERBOOK age_ms={age_ms}")
+                      continue
+                  cycle = ArbitrageCycle(tuple(
+                      ConversionEdge(source, target, symbol)
+                      for source, target, symbol in zip(assets[:-1], assets[1:], symbols, strict=True)
+                  ))
+                  try:
+                      result = price_cycle_stepped(cycle, opening, markets, books, rules)
+                  except ValueError as exc:
+                      print(f"Virtual wallet {route}: unpriceable={exc} opening={opening} USDT")
+                      continue
+                  quote = result.quote
+                  print(f"Virtual wallet {route}: screen_only opening={opening} final={quote.final_amount} "
+                        f"net={quote.net_profit} age_ms={age_ms}")
+                  for leg in quote.legs:
+                      print(f"Virtual leg {leg.market}: input={leg.input_amount} {leg.input_asset} "
+                            f"fee={leg.fee_amount} {leg.output_asset} net_output={leg.net_output} {leg.output_asset} levels={leg.levels_consumed}")
+                  print("Virtual residuals: " + json.dumps({k: str(v) for k, v in result.residuals.items()}))
 
           def options():
               with urlopen("https://apiv2.nobitex.ir/v2/options", timeout=10) as response:
