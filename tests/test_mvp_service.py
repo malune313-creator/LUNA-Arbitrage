@@ -83,6 +83,24 @@ def test_no_warm_up_means_no_routes_and_status_written(tmp_path):
     svc.close()
 
 
+def test_snapshot_reports_missing_rules_and_books(tmp_path, capsys):
+    constraint = MarketConstraints(D("1"), D("0.001"), D("0.001"), D("1"))
+    rules = {symbol: constraint for symbol in ("BTCIRT", "ETHIRT", "USDTIRT")}
+    svc = LunaService(_cfg(tmp_path), rules=rules)
+    try:
+        doc = svc.step(_payload(), 1_000_000)
+    finally:
+        svc.close()
+
+    snapshot = doc["last_snapshot"]
+    assert snapshot["markets"] == 2
+    assert doc["trades_total"] == 0
+    evidence = json.loads(capsys.readouterr().out.removeprefix("snapshot "))
+    for reason in ("UNVERIFIED_MARKET_RULES", "NO_BOOK"):
+        assert snapshot["gate_rejections"][reason] == 1
+        assert evidence["gate"][reason] == 1
+
+
 def test_kill_switch_blocks_every_route(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
     svc = LunaService(cfg)

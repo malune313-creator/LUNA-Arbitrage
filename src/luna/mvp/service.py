@@ -406,13 +406,19 @@ class LunaService:
         for d in decisions:
             self._rule_totals[d["rule"]] += 1
         self.state.last_received_ms = received_ms
+        # These markets were excluded before the feed gate could evaluate them.
+        eligibility_rejections = Counter(
+            UNVERIFIED_MARKET_RULES=len(books.keys() - self._rules.keys()),
+            NO_BOOK=len(self._rules.keys() - books.keys()),
+        )
         # One evidence line per snapshot, readable from platform logs: what was found and decided.
         allowed_net = sum((r.net_profit for r in allowed), Decimal("0"))
         print("snapshot " + json.dumps({
             "received_ms": received_ms, "routes_found": len(report.routes), "allowed": len(allowed),
             "allowed_net_sum": str(allowed_net), "applied": applied,
             "rules": dict(Counter(d["rule"] for d in decisions)),
-            "gate": dict(Counter(str(v).split(":")[0] for v in report.gate_rejections.values())),
+            "gate": dict(Counter(str(v).split(":")[0] for v in report.gate_rejections.values())
+                         + eligibility_rejections),
             "diag": dict(report.diagnostics),
             "markets": len(markets), "books": len(books),
             "book_status": dict(Counter(str(b.status.name) for b in books.values())),
@@ -426,7 +432,7 @@ class LunaService:
             "routes_allowed": len(allowed),
             "applied": applied,
             "ledger_error": ledger_error,
-            "gate_rejections": dict(Counter(report.gate_rejections.values())),
+            "gate_rejections": dict(Counter(report.gate_rejections.values()) + eligibility_rejections),
             "diagnostics": dict(report.diagnostics),
             "decisions": decisions[:50],
         }

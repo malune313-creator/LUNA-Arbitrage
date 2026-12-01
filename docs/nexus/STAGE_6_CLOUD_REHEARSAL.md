@@ -36,6 +36,19 @@ Both Python versions produced identical evidence with different hash seeds. The 
 | Synthetic rules JSON | `8a3a29fe64635e76cf798b64cc1f8ffe4f22971c91c7f9857d603db7d85ad068` |
 | Ledger backup | `48dcca686bcfb2582955259e25df00721df0147f551e6df1e05df409e9a23a78` |
 
+## Risk gate rehearsal
+
+On Python 3.12 and 3.13, the normal replay command processed the same synthetic snapshots in a fresh state directory for each case. The unchanged baseline recorded one trade. Each blocked case recorded zero trades and left the ledger file absent.
+
+| Input change | Result recorded in status |
+| --- | --- |
+| Empty rules file | Five `UNVERIFIED_MARKET_RULES` exclusions and `NO_VERIFIED_MARKET_RULES` as the execution block reason |
+| BTCIRT tick verification marked `UNKNOWN` | One `UNVERIFIED_MARKET_RULES` exclusion and zero candidate routes |
+| BTCIRT order book omitted from the archive | One `NO_BOOK` exclusion and zero candidate routes |
+| `STOP` file present | Three decisions rejected with `KILL_SWITCH`, with zero trades. After removing the file in the isolated state and restarting, replay recorded one trade |
+
+The dashboard gate table and snapshot log count the missing-input reasons alongside feed gate rejections. The [service regression](../../tests/test_mvp_service.py) checks both output surfaces. With this change, the offline subset passed **652 tests** on each Python version, with the same 18 loopback cases deselected. Source and tests compiled on both versions.
+
 ## Remaining test run
 
 From a checkout of the integration branch, create and activate a virtual environment using Python 3.12 or 3.13. Install the project and run the complete suite in an environment that can open local TCP sockets.
