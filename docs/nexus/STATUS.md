@@ -6,6 +6,19 @@ Current engineering baseline: [main at 35762918](https://github.com/malune313-cr
 
 [PR #10](https://github.com/malune313-creator/LUNA-Arbitrage/pull/10) is at step 6 of 7. [Full CI](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46569482942) passed 668 tests on both Python 3.12 and 3.13 for `fb51000d`. The [isolated public-feed check](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46569466613/job/142376688040) saw two advancing Nobitex REST snapshots, readiness on both polls, and zero trades with the unverified-rules gate closed. Feed readiness and verified-rule acceptance are separate checks. The latter remains open, along with complete event-archive replay and recovery against actual paper-state backups.
 
+### Stage 6 handoff when laptop access returns
+
+The working estimate is about 60%. The archive reader and synthetic checks for freshness, paper/replay parity, and JSON recovery are in place. The real-data gates remain open. The [full CI](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46654285871) and [archive replay](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46654286033) on `3de791c` reported failure.
+
+| Pending work | Access or evidence needed | Resume point |
+|---|---|---|
+| Replay the retained 30-minute capture | GitHub CLI access to the private artifact, or a previously downloaded copy. Cloud transfer failed at the proxy and Actions returned no replay report. Retention was scheduled through 2026-12-08 01:01 UTC. | [Run the archive check locally](../v2/ARCHITECTURE.md#laptop-checkpoint-run-the-archive-check-locally). Retain the report, manifest and commit. |
+| Validate paper/replay decision parity on real data | Time-aligned book inputs, including any REST recovery events, plus confirmed rules and fees for the reference route. | [Reference route evidence](../v2/ARCHITECTURE.md#reference-route-evidence-for-paper-acceptance). Compare route IDs, leg amounts, residuals, decision reasons and ledger outcomes. |
+| Recover actual paper state | A quiesced backup of the actual state directory. Keep `ledger.json` and `dedupe.json` from the same capture. | [Operational recovery acceptance](../v2/ARCHITECTURE.md#operational-recovery-acceptance-on-an-isolated-copy). Start from an isolated copy and record reconciliation and restart results. |
+| Verify the full test suite | A checkout of the PR branch with Python 3.12 and 3.13 and the test dependencies, or working GitHub runners. | Run `python -m pip install -e '.[test]'` and `python -m pytest -q`. Retain the exact commit and results. |
+
+Record each outcome against the [stage 6 acceptance criteria](../v2/ARCHITECTURE.md#remaining-acceptance-work).
+
 The owner confirmed automatic spot arbitrage as the eventual objective. The [live readiness model](LIVE_READINESS_MODEL_2026-11-29.md) documents the account-read, dry-run intent, capped live and scaling gates. It records the official received-asset fee basis and the limits of order lookup by `clientOrderId`. These findings inform the next designs. The present runtime is paper-only.
 
 Historical checkpoint updated 2026-11-29 (luna-sim watchdog, badge fix, random gate test values; see `docs/nexus/SESSION_LOG_2026-11-29.md`). Earlier: 2026-11-27 (market rules require a written `source`; tools/ covered by the paper-only guard). All other status documents are superseded by this file and link here. Counts are not repeated elsewhere.
