@@ -17,9 +17,15 @@ jobs:
           import json
           import time
           from collections import Counter
+          from decimal import Decimal as D
           from pathlib import Path
           from urllib.request import urlopen
 
+          from luna.cycle_pricing import MarketSpec
+          from luna.cycles import ArbitrageCycle, ConversionEdge
+          from luna.leg_depth import leg_depth_ratios
+          from luna.market_constraints import MarketConstraints
+          from luna.stepped_pricing import price_cycle_stepped
           from luna.mvp.ws_feed import WsBookFeed, WsBookStore
           from luna.orderbook import books_from_all_payload
 
@@ -28,6 +34,38 @@ jobs:
           age_ms = 5000  # keep the existing REST retrieval policy fixed
           windows_ms = (2000, 3000, 5000, 8000)
           coverage = {window: Counter(ws_complete=0, hybrid_complete=0) for window in windows_ms}
+
+          # Paper-only assumptions from the dated public options evidence.
+          stake = D("100")
+          delays_ms = (0, 250, 1000)
+          timings = {window: {delay: Counter(complete=0, priced=0, positive=0) for delay in delays_ms}
+                     for window in windows_ms}
+          markets = {
+              "BTCUSDT": MarketSpec("BTCUSDT", "BTC", "USDT", D("0.0013")),
+              "BTCIRT": MarketSpec("BTCIRT", "BTC", "IRT", D("0.0025")),
+              "USDTIRT": MarketSpec("USDTIRT", "USDT", "IRT", D("0.0025")),
+          }
+          rules = {
+              "BTCUSDT": MarketConstraints(D("0.01"), D("0.000001"), D("0"), D("0.5")),
+              "BTCIRT": MarketConstraints(D("10"), D("0.000001"), D("0"), D("500000")),
+              "USDTIRT": MarketConstraints(D("10"), D("0.01"), D("0"), D("500000")),
+          }
+          cycle = ArbitrageCycle((
+              ConversionEdge("USDT", "BTC", "BTCUSDT"),
+              ConversionEdge("BTC", "IRT", "BTCIRT"),
+              ConversionEdge("IRT", "USDT", "USDTIRT"),
+          ))
+
+          def price_candidate(books):
+              try:
+                  quote = price_cycle_stepped(cycle, stake, markets, books, rules).quote
+              except ValueError as exc:
+                  return {"pricing_error": str(exc)}
+              return {
+                  "net_usdt": str(quote.net_profit),
+                  "depth_ratios": {symbol: str(ratio) for symbol, ratio in
+                                   leg_depth_ratios(quote, markets, books).items()},
+              }
 
           def clock_ms():
               return time.monotonic_ns() // 1_000_000
@@ -72,7 +110,32 @@ jobs:
                       coverage[window_ms]["ws_complete"] += ws_complete
                       coverage[window_ms]["hybrid_complete"] += hybrid_complete
                       outcomes[window_ms] = {"ws_complete": ws_complete, "hybrid_complete": hybrid_complete}
-                  samples.append({"ws_age_ms": ws_ages, "rest_reference_age_ms": rest_age, "coverage": outcomes})
+                  # Hold this sample fixed. Later arrivals are outside this delay model.
+                  delayed = {}
+                  prices = {}
+                  for window_ms in windows_ms:
+                      delayed[window_ms] = {}
+                      for delay_ms in delays_ms:
+                          books = {symbol: ws[symbol] for symbol, age in ws_ages.items()
+                                   if 0 <= age and age + delay_ms <= window_ms}
+                          source = "ws"
+                          if reference not in books and rest_age is not None and 0 <= rest_age and rest_age + delay_ms <= window_ms:
+                              books[reference] = rest_book
+                              source = "rest"
+                          if not symbols <= books.keys():
+                              delayed[window_ms][delay_ms] = {"complete": False}
+                              continue
+                          summary = timings[window_ms][delay_ms]
+                          summary["complete"] += 1
+                          if source not in prices:
+                              prices[source] = price_candidate(books)
+                          pricing = prices[source]
+                          if "net_usdt" in pricing:
+                              summary["priced"] += 1
+                              summary["positive"] += D(pricing["net_usdt"]) > 0
+                          delayed[window_ms][delay_ms] = {"complete": True, "reference_source": source, **pricing}
+                  samples.append({"ws_age_ms": ws_ages, "rest_reference_age_ms": rest_age,
+                                  "coverage": outcomes, "delay_screen": delayed})
           finally:
               feed.stop()
           report = {
@@ -81,6 +144,8 @@ jobs:
               "ws_complete": coverage[age_ms]["ws_complete"],
               "hybrid_complete": coverage[age_ms]["hybrid_complete"],
               "coverage_by_window_ms": coverage,
+              "fixed_snapshot_delay_screen": timings,
+              "stake_usdt": str(stake),
               "rest_requests": counts["rest_requests"],
               "rest_valid": counts["rest_valid"],
               "rest_errors": counts["rest_errors"],
