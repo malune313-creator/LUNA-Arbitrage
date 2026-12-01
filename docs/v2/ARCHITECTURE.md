@@ -364,7 +364,17 @@ python -m pip install -e .
 python tools/replay_reference_archive.py capture-1800 --output archive-reference-coverage.json
 ```
 
-The [30-minute archive](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46545905381/artifacts/15439968691) is scheduled to expire on 2026-12-08 at 01:01 UTC. Preserve the JSON report and the replay commit SHA with the acceptance evidence. The report measures simultaneous WebSocket book freshness and is separate from route pricing and decision parity. The next acceptance work is replaying route decisions against the event archive under verified market rules and testing recovery on a copy of the actual paper state.
+The [30-minute archive](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46545905381/artifacts/15439968691) is scheduled to expire on 2026-12-08 at 01:01 UTC. Preserve the JSON report and the replay commit SHA with the acceptance evidence. The report measures simultaneous WebSocket book freshness and is separate from route pricing and decision parity. The archive reader now retires a cached reference book when its owning session sends an invalid replacement, matching the paper feed's invalidation behavior. The [archive regression](../../tests/test_replay_reference_archive.py) covers that case, disconnects, and a mismatched stream checksum.
+
+#### Remaining acceptance work
+
+| Work | Evidence required to close it |
+|---|---|
+| Replay the retained 30-minute capture | Preserve the JSON coverage report, source manifest and replay commit. Check reference freshness and reconnect gaps before selecting an acceptance route. |
+| Confirm market rules for one route | Record dated tick, step, minimum quantity/value and fee evidence for every leg. Confirm any operator activation required by the rules gate. |
+| Compare paper and replay decisions | With identical books, timestamps, starting capital and rules, compare route IDs, leg amounts, residuals, decision reasons and ledger outcomes. Retain the input and result, including zero eligible opportunities when applicable. |
+| Verify recovery of the actual paper state | Restore a quiesced backup into isolation. Reconcile incomplete cycles and verify balances and P&L across restart and retry. Record which ledger backend the acceptance run uses. |
+| Close stage 6 | Run the isolated paper session and full CI. Archive readiness, progressing snapshots, reason counts, rule versions and a traceable outcome. Stage 7 expansion uses independent recordings after acceptance. |
 
 ### Build order on the existing project
 
