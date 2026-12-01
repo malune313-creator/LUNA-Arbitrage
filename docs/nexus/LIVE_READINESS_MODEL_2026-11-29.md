@@ -62,5 +62,42 @@ Each step needs a written owner approval. NEXUS cannot approve or authorize any 
 - [Official fees](https://nobitex.ir/pricing/) describe charging the asset received and volume-dependent pricing. Base taker rates are 0.25% for rial markets and 0.13% for USDT markets. Actual account tier, fee rounding and per-fill fee need reconciliation at the appropriate gate.
 - [Official API key guide](https://apidocs.nobitex.ir/api_key/api-key-guide) informs the account-read scope review. L1 must reconcile observed balances without market mutations. L2 must verify intent parity, pricing bounds, duplicate suppression and partial-fill handling with a simulated adapter before live approval.
 
-## 9. Maintenance
+## 9. Execution and acceptance model through the first capped live session
+
+The stages below extend the paper migration in [Architecture §13](../v2/ARCHITECTURE.md#13-nexus-design-and-migration-on-the-current-luna-pipeline). This is a proposed execution contract. Acceptance records must cite the exact code revision, input evidence, configuration and observed outcomes.
+
+| Gate | Inputs and output | Acceptance |
+|---|---|---|
+| L0 Paper | One listed cycle, retained public books, dated tick and step, the applicable minimums, and an explicit fee model. Emit a per-cycle decision and ledger result. | Pin the recording hash and rules version. Direct paper evaluation and replay agree on route, size, leg amounts, fees, residuals and reason. Record rejected and missing-data observations. A zero-trade result counts when the configured route was eligible for evaluation and reasons are traceable. |
+| L1 Account read | Approved read scope, known account fee tier, balances, open orders and recent fills. Produce a timestamped reconciliation report per asset. | Reconcile available and reserved IRT and USDT, open-order commitments and unsettled assets against the account. Treat discrepancies or unknown scope as a halt. Verify adapter calls against an allowlist and test that mutating methods are unreachable. |
+| L2 Dry-run intents | Same market and wallet policy, approved risk limits, plus simulated acknowledgements, fills and failures. Produce durable order intents and fill/reconciliation events. | Intent quantities and price bounds match paper calculations at the same timestamps. Fault tests cover partial fills, ambiguous timeouts, duplicate events, restarts and the kill switch. Capture outbound calls and verify that none reaches exchange order placement. |
+| L3 First capped live session | L2 evidence, independent review, explicit owner approval, bounded markets and session duration, owner-set exposure and loss caps, a tested runbook and reconciled starting balances. | Start only under the signed scope. No order exceeds price, quantity or risk bounds. Match every fill and fee to account history, reconcile closing balances, and stop on unconfirmed state, a breached bound or the end of the session. Record no-op sessions too. |
+
+### Durable order and cycle states
+
+Each intent binds a cycle instance ID, route ID, leg index, market, side, quantity, acceptable price bound, wallet, input book IDs and timestamps, rules and risk versions, and the maximum reserved input. Use a unique intent ID, retain the exchange order ID when returned, and deduplicate applied fills by their exchange identity. Persist intent and reservation before attempting a send.
+
+| Order state | Evidence and transition |
+|---|---|
+| Prepared | Intent and reservation are durable. Recheck book freshness, remaining depth and risk before the adapter call. |
+| Submission unresolved | Submission was attempted or the process restarted at an ambiguous send boundary. Hold its reservation, block resubmission and reconcile open orders, historical orders and fills. |
+| Open or partially filled | Save observed fills and fees. Keep the unfilled quantity reserved until terminal status. Only confirmed net inventory can fund a subsequent leg. |
+| Filled, canceled or rejected | Reconcile executed quantity and fees before releasing remaining reservations. A canceled order may contain fills. |
+| Reconciliation required | Halt new allocation for the affected exposure when order or fill history is ambiguous or confirmed inventory cannot safely complete the next leg. Follow the runbook for recovery and explicit resume. |
+
+The cycle completes only after all confirmed legs and fees reconcile in the original accounting asset. Residual holdings remain visible and are excluded from realized cycle P&L until resolved. Maintain separate IRT and USDT balances. Prefer one eligible cycle per wallet, and allow a second only within available capital and market-depth limits. A restarted process reconstructs active reservations and unresolved exposure before admitting new cycles. Re-entry after settlement requires changed fresh market evidence and a new cycle ID.
+
+### Required scenario evidence
+
+| Scenario | Expected outcome |
+|---|---|
+| New opportunity on a stale or incomplete book set | Reject with a recorded reason before reserving or submitting. |
+| First leg fills partially and the next leg falls below its minimum | Stop progression, retain confirmed exposure and enter reconciliation. |
+| Order fills, acknowledgement is lost, and open-order lookup is empty | Recover through authenticated history. A duplicate submission is blocked while evidence is incomplete. |
+| Duplicate fill or restart after committing the final leg | Apply balances and P&L once and reconstruct the same terminal state. |
+| Kill switch during an active cycle | Block new intents. Reconcile active orders and apply only the cancellation and recovery procedures approved for the session. |
+
+Owner decisions still open include the L1 access authorization, the initial L3 route and per-wallet limits, maximum open exposure, loss and slippage limits, session duration, the host and the independent reviewer. No values are inferred from the virtual wallet.
+
+## 10. Maintenance
 This file is updated at each gate. Each change records the date, the evidence and the approver.
