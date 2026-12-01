@@ -46,6 +46,8 @@ def main():
     ]
     updates = Counter()
     complete = Counter()
+    missing_at_5s = Counter()
+    stale_at_5s = Counter()
     books = {}
     sessions_ended = 0
     reference_events = 0
@@ -76,6 +78,8 @@ def main():
                     changed = True
         if changed:
             reference_events += 1
+            missing_at_5s.update(symbols - books.keys())
+            stale_at_5s.update(symbol for symbol, (_, received) in books.items() if now - received > 5000)
             if symbols <= books.keys():
                 oldest_age = max(now - books[symbol][1] for symbol in symbols)
                 for window in (2000, 3000, 5000, 8000):
@@ -90,6 +94,10 @@ def main():
         "reference_updates": dict(updates),
         "session_disconnect_or_close_events": sessions_ended,
         "complete_by_receive_age_ms": {w: complete[w] for w in (2000, 3000, 5000, 8000)},
+        "blocking_books_at_5000_ms": {
+            symbol: {"missing": missing_at_5s[symbol], "stale": stale_at_5s[symbol]}
+            for symbol in sorted(symbols)
+        },
         "scope": "WebSocket book coverage only",
     }
     print(json.dumps(report, indent=2))
