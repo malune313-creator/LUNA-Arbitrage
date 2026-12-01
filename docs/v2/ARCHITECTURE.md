@@ -227,6 +227,10 @@ The paper hunter and paper session search three to five legs by default. Routes 
 
 The MVP WebSocket feed tracks connection sessions by slot. `/status` reports active session IDs, requested subscription counts, and ended sessions under `feed.ws_sessions`. Books from an ended session are retired immediately and repopulated by fresh publications. The MVP retains its REST snapshot fallback when WebSocket coverage is insufficient. Offline scripted transport tests cover batched frames and reconnect gaps. A real-feed capture is required to measure live coverage and confirm subscription behavior.
 
+### Concurrent paper allocation by wallet
+
+Use independent IRT and USDT budgets. Among eligible plans, first maximize the number of wallets with one selected cycle, then fill up to one additional slot per wallet if its unallocated balance covers the second cycle. A plan includes at most two cycles per wallet. Size each cycle within its configured per-trade cap and visible depth. The sum of stakes must fit the current balance of that same wallet. All concurrently selected routes must be market-disjoint. If a wallet has no eligible route, it stays idle and the other wallet can still use its own slots. The paper runtime applies accepted plans to its ledger; the slots describe selection within a snapshot.
+
 ### Engine contracts and migration map
 
 Paths under `src/luna/` are relative unless otherwise noted.
