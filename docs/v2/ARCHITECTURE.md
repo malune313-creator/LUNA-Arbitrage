@@ -405,6 +405,8 @@ The [consolidated rules](../nexus/RULES_CONSOLIDATED_2026-11-28.md) record the o
 
 A [synthetic stepped-pricing regression](../../tests/test_stepped_pricing.py) passed in a direct run for the reference cycle. It verifies deduction in BTC, IRT and USDT at the documented base rates, propagation of each net output into the next leg, and separate accounting of BTC left after quantity-step rounding. The fixture establishes paper model behavior. Market eligibility and real-data acceptance still require the evidence above.
 
+A [synthetic rules-to-graph regression](../../tests/test_mvp_rules.py) passed in a direct run. The draft value-based rules load no markets. A complete activated fixture admits the three reference markets and yields `USDT → BTC → IRT → USDT`. Removing the written source from the USDTIRT rule excludes that market and removes the cycle. Test activation applies only to temporary fixture data. Real-market rules and approval remain pending.
+
 The [same-sample freshness check](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46566122584/job/142365387095) found 29 of 30 complete sets at the five-second threshold with REST recovery and zero with WebSocket alone. Use this evidence to preserve the existing threshold for the reference candidate. For event-archive parity, retain the input source and receive time per book and apply a REST recovery book only after its recorded arrival. The short probe does not supply the complete time-aligned input needed for that replay. Record the route as an acceptance candidate with rules confirmation and event-archive parity open.
 
 ### Build order on the existing project
