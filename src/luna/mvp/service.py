@@ -9,7 +9,7 @@ import json
 import os
 import time
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Callable, Iterable, Iterator
@@ -472,11 +472,26 @@ class LunaService:
         return doc
 
     def replay(self, records: Iterable[dict]) -> Iterator[dict]:
-        """Feed recorded lines ({received_ms, payload}) through the same step() path."""
+        """Replay legacy snapshots or preserve the receive time of each retained book."""
         for record in records:
             ms = int(record["received_ms"])
             self._clock_ms = lambda ms=ms: ms  # the recording's own time, not the wall clock
-            yield self.step(record["payload"], ms)
+            if "book_received_ms" not in record:
+                yield self.step(record["payload"], ms)
+                continue
+
+            books = books_from_poll(record["payload"], ms)
+            timestamps = record["book_received_ms"]
+            if not isinstance(timestamps, dict) or timestamps.keys() != books.keys():
+                raise ValueError("book_received_ms must cover every parsed book")
+            if any(type(timestamp) is not int or not 0 <= timestamp <= ms
+                   for timestamp in timestamps.values()):
+                raise ValueError("book_received_ms must contain receive times at or before the snapshot")
+            books = {
+                symbol: replace(book, received_timestamp_ms=timestamps[symbol])
+                for symbol, book in books.items()
+            }
+            yield self.step_books(books, ms)
 
     def run(self, *, cycles: int | None = None) -> None:
         from luna.mvp.options_refresh import OptionsRefresher
