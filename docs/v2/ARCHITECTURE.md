@@ -231,6 +231,8 @@ The MVP WebSocket feed tracks connection sessions by slot. `/status` reports act
 
 Use independent IRT and USDT budgets. Among eligible plans, first maximize the number of wallets with one selected cycle, then fill up to one additional slot per wallet if its unallocated balance covers the second cycle. A plan includes at most two cycles per wallet. Size each cycle within its configured per-trade cap and visible depth. The sum of stakes must fit the current balance of that same wallet. All concurrently selected routes must be market-disjoint. If a wallet has no eligible route, it stays idle and the other wallet can still use its own slots. The paper runtime applies accepted plans to its ledger; the slots describe selection within a snapshot.
 
+The [five-leg persistence baseline](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46564475444) passed full CI before the wallet change. Direct local checks of the wallet change passed for planner priority and the MVP handoff of wallet balances and per-trade limits. [Full CI for the wallet change](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46564836586) was queued at the documentation update. Real-market acceptance and replay parity are open.
+
 ### Engine contracts and migration map
 
 Paths under `src/luna/` are relative unless otherwise noted.
