@@ -25,7 +25,7 @@ jobs:
           from luna.hunter import hunt_opportunities
           from luna.market_constraints import MarketConstraints
           from luna.paper_ledger import PaperLedger
-          from luna.stepped_pricing import price_cycle_stepped
+          from luna.route_sizing import size_route, top_of_book_product
           from luna.mvp.wsclient import WsConnection
           from luna.mvp.ws_feed import DEFAULT_URL, PREFIX, parse_publication
           from luna.orderbook import books_from_all_payload
@@ -99,6 +99,7 @@ jobs:
                   (("USDT", "BTC", "IRT", "ETH", "USDT"), ("BTCUSDT", "BTCIRT", "ETHIRT", "ETHUSDT")),
               )
               opening = Decimal("100")
+              minimum_entry = minimums["USDT"]
               for assets, symbols in examples:
                   route = "->".join(assets)
                   age_ms = time.time_ns() // 1_000_000 - received_ms
@@ -109,18 +110,20 @@ jobs:
                       ConversionEdge(source, target, symbol)
                       for source, target, symbol in zip(assets[:-1], assets[1:], symbols, strict=True)
                   ))
-                  try:
-                      result = price_cycle_stepped(cycle, opening, markets, books, rules)
-                  except ValueError as exc:
-                      print(f"Virtual wallet {route}: unpriceable={exc} opening={opening} USDT")
-                      continue
-                  quote = result.quote
-                  print(f"Virtual wallet {route}: screen_only opening={opening} final={quote.final_amount} "
-                        f"net={quote.net_profit} age_ms={age_ms}")
-                  for leg in quote.legs:
-                      print(f"Virtual leg {leg.market}: input={leg.input_amount} {leg.input_asset} "
-                            f"fee={leg.fee_amount} {leg.output_asset} net_output={leg.net_output} {leg.output_asset} levels={leg.levels_consumed}")
-                  print("Virtual residuals: " + json.dumps({k: str(v) for k, v in result.residuals.items()}))
+                  sized = size_route(cycle, minimum_entry, opening, markets, books, rules)
+                  upper_bound = top_of_book_product(cycle, markets, books)
+                  if sized is None:
+                      print(f"Virtual sizing {route}: no_feasible_size budget={opening} "
+                            f"min_entry={minimum_entry} top_product={upper_bound} age_ms={age_ms}")
+                  else:
+                      assert minimum_entry <= sized.best_amount <= sized.capacity <= opening
+                      print(f"Virtual sizing {route}: budget={opening} min_entry={minimum_entry} "
+                            f"capacity={sized.capacity} best_amount={sized.best_amount} "
+                            f"net={sized.net_profit} top_product={upper_bound} age_ms={age_ms}")
+                      for leg in sized.quote.legs:
+                          print(f"Virtual leg {leg.market}: input={leg.input_amount} {leg.input_asset} "
+                                f"fee={leg.fee_amount} {leg.output_asset} net_output={leg.net_output} "
+                                f"{leg.output_asset} levels={leg.levels_consumed}")
 
                   ledger = PaperLedger({"USDT": opening}, {"USDT": Decimal(0)}, [])
                   plan = hunt_opportunities(
@@ -128,7 +131,7 @@ jobs:
                       {symbol: books[symbol] for symbol in symbols},
                       {symbol: rules[symbol] for symbol in symbols},
                       capital={"USDT": opening},
-                      min_entry={"USDT": opening},
+                      min_entry={"USDT": minimum_entry},
                       now_ms=time.time_ns() // 1_000_000,
                       max_book_age_ms=5000,
                   )
@@ -137,8 +140,8 @@ jobs:
                       rejection.code for rejection in plan.discovery.rejections
                       if rejection.route_id == cycle.route_id
                   })
-                  if quote.net_profit <= 0:
-                      assert not selected, "hunter selected a nonpositive route"
+                  assert all(candidate.net_profit > 0 for candidate in selected)
+                  assert all(minimum_entry <= candidate.best_amount <= opening for candidate in selected)
                   ledger.apply_plan(selected, ts=received_ms)
                   expected = sum((candidate.net_profit for candidate in selected), Decimal(0))
                   assert ledger.balance("USDT") == opening + expected
