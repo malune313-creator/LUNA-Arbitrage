@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import threading
 import time
-from decimal import Decimal
 from typing import Callable, Iterable
 
 from luna.orderbook import OrderBook
@@ -41,7 +40,10 @@ class WsBookStore:
         self._symbols: list[str] = []
         self.dropped = 0
         self.publications = 0
-        self.connected = False
+        self._sessions: dict[int, tuple[int, frozenset[str]]] = {}
+        self._book_sessions: dict[str, int] = {}
+        self._session_count = 0
+        self._gaps = 0
         self.last_error: str | None = None
         # Diagnostic counters for the reference hub only: why its publications were dropped,
         # and how many times the stored reference book was removed by a dropped publication.
@@ -57,7 +59,42 @@ class WsBookStore:
         with self._lock:
             return list(self._symbols)
 
-    def apply(self, channel: str, data: dict, received_ms: int) -> bool:
+    @property
+    def connected(self) -> bool:
+        with self._lock:
+            return bool(self._sessions)
+
+    def session_status(self) -> dict:
+        with self._lock:
+            return {
+                "started": self._session_count,
+                "gaps": self._gaps,
+                "active": [
+                    {"slot": slot, "session_id": session, "subscriptions_requested": len(symbols)}
+                    for slot, (session, symbols) in sorted(self._sessions.items())
+                ],
+            }
+
+    def start_session(self, slot: int, symbols: Iterable[str]) -> int:
+        with self._lock:
+            self._session_count += 1
+            self._sessions[slot] = (self._session_count, frozenset(symbols))
+            return self._session_count
+
+    def end_session(self, slot: int, session: int) -> None:
+        with self._lock:
+            active = self._sessions.get(slot)
+            if active is not None and active[0] == session:
+                del self._sessions[slot]
+                self._gaps += 1
+            for symbol, owner in tuple(self._book_sessions.items()):
+                if owner == session:
+                    del self._book_sessions[symbol]
+                    self._books.pop(symbol, None)
+
+    def apply(
+        self, channel: str, data: dict, received_ms: int, *, session: int | None = None
+    ) -> bool:
         if not channel.startswith(PREFIX):
             self.dropped += 1
             return False
@@ -78,8 +115,11 @@ class WsBookStore:
                     if symbol in self._books:
                         self.ref_book_removed += 1
                 self._books.pop(symbol, None)  # an invalid update retires the old book
+                self._book_sessions.pop(symbol, None)
                 return False
             self._books[symbol] = parsed[symbol]
+            if session is not None:
+                self._book_sessions[symbol] = session
             return True
 
     def fresh(self, now_ms: int, max_age_ms: int) -> dict[str, OrderBook]:
@@ -99,7 +139,10 @@ def parse_publication(text: str) -> tuple[str, dict] | None:
     pub = push.get("pub")
     if not isinstance(pub, dict) or not isinstance(pub.get("data"), dict):
         return None
-    return push.get("channel", ""), pub["data"]
+    channel = push.get("channel")
+    if not isinstance(channel, str):
+        return None
+    return channel, pub["data"]
 
 
 class WsBookFeed:
@@ -148,16 +191,16 @@ class WsBookFeed:
             except Exception as exc:  # any transport error: back off and retry
                 self.store.last_error = type(exc).__name__
                 attempt += 1
-                self._sleep(min(2.0 ** attempt, self._max_backoff))
+                self._sleep(min(2.0 ** min(attempt, 60), self._max_backoff))
                 continue
-            self.store.connected = True
+            session = self.store.start_session(slot, symbols)
+            channels = {PREFIX + symbol for symbol in symbols}
             try:
                 conn.send_text(json.dumps({"id": 1, "connect": {}}))
                 msg_id = 2
                 for sym in symbols:
                     conn.send_text(json.dumps({"id": msg_id, "subscribe": {"channel": PREFIX + sym}}))
                     msg_id += 1
-                attempt = 0
                 while not self._stop.is_set():
                     kind, text = conn.recv_message()
                     if kind == "close":
@@ -171,14 +214,17 @@ class WsBookFeed:
                         parsed = parse_publication(part)
                         if parsed is not None:
                             channel, data = parsed
-                            self.store.apply(channel, data, received_ms)
+                            if channel in channels and self.store.apply(
+                                channel, data, received_ms, session=session
+                            ):
+                                attempt = 0
             except Exception as exc:
                 self.store.last_error = type(exc).__name__
             finally:
-                self.store.connected = False
+                self.store.end_session(slot, session)
                 try:
                     conn.close_quietly()
                 except Exception:
                     pass
             attempt += 1
-            self._sleep(min(2.0 ** attempt, self._max_backoff))
+            self._sleep(min(2.0 ** min(attempt, 60), self._max_backoff))

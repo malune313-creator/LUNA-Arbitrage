@@ -225,6 +225,8 @@ The strategy layer must support closed cycles of 3, 4 or 5 conversion legs. Five
 
 The paper hunter can discover four- and five-leg cycles through listed cross pairs between intermediate assets. Each cycle starts and closes in the same configured accounting asset (IRT or USDT). For example, IRT → BTC → ETH → USDT → DOGE → IRT requires a listed BTC/ETH or ETH/BTC market and the other four spot pairs. The engine requires supplied market metadata, fees, rules and books. Existing pricing and data gates still apply. The MVP feed currently supplies verified IRT- and USDT-quoted markets only. Direct discovery callers can enable cross pairs with `DiscoveryConfig(allow_cross_pairs=True, max_legs=5)`.
 
+The MVP WebSocket feed tracks connection sessions by slot. `/status` reports active session IDs, requested subscription counts, and ended sessions under `feed.ws_sessions`. Books from an ended session are retired immediately and repopulated by fresh publications. The MVP retains its REST snapshot fallback when WebSocket coverage is insufficient. Offline scripted transport tests cover batched frames and reconnect gaps. A real-feed capture is required to measure live coverage and confirm subscription behavior.
+
 ### Engine contracts and migration map
 
 Paths under `src/luna/` are relative unless otherwise noted.

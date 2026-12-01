@@ -512,6 +512,7 @@ class LunaService:
                      "ws_fresh_books": len(self._ws_store.fresh(self._clock_ms(), self.cfg.ws_max_age_ms)) if self._ws else 0,
                      "ws_publications": self._ws_store.publications, "ws_dropped": self._ws_store.dropped,
                      "ws_last_error": self._ws_store.last_error,
+                     "ws_sessions": self._ws_store.session_status(),
                      "ws_fallback_reason": self._ws_fallback_reason,
                      "ws_ref_drops": dict(self._ws_store.ref_drops),
                      "ws_ref_book_removed": self._ws_store.ref_book_removed,
