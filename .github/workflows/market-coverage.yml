@@ -112,3 +112,23 @@ jobs:
           path: coverage_out/
           retention-days: 14
 
+  # Read-only HTTP probes of the live Render services (contract section 7). Runs on [render-probe] commits.
+  render-probe:
+    if: contains(github.event.head_commit.message, '[render-probe]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Probe Render services (GET, OPTIONS, POST refused; no writes)
+        run: |
+          python3 tools/render_probe/probe.py | tee render_probe.json
+
+      - name: Print probe result to the job log
+        if: always()
+        run: cat render_probe.json || true
+
