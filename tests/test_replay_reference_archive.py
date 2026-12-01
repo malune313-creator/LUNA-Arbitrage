@@ -38,6 +38,7 @@ def test_replay_retires_invalid_and_disconnected_books(tmp_path, monkeypatch):
         publication(1200, "BTCIRT"),
         publication(1500, "BTCIRT"),
         publication(1700, "BTCUSDT"),
+        publication(7000, "BTCIRT"),
     ])
     reference = write_stream(tmp_path, "reference", [
         publication(1000, "USDTIRT"),
@@ -50,7 +51,7 @@ def test_replay_retires_invalid_and_disconnected_books(tmp_path, monkeypatch):
         "collector_commit": "synthetic",
         "sha256": {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
                    for path in (books, reference)},
-        "valid_books": {"BTCIRT": 3, "BTCUSDT": 2, "USDTIRT": 2},
+        "valid_books": {"BTCIRT": 4, "BTCUSDT": 2, "USDTIRT": 2},
     }
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     report = tmp_path / "report.json"
@@ -59,6 +60,11 @@ def test_replay_retires_invalid_and_disconnected_books(tmp_path, monkeypatch):
     result = json.loads(report.read_text(encoding="utf-8"))
     assert result["complete_by_receive_age_ms"] == dict.fromkeys(("2000", "3000", "5000", "8000"), 2)
     assert result["session_disconnect_or_close_events"] == 1
+    assert result["blocking_books_at_5000_ms"] == {
+        "BTCIRT": {"missing": 0, "stale": 0},
+        "BTCUSDT": {"missing": 0, "stale": 1},
+        "USDTIRT": {"missing": 6, "stale": 0},
+    }
 
     report.unlink()
     with reference.open("a", encoding="utf-8") as stream:
