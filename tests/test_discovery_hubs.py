@@ -84,7 +84,7 @@ def test_five_leg_cycle_requires_a_listed_intermediate_pair(tmp_path):
     result = discover(markets, books, rules, config)
     assert any(route.route_id == route_id for route in result.priced)
     assert "ETHBTC" in discover(markets, books, rules).policy_rejected_markets
-    # Restrict the last leg so a profitable cycle cannot use the entire wallet.
+    # Restrict the last leg so a profitable cycle cannot use the entire allocation.
     books["DOGEIRT"] = OrderBook(
         "DOGEIRT", (Level(D("2"), D("50")),), (Level(D("3"), D("20000")),), 1000, 1000
     )
@@ -102,12 +102,13 @@ def test_five_leg_cycle_requires_a_listed_intermediate_pair(tmp_path):
     assert D("1") <= route.best_amount <= route.capacity < opening
     assert route.net_profit > 0
 
-    ledger = PaperLedger({"IRT": opening}, {"IRT": D("0")}, [])
+    ledger = PaperLedger.fresh()
+    opening_balance = ledger.balance("IRT")
     ledger.apply_plan((route,), ts=1000)
     path = tmp_path / "ledger.json"
     ledger.save(path)
     restored = PaperLedger.load(path)
-    assert restored.balance("IRT") == opening + route.net_profit
+    assert restored.balance("IRT") == opening_balance + route.net_profit
     assert restored.realized("IRT") == route.net_profit
     assert len(restored.trades) == 1
     assert restored.trades[0]["route_id"] == route_id
