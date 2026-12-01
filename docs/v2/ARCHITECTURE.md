@@ -312,6 +312,15 @@ A [second 100 USDT check](https://github.com/malune313-creator/LUNA-Arbitrage/ac
 
 This confirms the rejection path for the two samples through hunter selection and in-memory ledger application. Positive settlement, restart recovery and execution acceptance on verified market rules remain separate checks.
 
+The [depth-sized check](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46563345545/job/142356100517) used 100 virtual USDT as a budget cap and 0.5 USDT as the trial entry floor. Each leg still enforced its own minimum notional. The existing sizer samples 32 geometric grid points, refines the upper feasible size boundary where applicable, and chooses the tested size with the highest positive net return in the origin asset. A separate hunter check keeps the fresh USDTIRT cross-rate reference even for routes that do not trade it. The prior four-leg `MARKET_UNTRUSTED` result came from omitting that reference in the probe.
+
+| Route | Best-price output per 1 USDT after assumed fees | Hunter result | Closing virtual USDT |
+|---|---:|---|---:|
+| USDT → SOL → IRT → USDT | 0.990490557 | `NEGATIVE_NET_PROFIT` | 100 |
+| USDT → BTC → IRT → ETH → USDT | 0.988057349 | `NEGATIVE_NET_PROFIT` | 100 |
+
+Both best-price bounds were below one. Deeper levels and quantity flooring can only reduce the return on this snapshot, so no tested route was allocated funds. Both ledgers recorded zero trades. The run used provisional market rules and one REST snapshot (SHA-256 `ee67688e14cf2be72821779ad4e55f5c7d06d36dcc61cec1aa8d9e22b708b2fd`). Positive selection and settlement still require acceptance evidence.
+
 `BTCUSDT`, `BTCIRT` and `USDTIRT` are the markets in the measured reference example. Choose an acceptance route from the catalog using the same evidence checks for every leg. Verify overlapping book freshness at decision time from the receive-time history, then establish dated tick, step, minimum quantity/value and fee evidence for every leg. The [consolidated operating rules](../nexus/RULES_CONSOLIDATED_2026-11-28.md) record base taker fees of 0.25% for IRT and 0.13% for USDT. The [market evidence](../nexus/MARKET_RULES_EVIDENCE_2026-11-23.md) records observed BTC price and quantity grids, with minimum quantity still unknown. Treat those observations as evidence for investigation and use the configured rules gate for acceptance. A subscription acknowledgment establishes channel access only. If any leg lacks sufficient coverage or verified metadata, keep the cycle in screen-only evaluation.
 
 ### Build order on the existing project
