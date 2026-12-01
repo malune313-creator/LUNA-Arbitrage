@@ -113,7 +113,7 @@ jobs:
                   sized = size_route(cycle, minimum_entry, opening, markets, books, rules)
                   upper_bound = top_of_book_product(cycle, markets, books)
                   if sized is None:
-                      print(f"Virtual sizing {route}: no_feasible_size budget={opening} "
+                      print(f"Virtual sizing {route}: no_positive_size_found budget={opening} "
                             f"min_entry={minimum_entry} top_product={upper_bound} age_ms={age_ms}")
                   else:
                       assert minimum_entry <= sized.best_amount <= sized.capacity <= opening
@@ -128,7 +128,7 @@ jobs:
                   ledger = PaperLedger({"USDT": opening}, {"USDT": Decimal(0)}, [])
                   plan = hunt_opportunities(
                       {symbol: markets[symbol] for symbol in symbols},
-                      {symbol: books[symbol] for symbol in symbols},
+                      {symbol: books[symbol] for symbol in (*symbols, "USDTIRT") if symbol in books},
                       {symbol: rules[symbol] for symbol in symbols},
                       capital={"USDT": opening},
                       min_entry={"USDT": minimum_entry},
