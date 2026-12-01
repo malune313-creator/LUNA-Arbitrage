@@ -30,6 +30,19 @@ Service builds that retain the four-leg default require a four-leg candidate. Re
 | Restart and restore | A committed trade survives restart and backup restore. Unchanged input does not add a trade | |
 | CI | Link the full test and compile results for the candidate commit | |
 
+## Measure REST recording coverage
+
+After capture, run the coverage report against the REST JSONL file or all rotated files for the session. Set the bounds from the planned capture schedule in Unix milliseconds. Use a window length that matches the planned sampling cadence. Include every market in the chosen cycle and the reference it depends on.
+
+```bash
+python -m luna.capture_coverage recordings/rest/*.jsonl \
+  --symbols BTCIRT BTCUSDT ETHIRT ETHUSDT USDTIRT \
+  --start-ms "$LUNA_CAPTURE_START_MS" --end-ms "$LUNA_CAPTURE_END_MS" \
+  --window-ms 5000 > coverage.json
+```
+
+Record `valid_windows / planned_windows` per symbol and attach `coverage.json`. A window counts once per market if it contains a valid book for that market. Empty windows at the start and end of the planned span count toward the denominator. The report includes the first and last received times, intervals with no snapshots, and SHA-256 for each input file. For a raw WebSocket capture, use the recorder connection events as reconnect evidence and normalize its publications before applying a REST snapshot coverage calculation.
+
 ## Outcome
 
 - **Session verdict** (Passed, Failed, or Pending)
