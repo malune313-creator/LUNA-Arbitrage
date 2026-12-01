@@ -691,7 +691,10 @@ def test_replay_matches_direct_paper_steps_for_repeated_opportunities(tmp_path):
 
         assert [doc["last_snapshot"] for doc in direct_docs] == [doc["last_snapshot"] for doc in replay_docs]
         assert [doc["balances"] for doc in direct_docs] == [doc["balances"] for doc in replay_docs]
+        assert [doc["realized"] for doc in direct_docs] == [doc["realized"] for doc in replay_docs]
         assert direct.ledger.trades == replay.ledger.trades
+        assert direct.cfg.ledger_path.read_bytes() == replay.cfg.ledger_path.read_bytes()
+        assert direct.cfg.dedupe_path.read_bytes() == replay.cfg.dedupe_path.read_bytes()
         assert len(replay.ledger.trades) == 2
         assert replay.ledger.trades[0]["route_id"] == replay.ledger.trades[1]["route_id"]
         assert replay.ledger.trades[0]["ts"] < records[6]["received_ms"] == replay.ledger.trades[1]["ts"]
