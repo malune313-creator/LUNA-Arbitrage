@@ -254,16 +254,16 @@ class LunaService:
             adjusted = _depth_adjusted(book, self._level_used.get(symbol, {}))
             if adjusted is not None:
                 hunt_books[symbol] = adjusted
-        # Per-trade cap: the hunter sizes within this capital, so no trade takes the whole balance.
-        capital = {"IRT": min(self.ledger.balance("IRT"), self.cfg.max_trade_irt),
-                   "USDT": min(self.ledger.balance("USDT"), self.cfg.max_trade_usdt)}
+        capital = {origin: self.ledger.balance(origin) for origin in ("IRT", "USDT")}
+        trade_caps = {"IRT": self.cfg.max_trade_irt, "USDT": self.cfg.max_trade_usdt}
         min_entry = {"IRT": self.cfg.min_entry_irt, "USDT": self.cfg.min_entry_usdt}
-        eligible = [o for o in ("IRT", "USDT") if capital[o] >= min_entry[o]]
+        eligible = [o for o in ("IRT", "USDT") if min(capital[o], trade_caps[o]) >= min_entry[o]]
         if eligible:
             report: HuntReport = run_paper_hunt(
                 markets, hunt_books, constraints, self.gate,
                 now_ms=received_ms, capital={o: capital[o] for o in eligible},
                 min_entry={o: min_entry[o] for o in eligible}, recorder=self.recorder,
+                max_trade_by_origin={o: trade_caps[o] for o in eligible},
                 max_book_age_ms=OWNER_MAX_REFERENCE_AGE_MS,  # DECISION-7: at most 5 s
             )
         else:
