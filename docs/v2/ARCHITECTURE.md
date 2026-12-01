@@ -280,6 +280,20 @@ The [2026-12-01 public options probe](https://github.com/malune313-creator/LUNA-
 
 The same response reports minimum order values of 500,000 rial and 0.5 USDT and base taker tiers of 0.25% and 0.13%, respectively. Interpret the precision fields under the existing operator-confirmation rule before assigning tick and step. The probe leaves independent minimum base quantity, account fee tier, and fee deduction asset unverified. It does not activate market eligibility.
 
+The [2026-12-01 directional depth probe](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46562305436/job/142352579121) measured 24 returned levels on the consumed side of each candidate leg from one bulk REST response. Local receive timestamp: `1796092576737`. Response SHA-256: `ec689ca534dc43e17ac007aa6f3a10fc6e7a5fb4a9014e05559a3b290c3c0a1c`.
+
+| Market and side | Best-level base quantity | Visible base quantity | Visible quote value |
+|---|---:|---:|---:|
+| SOLUSDT asks | 0.007 SOL | 35.0558 SOL | 2,587.2003444 USDT |
+| SOLIRT bids | 30.064 SOL | 83.9558 SOL | 18,233,508,113.8290 rial |
+| USDTIRT asks | 747.43 USDT | 3,819.07 USDT | 11,455,831,029.50 rial |
+| BTCUSDT asks | 0.000249 BTC | 0.147821 BTC | 8,939.03755519 USDT |
+| BTCIRT bids | 0.001815 BTC | 0.032182 BTC | 5,787,671,332.885950 rial |
+| ETHIRT asks | 0.00189 ETH | 5.73104 ETH | 29,084,952,815.27240 rial |
+| ETHUSDT bids | 0.07506 ETH | 17.61354 ETH | 29,539.7068305 USDT |
+
+Visible quote value is the sum of price times quantity over the returned levels. The seven raw `lastUpdate` values spanned 529 ms. This is a spread between exchange fields in one response. Decision-time freshness uses local receive time. The depth figures cover one sample and exclude fees and size rounding. Run stepped pricing with a specified input amount and supported rules to measure whole-route feasibility.
+
 `BTCUSDT`, `BTCIRT` and `USDTIRT` are the markets in the measured reference example. Choose an acceptance route from the catalog using the same evidence checks for every leg. Verify overlapping book freshness at decision time from the receive-time history, then establish dated tick, step, minimum quantity/value and fee evidence for every leg. The [consolidated operating rules](../nexus/RULES_CONSOLIDATED_2026-11-28.md) record base taker fees of 0.25% for IRT and 0.13% for USDT. The [market evidence](../nexus/MARKET_RULES_EVIDENCE_2026-11-23.md) records observed BTC price and quantity grids, with minimum quantity still unknown. Treat those observations as evidence for investigation and use the configured rules gate for acceptance. A subscription acknowledgment establishes channel access only. If any leg lacks sufficient coverage or verified metadata, keep the cycle in screen-only evaluation.
 
 ### Build order on the existing project
