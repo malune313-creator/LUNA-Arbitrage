@@ -233,6 +233,8 @@ Use independent IRT and USDT budgets. Among eligible plans, first maximize the n
 
 A settled route may be selected again in a later snapshot when changed, fresh book evidence supports a new opportunity. Recheck all legs using remaining visible depth, current wallet balance, fees, quantity and value limits, profitability and risk controls. The market-disjoint constraint applies to routes selected together. An unchanged opportunity is deduplicated and unresolved exposure must be reconciled before re-entry.
 
+Four focused MVP service checks passed in a direct local run on the wallet code at `bddefce1`: re-entry on changed books with cooldown disabled, rejection of unchanged books, rejection of unchanged books after restart, and removal of recorded consumption when its price level leaves the book. These checks use scripted snapshots and route selections to exercise the service and ledger.
+
 The [five-leg persistence baseline](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46564475444) passed full CI before the wallet change. Direct local checks of the wallet change passed for planner priority and the MVP handoff of wallet balances and per-trade limits. [Full CI for the wallet change](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46564836586) was queued at the documentation update. Real-market acceptance and replay parity are open.
 
 ### Engine contracts and migration map
