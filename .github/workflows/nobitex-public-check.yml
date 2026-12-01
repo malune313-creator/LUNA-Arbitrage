@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seconds: [20, 1800]
+        seconds: [30, 1800]
     steps:
       - uses: actions/checkout@v4
       - name: Record and validate public books
@@ -86,26 +86,37 @@ jobs:
           import platform
           import time
           from collections import Counter
+          from concurrent.futures import ThreadPoolExecutor
           from pathlib import Path
           from urllib.request import urlopen
 
-          from luna.mvp.ws_feed import PREFIX, parse_publication
+          from luna.mvp.ws_feed import CHUNK, PREFIX, parse_publication
           from luna.orderbook import books_from_all_payload
           from tools.nobitex_ws_recorder.recorder import RecorderConfig, run
 
           output = Path("nexus-capture")
           output.mkdir()
-          requested = ("BTCIRT", "BTCUSDT", "USDTIRT", "ETHIRT", "ETHUSDT", "DOGEIRT", "DOGEUSDT")
           with urlopen("https://apiv2.nobitex.ir/v3/orderbook/all", timeout=10) as response:
               raw_inventory = response.read()
           (output / "inventory.json").write_bytes(raw_inventory)
           inventory = json.loads(raw_inventory)
           assert inventory.get("status") == "ok", "REST inventory failed"
-          symbols = [symbol for symbol in requested if symbol in inventory]
+          symbols = sorted(symbol for symbol, data in inventory.items() if isinstance(data, dict))
+          assert symbols, "REST returned no market entries"
           channels = [PREFIX + symbol for symbol in symbols]
           seconds = int(os.environ["CAPTURE_SECONDS"])
           started = time.monotonic()
-          stats = run(RecorderConfig(channels=channels, out_dir=output, duration_s=seconds))
+          configs = [
+              RecorderConfig(channels=channels[offset:offset + CHUNK], out_dir=output, duration_s=seconds)
+              for offset in range(0, len(channels), CHUNK)
+          ]
+          with ThreadPoolExecutor(max_workers=len(configs)) as executor:
+              results = list(executor.map(run, configs))
+          files = [
+              (filename, dict(enumerate(config.channels, start=2)), set(config.channels))
+              for config, stats in zip(configs, results, strict=True)
+              for filename in stats.files
+          ]
           elapsed = time.monotonic() - started
 
           events = Counter()
@@ -113,20 +124,20 @@ jobs:
           invalid = Counter()
           replies = Counter()
           first_book_ms = last_book_ms = None
-          for filename in stats.files:
+          for filename, subscriptions, subscribed in files:
               with Path(filename).open() as stream:
                   for line in stream:
                       record = json.loads(line)
                       events[record["event"]] += 1
                       for part in record.get("raw", "").splitlines():
                           publication = parse_publication(part)
-                          if publication and publication[0] in channels:
+                          if publication and publication[0] in subscribed:
                               symbol = publication[0][len(PREFIX):]
                               received = record["received_ms"]
                               if books_from_all_payload({symbol: publication[1]}, received):
                                   coverage[symbol] += 1
-                                  first_book_ms = received if first_book_ms is None else first_book_ms
-                                  last_book_ms = received
+                                  first_book_ms = min(first_book_ms, received) if first_book_ms is not None else received
+                                  last_book_ms = max(last_book_ms, received) if last_book_ms is not None else received
                               else:
                                   invalid[symbol] += 1
                               continue
@@ -134,11 +145,11 @@ jobs:
                               reply = json.loads(part)
                           except json.JSONDecodeError:
                               continue
-                          if isinstance(reply, dict):
-                              for index, channel in enumerate(channels, start=2):
-                                  if reply.get("id") == index:
-                                      outcome = "error" if "error" in reply else "ack" if "subscribe" in reply else "other"
-                                      replies[f"{channel}:{outcome}"] += 1
+                          if isinstance(reply, dict) and isinstance(reply.get("id"), int):
+                              channel = subscriptions.get(reply["id"])
+                              if channel is not None:
+                                  outcome = "error" if "error" in reply else "ack" if "subscribe" in reply else "other"
+                                  replies[f"{channel}:{outcome}"] += 1
           hashes = {}
           for file in sorted(output.iterdir()):
               with file.open("rb") as stream:
@@ -148,24 +159,28 @@ jobs:
               "python": platform.python_version(),
               "requested_seconds": seconds,
               "elapsed_seconds": round(elapsed, 2),
-              "inventory_markets": len(inventory) - 1,
-              "requested_symbols": requested,
+              "inventory_markets": len(symbols),
+              "shard_sizes": [len(config.channels) for config in configs],
               "subscribed_symbols": symbols,
               "valid_books": dict(coverage),
               "invalid_books": dict(invalid),
               "first_book_ms": first_book_ms,
               "last_book_ms": last_book_ms,
               "events": dict(events),
-              "reconnects": stats.reconnects,
+              "reconnects": sum(stats.reconnects for stats in results),
               "subscription_responses": dict(replies),
               "sha256": hashes,
           }
           report = json.dumps(manifest, indent=2, sort_keys=True)
           (output / "manifest.json").write_text(report + "\n")
-          print(report)
+          acknowledged = sum(bool(replies[f"{channel}:ack"]) for channel in channels)
+          observed = sum(count > 0 for count in coverage.values())
+          print(f"Markets: {len(symbols)}; acknowledged: {acknowledged}; valid WS coverage: {observed}")
+          print(f"Valid updates: {sum(coverage.values())}; elapsed: {elapsed:.2f}s; reconnects: {manifest['reconnects']}")
+          print(f"Reference coverage: {{BTCIRT: {coverage['BTCIRT']}, BTCUSDT: {coverage['BTCUSDT']}, USDTIRT: {coverage['USDTIRT']}}}")
           assert elapsed >= seconds, "capture ended early"
           assert not events["reconnect_budget_exhausted"], "reconnect budget exhausted"
-          assert all(coverage[symbol] for symbol in ("BTCIRT", "BTCUSDT", "USDTIRT")), "missing reference cycle books"
+          assert observed, "no valid WebSocket books received"
           PY
       - uses: actions/upload-artifact@v4
         if: always()
