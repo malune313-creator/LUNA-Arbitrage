@@ -70,6 +70,12 @@ def load_verified_rules(path: Path | None, *, now_ms: int | None = None,
     if path is None:
         return {}
     doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    return parse_verified_rules(doc, now_ms=now_ms, max_reference_age_ms=max_reference_age_ms)
+
+
+def parse_verified_rules(doc: object, *, now_ms: int | None = None,
+                         max_reference_age_ms: int | None = None) -> dict[str, MarketConstraints]:
+    """Apply the runtime rule checks to a decoded document."""
     if not isinstance(doc, dict):
         return {}
     items = doc.get("markets")

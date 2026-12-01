@@ -16,12 +16,17 @@ Requires Python 3.12 or newer. Uses the standard library and the repository's ow
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from luna.cycles import ArbitrageCycle
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
@@ -59,17 +64,75 @@ def stage_preflight() -> dict:
     return {"stage": "preflight", "passed": ok, "python": sys.version.split()[0], "repo_root": str(ROOT)}
 
 
-def stage_rules(rules_path: Path | None) -> dict:
-    from luna.mvp.rules import load_verified_rules, owner_activation_present
+def _paper_cycle(route_id: str) -> ArbitrageCycle:
+    from luna.cycles import ArbitrageCycle, ConversionEdge
+    from luna.discovery import DiscoveryConfig
+    from luna.hunter import PAPER_MIN_LEGS
+    from luna.market_policy import DEFAULT_HUBS, is_multiplier_denominated
+    from luna.replay import _split
+
+    edges = []
+    for leg in route_id.split("|"):
+        try:
+            direction, market = leg.split("@")
+            source, target = direction.split(">")
+        except ValueError:
+            raise ValueError(f"expected SOURCE>TARGET@MARKET, got {leg!r}") from None
+        base, quote = _split(market)
+        if {base, quote} != {source, target} or is_multiplier_denominated(market):
+            raise ValueError(f"market {market} does not support the paper leg {source}>{target}")
+        edges.append(ConversionEdge(source, target, market))
+
+    cycle = ArbitrageCycle(tuple(edges))
+    max_legs = DiscoveryConfig().max_legs
+    if not PAPER_MIN_LEGS <= len(cycle.edges) <= max_legs:
+        raise ValueError(f"paper service requires {PAPER_MIN_LEGS} to {max_legs} cycle legs")
+    if cycle.origin not in DEFAULT_HUBS:
+        raise ValueError("paper cycle must start and close in IRT or USDT")
+    return cycle
+
+
+def stage_rules(rules_path: Path | None, route_id: str | None = None) -> dict:
+    from luna.data_quality import REF_HUB
+    from luna.mvp.rules import owner_activation_present, parse_verified_rules
+
     if rules_path is None:
         return {"stage": "rules", "passed": True, "executable_markets": 0,
                 "note": "no rules file given; nothing is executable (fail closed)"}
-    doc = json.loads(rules_path.read_text(encoding="utf-8"))
-    loaded = load_verified_rules(rules_path)
-    return {"stage": "rules", "passed": True, "file": str(rules_path),
-            "owner_activation_present": owner_activation_present(doc),
-            "markets_in_file": len(doc.get("markets", [])),
-            "executable_markets": len(loaded), "executable_symbols": sorted(loaded)}
+    result = {"stage": "rules", "file": str(rules_path)}
+    try:
+        raw = rules_path.read_bytes()
+        doc = json.loads(raw.decode("utf-8"))
+        if not isinstance(doc, dict) or not isinstance(doc.get("markets"), list):
+            raise ValueError("expected an object with a markets array")
+    except (OSError, ValueError) as exc:
+        return {**result, "passed": False, "error": str(exc)}
+    loaded = parse_verified_rules(doc)
+    result.update(
+        passed=True, rules_sha256=hashlib.sha256(raw).hexdigest(),
+        owner_activation_present=owner_activation_present(doc), markets_in_file=len(doc["markets"]),
+        executable_markets=len(loaded), executable_symbols=sorted(loaded),
+    )
+    if route_id is None:
+        return result
+    try:
+        cycle = _paper_cycle(route_id)
+    except ValueError as exc:
+        return {**result, "passed": False, "cycle_id": route_id, "cycle_error": str(exc)}
+    required = {edge.market for edge in cycle.edges}
+    present = {row["symbol"] for row in doc["markets"]
+               if isinstance(row, dict) and isinstance(row.get("symbol"), str)}
+    missing = required - present
+    rejected = (required & present) - loaded.keys()
+    return {
+        **result,
+        "passed": not missing and not rejected,
+        "cycle_id": cycle.route_id,
+        "markets_in_leg_order": [edge.market for edge in cycle.edges],
+        "missing_rule_symbols": sorted(missing),
+        "rejected_rule_symbols": sorted(rejected),
+        "reference_book": REF_HUB,
+    }
 
 
 def stage_recordings(directory: Path, out: Path) -> dict:
@@ -92,9 +155,12 @@ def stage_recordings(directory: Path, out: Path) -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rules", type=Path, default=None)
+    ap.add_argument("--cycle", help="paper route ID to validate against --rules")
     ap.add_argument("--recordings", type=Path, default=None)
     ap.add_argument("--skip-tests", action="store_true")
     args = ap.parse_args(argv)
+    if args.cycle is not None and args.rules is None:
+        ap.error("--cycle requires --rules")
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out = ROOT / "full_run_out" / stamp
@@ -104,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.skip_tests:
             stages.append(run_stage("tests", [sys.executable, "-m", "pytest", "-q"], 900))
         stages.append(run_stage("compile", [sys.executable, "-m", "compileall", "-q", "src", "tests", "tools"], 300))
-        stages.append(stage_rules(args.rules))
+        stages.append(stage_rules(args.rules, args.cycle))
         if args.recordings:
             stages.append(stage_recordings(args.recordings, out))
 
@@ -119,6 +185,12 @@ def main(argv: list[str] | None = None) -> int:
         lines.append("- tests: SKIPPED (--skip-tests)")
     for s in stages:
         lines.append(f"- {s['stage']}: {'PASS' if s.get('passed') else 'FAIL'}")
+        if s.get("missing_rule_symbols"):
+            lines.append(f"  - Missing rules: {', '.join(s['missing_rule_symbols'])}")
+        if s.get("rejected_rule_symbols"):
+            lines.append(f"  - Rejected rules: {', '.join(s['rejected_rule_symbols'])}")
+        if s.get("cycle_error"):
+            lines.append(f"  - Invalid cycle: {s['cycle_error']}")
     lines += ["", "## Gates (OFF or NOT_WIRED unless the owner approves)"]
     lines += [f"- {g['gate']}: {g['state']} — {g['why']}" for g in GATES]
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")

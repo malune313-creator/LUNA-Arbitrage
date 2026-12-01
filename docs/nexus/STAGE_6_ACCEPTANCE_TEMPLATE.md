@@ -30,6 +30,19 @@ Service builds that retain the four-leg default require a four-leg candidate. Re
 | Restart and restore | A committed trade survives restart and backup restore. Unchanged input does not add a trade | |
 | CI | Link the full test and compile results for the candidate commit | |
 
+## Check the cycle and rules before capture
+
+Use the proposed route ID and the exact rules file planned for the paper session. The command checks the route structure and uses the same rule validation as the service.
+
+```bash
+python tools/full_run/run_all.py --skip-tests --rules "$LUNA_MARKET_RULES_PATH" \
+  --cycle 'IRT>ETH@ETHIRT|ETH>USDT@ETHUSDT|USDT>BTC@BTCUSDT|BTC>IRT@BTCIRT'
+```
+
+The example is the four-leg synthetic rehearsal route. Substitute the route selected for the session. In the generated `report.json`, retain the rules SHA-256, ordered leg markets, reference book and any `missing_rule_symbols` or `rejected_rule_symbols`. A blocked cycle returns exit code 1. Include the reference book in coverage even when it is outside the route. Record dated rule and fee evidence and measure market coverage during the acceptance session.
+
+Running the example against the repository's [candidate rules file](../../artifacts/nobitex/market_rules_candidate_2026-11-24.json) returned `ETHUSDT` missing and `BTCIRT`, `BTCUSDT` and `ETHIRT` rejected.
+
 ## Measure REST recording coverage
 
 After capture, run the coverage report against the REST JSONL file or all rotated files for the session. Set the bounds from the planned capture schedule in Unix milliseconds. Use a window length that matches the planned sampling cadence. Include every market in the chosen cycle and the reference it depends on.
