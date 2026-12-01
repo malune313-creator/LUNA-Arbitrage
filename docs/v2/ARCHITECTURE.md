@@ -266,6 +266,20 @@ For a listed market with a missing or stale book, use a valid REST recovery snap
 
 The [2026-12-01 public REST probe](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46561921510/job/142351262893) normalized 478 valid books. Every leg of `USDT → SOL → IRT → USDT` and `USDT → BTC → IRT → ETH → USDT` had a valid book in that response. The five-leg example `IRT → BTC → ETH → USDT → DOGE → IRT` lacked both `ETHBTC` and `BTCETH` in the same response. These observations establish availability in one response. Acceptance still requires decision-time freshness, enough depth for the tested amount, and verified market constraints and fees for each leg.
 
+The [2026-12-01 public options probe](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46562079558/job/142351814050) recorded the following raw precision fields at 02:34:31 UTC. Response SHA-256: `c05a622a0ba414289893115ccd9a3479124ee4c598625dc2d9875a702daec112`.
+
+| Market | `pricePrecisions` | `amountPrecisions` |
+|---|---:|---:|
+| SOLUSDT | 0.001 | 0.0001 |
+| SOLIRT | 10 | 0.0001 |
+| USDTIRT | 10 | 0.01 |
+| BTCUSDT | 0.01 | 0.000001 |
+| BTCIRT | 10 | 0.000001 |
+| ETHIRT | 10 | 0.00001 |
+| ETHUSDT | 0.01 | 0.00001 |
+
+The same response reports minimum order values of 500,000 rial and 0.5 USDT and base taker tiers of 0.25% and 0.13%, respectively. Interpret the precision fields under the existing operator-confirmation rule before assigning tick and step. The probe leaves independent minimum base quantity, account fee tier, and fee deduction asset unverified. It does not activate market eligibility.
+
 `BTCUSDT`, `BTCIRT` and `USDTIRT` are the markets in the measured reference example. Choose an acceptance route from the catalog using the same evidence checks for every leg. Verify overlapping book freshness at decision time from the receive-time history, then establish dated tick, step, minimum quantity/value and fee evidence for every leg. The [consolidated operating rules](../nexus/RULES_CONSOLIDATED_2026-11-28.md) record base taker fees of 0.25% for IRT and 0.13% for USDT. The [market evidence](../nexus/MARKET_RULES_EVIDENCE_2026-11-23.md) records observed BTC price and quantity grids, with minimum quantity still unknown. Treat those observations as evidence for investigation and use the configured rules gate for acceptance. A subscription acknowledgment establishes channel access only. If any leg lacks sufficient coverage or verified metadata, keep the cycle in screen-only evaluation.
 
 ### Build order on the existing project
