@@ -5,7 +5,7 @@
 | Field | Value |
 | --- | --- |
 | Date and environment | 2026-12-01, isolated Codex Cloud state, Python 3.12.14 and 3.13.5 |
-| Candidate | [PR #15](https://github.com/malune313-creator/LUNA-Arbitrage/pull/15), tested source commit `bb83365af834ec58e0256fc9b65bad46f274ec56` |
+| Candidate | [PR #15](https://github.com/malune313-creator/LUNA-Arbitrage/pull/15), latest source tested `53349bde0d24e11b4b96ba24ca6e054545802e40` |
 | Input | Five synthetic REST snapshots, five markets, fixed receive timestamps and synthetic rules |
 | Cycle | Four legs, using the service default. The fixture includes BTCIRT, BTCUSDT, ETHIRT, ETHUSDT and the USDTIRT reference |
 
@@ -14,16 +14,18 @@
 | CLI replay and rules loader | Passed on synthetic input | `python -m luna.mvp run --replay` with a synthetic rules JSON and a fresh state directory exited 0, reported one paper trade, and wrote one matching trade to the ledger. Runtime source matches the code from [the replay ordering change](https://github.com/malune313-creator/LUNA-Arbitrage/commit/7c97f0b3894f5fd9be1a085f4d7775de76626db8). |
 | Replay and REST parity | Passed on synthetic input | Two replays and simulated REST yielded matching decisions and ledgers. Stable serialization was checked with three hash seeds. [Replay regression](../../tests/test_mvp_replay.py) |
 | Freshness and restart | Passed in direct tests | Reference boundary at 5,000/5,001 ms, interrupted save and retry, and restart on both ledger formats. [Service regressions](../../tests/test_mvp_service.py) |
-| Market eligibility and coverage | Pending | Requires recorded public data and dated rules for the selected cycle. |
+| Cycle and rules preflight | Passed on synthetic rules | The example cycle passed with complete synthetic rules. In the repository candidate, ETHUSDT is missing and Luna rejects the BTCIRT, BTCUSDT and ETHIRT rows. The preflight reports each rejected field and row. [Preflight and evidence](STAGE_6_ACCEPTANCE_TEMPLATE.md#check-the-cycle-and-rules-before-capture) |
+| Capture coverage | Passed on synthetic REST and WebSocket input | The tool reports valid windows per market and joint coverage for the cycle and reference. The WebSocket rehearsal checks the 5,000 ms age boundary, connection resets and sequence gaps. [Coverage procedure](STAGE_6_ACCEPTANCE_TEMPLATE.md#measure-joint-coverage-for-the-cycle-and-reference) |
+| Market eligibility and coverage | Pending | Requires verified rules for the selected cycle and a real market recording with measured coverage. |
 | Decision trace | Passed on synthetic input | The dashboard trade handler returned one trade. Its receive timestamp mapped uniquely to raw JSONL record 3. Replay through that record regenerated the same trade and decision. |
 | Backup and restore | Passed in isolated cloud directories | Restoring the combined ledger and replaying the archived input preserved the trade and balances without adding a trade. |
 | Market readiness and target storage | Pending | Requires an isolated market session with advancing data, a trace on the market recording, and a backup restore on the target persistent storage. |
-| Cloud test suite | 651 passed on each Python version | The full run collected 669 cases on each version. The other 18 hit `PermissionError` on local socket creation in the dashboard and recorder tests. A second run deselecting those exact cases passed on both versions. Source and tests compiled on both versions. |
-| GitHub Actions | Pending | The jobs for the tested commit ended before runner assignment and recorded no steps. [GitHub Actions](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46717852547) |
+| Latest cloud test suite | 662 passed on each Python version | Python 3.12 and 3.13 each completed the offline subset. The same 18 loopback cases were deselected after an earlier full run returned a local socket `PermissionError` on those cases. |
+| GitHub Actions | Pending | The latest jobs for `53349bd` ended before runner assignment and recorded no steps. [GitHub Actions](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46770031009) |
 
 ## Trace and restore evidence
 
-Both Python versions produced identical evidence with different hash seeds. The rehearsal ran against `2f19c3a72488d04b325d2123d8721345d9ae7d28`, whose runtime and test files match the tested source commit above.
+Both Python versions produced identical evidence with different hash seeds. The rehearsal ran against `2f19c3a72488d04b325d2123d8721345d9ae7d28`, whose runtime and test files match the initial tested source commit `bb83365af834ec58e0256fc9b65bad46f274ec56`.
 
 - **Raw input** uses the five-market payload from [the replay regression](../../tests/test_mvp_replay.py). It repeats at 1,000 ms intervals from 1,000,000 ms. The synthetic rules use tick sizes of 1 for IRT markets and 0.01 for USDT markets, quantity step and minimum quantity of 0.000001, and minimum notional of 0.01. The raw input and rules use sorted JSON keys, compact separators and a trailing LF. Rule entries are sorted by symbol with source `synthetic replay fixture` and `OPERATOR_CONFIRMED` for the four fields.
 - **Decision reconstruction** starts with the `/api/trades` handler response. The trade timestamp `1002000` points to record 3. Replaying the first two records in a fresh directory produced zero trades. Including record 3 reproduced the `ALLOWED` decision and the trade for `IRT>ETH@ETHIRT|ETH>USDT@ETHUSDT|USDT>BTC@BTCUSDT|BTC>IRT@BTCIRT`. The trade amount was `10000000` IRT and the resulting simulated balance was `100115487.9000000000` IRT.
