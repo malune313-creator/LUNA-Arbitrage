@@ -65,9 +65,14 @@ def main():
                     continue
                 channel, payload = publication
                 symbol = channel[len(PREFIX):]
-                if symbol in symbols and books_from_all_payload({symbol: payload}, now):
+                if symbol not in symbols:
+                    continue
+                if books_from_all_payload({symbol: payload}, now):
                     books[symbol] = (session, now)
                     updates[symbol] += 1
+                    changed = True
+                elif symbol in books and books[symbol][0] == session:
+                    del books[symbol]
                     changed = True
         if changed:
             reference_events += 1
