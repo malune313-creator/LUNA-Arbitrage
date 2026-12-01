@@ -45,6 +45,12 @@ def test_replay_reproduces_decisions_and_ledger(tmp_path):
     first, second = results
     assert first == second
     assert first[0][-1]["trades_total"] == 1
+    dedupe = json.loads(first[1])["dedupe"]
+    assert dedupe["consumed"]
+    for field in ("last_seen", "consumed", "cooldown", "level_used"):
+        assert list(dedupe[field]) == sorted(dedupe[field])
+    for levels in dedupe["level_used"].values():
+        assert levels == sorted(levels, key=lambda level: (level[0], level[1]))
 
     cfg = MvpConfig(state_dir=tmp_path / "rest")
     clock_ms = 0
