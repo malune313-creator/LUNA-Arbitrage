@@ -23,6 +23,7 @@ jobs:
 
           from luna.cycle_pricing import MarketSpec
           from luna.cycles import ArbitrageCycle, ConversionEdge
+          from luna.execution_eval import priced_with_latency
           from luna.leg_depth import leg_depth_ratios
           from luna.market_constraints import MarketConstraints
           from luna.stepped_pricing import price_cycle_stepped
@@ -75,6 +76,7 @@ jobs:
           feed = WsBookFeed(store, clock_ms=clock_ms)
           counts = Counter()
           samples = []
+          sampled_books = {symbol: {} for symbol in symbols}
           rest_book = None
           next_rest_ms = 0
           feed.start()
@@ -99,6 +101,10 @@ jobs:
                           print(f"REST recovery error: {type(exc).__name__}: {exc}")
                   now_ms = clock_ms()
                   ws = store.fresh(now_ms, max(windows_ms))
+                  for symbol, book in ws.items():
+                      sampled_books[symbol][book.received_timestamp_ms] = book
+                  if rest_book is not None:
+                      sampled_books[reference].setdefault(rest_book.received_timestamp_ms, rest_book)
                   ws_ages = {symbol: now_ms - book.received_timestamp_ms for symbol, book in ws.items()}
                   rest_age = None if rest_book is None else now_ms - rest_book.received_timestamp_ms
                   outcomes = {}
@@ -155,6 +161,38 @@ jobs:
               values = [D(pair[key]) for pair in comparable]
               return [str(min(values)), str(max(values))] if values else None
 
+          history = {symbol: [books[timestamp] for timestamp in sorted(books)]
+                     for symbol, books in sampled_books.items()}
+          leg_replays = []
+          leg_summary = {}
+          for latency_ms in (0, 250, 1000):
+              results = Counter(priced=0, positive=0, rejected=0, outside_capture=0)
+              net_values = []
+              for sample in samples:
+                  t0_ms = sample["sample_ms"]
+                  final_leg_ms = t0_ms + (len(cycle.edges) - 1) * latency_ms
+                  if final_leg_ms > samples[-1]["sample_ms"]:
+                      results["outside_capture"] += 1
+                      continue
+                  try:
+                      stepped = priced_with_latency(
+                          cycle, stake, markets, rules, history, t0_ms=t0_ms,
+                          latency_ms=latency_ms, max_age_ms=age_ms,
+                      )
+                  except ValueError as exc:
+                      results["rejected"] += 1
+                      leg_replays.append({"t0_ms": t0_ms, "latency_ms": latency_ms, "reason": str(exc)})
+                      continue
+                  net = stepped.quote.net_profit
+                  results["priced"] += 1
+                  results["positive"] += net > 0
+                  net_values.append(net)
+                  leg_replays.append({"t0_ms": t0_ms, "latency_ms": latency_ms, "net_usdt": str(net)})
+              leg_summary[latency_ms] = {
+                  **results,
+                  "net_usdt_range": [str(min(net_values)), str(max(net_values))] if net_values else None,
+              }
+
           report = {
               "sample_count": len(samples),
               "max_local_receive_age_ms": age_ms,
@@ -172,13 +210,15 @@ jobs:
                   "changed_net": sum(D(pair["net_change_usdt"]) != 0 for pair in comparable),
               },
               "next_sample_pairs": pairs,
+              "sampled_per_leg_replay_summary": leg_summary,
+              "sampled_per_leg_replays": leg_replays,
               "rest_requests": counts["rest_requests"],
               "rest_valid": counts["rest_valid"],
               "rest_errors": counts["rest_errors"],
               "samples": samples,
           }
           Path("reference-coverage.json").write_text(json.dumps(report, indent=2) + "\n")
-          print({k: v for k, v in report.items() if k not in {"samples", "next_sample_pairs"}})
+          print({k: v for k, v in report.items() if k not in {"samples", "next_sample_pairs", "sampled_per_leg_replays"}})
           assert coverage[age_ms]["ws_complete"] or counts["rest_valid"], "no valid reference book from either feed"
           PY
       - uses: actions/upload-artifact@v4
