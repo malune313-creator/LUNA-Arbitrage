@@ -2,6 +2,12 @@
 
 Current engineering baseline: [main at 35762918](https://github.com/malune313-creator/LUNA-Arbitrage/commit/35762918e853fb5e4691481f7f40783fb803f46a), integrated via PR #9. [CI](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46537197035) passed 656 tests on Python 3.12 and 3.13 for the same contents. See the [NEXUS engine migration plan](../v2/ARCHITECTURE.md#13-nexus-design-and-migration-on-the-current-luna-pipeline) for implementation order and open acceptance work.
 
+## NEXUS migration checkpoint, 2026-12-01
+
+[PR #10](https://github.com/malune313-creator/LUNA-Arbitrage/pull/10) is at step 6 of 7. [Full CI](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46569482942) passed 668 tests on both Python 3.12 and 3.13 for `fb51000d`. The [isolated public-feed check](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46569466613/job/142376688040) saw two advancing Nobitex REST snapshots, readiness on both polls, and zero trades with the unverified-rules gate closed. Feed readiness and verified-rule acceptance are separate checks. The latter remains open, along with complete event-archive replay and recovery against actual paper-state backups.
+
+The owner confirmed automatic spot arbitrage as the eventual objective. The [live readiness model](LIVE_READINESS_MODEL_2026-11-29.md) documents the account-read, dry-run intent, capped live and scaling gates. It records the official received-asset fee basis and the limits of order lookup by `clientOrderId`. These findings inform the next designs. The present runtime is paper-only.
+
 Historical checkpoint updated 2026-11-29 (luna-sim watchdog, badge fix, random gate test values; see `docs/nexus/SESSION_LOG_2026-11-29.md`). Earlier: 2026-11-27 (market rules require a written `source`; tools/ covered by the paper-only guard). All other status documents are superseded by this file and link here. Counts are not repeated elsewhere.
 
 - Historical review branch: `mvp/paper-pipeline`. Paper only. No keys, no orders, no withdrawals, no live trading path.
