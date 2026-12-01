@@ -55,7 +55,11 @@ def test_replay_retires_invalid_and_disconnected_books(tmp_path, monkeypatch):
     }
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     report = tmp_path / "report.json"
-    monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(tmp_path), "--output", str(report)])
+    records_path = tmp_path / "output" / "records.jsonl"
+    records_path.parent.mkdir()
+    monkeypatch.setattr(sys, "argv", [
+        str(SCRIPT), str(tmp_path), "--output", str(report), "--records-output", str(records_path),
+    ])
     run_path(str(SCRIPT), run_name="__main__")
     result = json.loads(report.read_text(encoding="utf-8"))
     assert result["complete_by_receive_age_ms"] == dict.fromkeys(("2000", "3000", "5000", "8000"), 2)
@@ -66,9 +70,18 @@ def test_replay_retires_invalid_and_disconnected_books(tmp_path, monkeypatch):
         "USDTIRT": {"missing": 6, "stale": 0},
     }
 
+    records = {record["received_ms"]: record for record in map(json.loads, records_path.read_text().splitlines())}
+    assert len(records) == result["reference_event_timestamps"]
+    assert records[1300]["book_received_ms"] == {"BTCIRT": 1200, "BTCUSDT": 1000, "USDTIRT": 1300}
+    assert "USDTIRT" not in records[1100]["payload"]
+    assert "USDTIRT" not in records[1400]["payload"]
+    assert records[7000]["book_received_ms"]["BTCUSDT"] == 1700
+
+    records_path.unlink()
     report.unlink()
     with reference.open("a", encoding="utf-8") as stream:
         stream.write("\n")
     with pytest.raises(AssertionError, match=reference.name):
         run_path(str(SCRIPT), run_name="__main__")
     assert not report.exists()
+    assert not records_path.exists()
