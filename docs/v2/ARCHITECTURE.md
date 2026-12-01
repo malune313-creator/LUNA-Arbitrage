@@ -366,6 +366,8 @@ python tools/replay_reference_archive.py capture-1800 --output archive-reference
 
 The [30-minute archive](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46545905381/artifacts/15439968691) is scheduled to expire on 2026-12-08 at 01:01 UTC. Preserve the JSON report and the replay commit SHA with the acceptance evidence. The report measures simultaneous WebSocket book freshness and is separate from route pricing and decision parity. The archive reader now retires a cached reference book when its owning session sends an invalid replacement, matching the paper feed's invalidation behavior. The [archive regression](../../tests/test_replay_reference_archive.py) covers that case, disconnects, and a mismatched stream checksum.
 
+The focused regression passed locally with the project's publication parser and book validation against a synthetic capture. The local runner invoked the test directly because pytest was unavailable. The replay workflow now runs that pytest regression on Python 3.12 before downloading the retained capture. Changes to the replay script, its regression or the book parsing paths trigger the workflow on this PR. Keep the synthetic result and the real-capture result as separate evidence in the acceptance report.
+
 #### Remaining acceptance work
 
 | Work | Evidence required to close it |
