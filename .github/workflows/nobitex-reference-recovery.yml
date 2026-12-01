@@ -21,7 +21,7 @@ jobs:
           from urllib.request import urlopen
 
           from luna.mvp.ws_feed import WsBookFeed, WsBookStore
-          from luna.orderbook import parse_orderbook
+          from luna.orderbook import books_from_all_payload
 
           symbols = {"BTCIRT", "BTCUSDT", "USDTIRT"}
           reference = "USDTIRT"
@@ -48,9 +48,11 @@ jobs:
                       counts["rest_requests"] += 1
                       next_rest_ms = now_ms + 4000
                       try:
-                          with urlopen("https://apiv2.nobitex.ir/v3/orderbook/USDTIRT", timeout=4) as response:
+                          with urlopen("https://apiv2.nobitex.ir/v3/orderbook/all", timeout=4) as response:
                               payload = json.load(response)
-                          rest_book = parse_orderbook(payload, reference, clock_ms())
+                          if payload.get("status") != "ok":
+                              raise ValueError("REST status was not ok")
+                          rest_book = books_from_all_payload({reference: payload.get(reference)}, clock_ms())[reference]
                           counts["rest_valid"] += 1
                       except (OSError, ValueError, KeyError, TypeError) as exc:
                           counts["rest_errors"] += 1
