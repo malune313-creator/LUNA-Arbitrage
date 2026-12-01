@@ -22,7 +22,9 @@ jobs:
           from urllib.request import urlopen
           from luna.cycle_pricing import MarketSpec
           from luna.cycles import ArbitrageCycle, ConversionEdge
+          from luna.hunter import hunt_opportunities
           from luna.market_constraints import MarketConstraints
+          from luna.paper_ledger import PaperLedger
           from luna.stepped_pricing import price_cycle_stepped
           from luna.mvp.wsclient import WsConnection
           from luna.mvp.ws_feed import DEFAULT_URL, PREFIX, parse_publication
@@ -119,6 +121,32 @@ jobs:
                       print(f"Virtual leg {leg.market}: input={leg.input_amount} {leg.input_asset} "
                             f"fee={leg.fee_amount} {leg.output_asset} net_output={leg.net_output} {leg.output_asset} levels={leg.levels_consumed}")
                   print("Virtual residuals: " + json.dumps({k: str(v) for k, v in result.residuals.items()}))
+
+                  ledger = PaperLedger({"USDT": opening}, {"USDT": Decimal(0)}, [])
+                  plan = hunt_opportunities(
+                      {symbol: markets[symbol] for symbol in symbols},
+                      {symbol: books[symbol] for symbol in symbols},
+                      {symbol: rules[symbol] for symbol in symbols},
+                      capital={"USDT": opening},
+                      min_entry={"USDT": opening},
+                      now_ms=time.time_ns() // 1_000_000,
+                      max_book_age_ms=5000,
+                  )
+                  selected = tuple(candidate for candidate in plan.routes if candidate.route_id == cycle.route_id)
+                  reasons = sorted({
+                      rejection.code for rejection in plan.discovery.rejections
+                      if rejection.route_id == cycle.route_id
+                  })
+                  if quote.net_profit <= 0:
+                      assert not selected, "hunter selected a nonpositive route"
+                  ledger.apply_plan(selected, ts=received_ms)
+                  expected = sum((candidate.net_profit for candidate in selected), Decimal(0))
+                  assert ledger.balance("USDT") == opening + expected
+                  assert ledger.realized("USDT") == expected
+                  assert len(ledger.trades) == len(selected)
+                  print(f"Virtual ledger {route}: selected={len(selected)} reasons={reasons} "
+                        f"closing={ledger.balance('USDT')} realized={ledger.realized('USDT')} "
+                        f"trades={len(ledger.trades)}")
 
           def options():
               with urlopen("https://apiv2.nobitex.ir/v2/options", timeout=10) as response:
