@@ -134,10 +134,27 @@ jobs:
                               summary["priced"] += 1
                               summary["positive"] += D(pricing["net_usdt"]) > 0
                           delayed[window_ms][delay_ms] = {"complete": True, "reference_source": source, **pricing}
-                  samples.append({"ws_age_ms": ws_ages, "rest_reference_age_ms": rest_age,
+                  samples.append({"sample_ms": now_ms, "ws_age_ms": ws_ages, "rest_reference_age_ms": rest_age,
                                   "coverage": outcomes, "delay_screen": delayed})
           finally:
               feed.stop()
+          pairs = []
+          comparable = []
+          for before, after in zip(samples, samples[1:]):
+              left = before["delay_screen"][age_ms][0]
+              right = after["delay_screen"][age_ms][0]
+              pair = {"elapsed_ms": after["sample_ms"] - before["sample_ms"]}
+              if "net_usdt" in left and "net_usdt" in right:
+                  net_change = D(right["net_usdt"]) - D(left["net_usdt"])
+                  depth_change = min(map(D, right["depth_ratios"].values())) - min(map(D, left["depth_ratios"].values()))
+                  pair.update(net_change_usdt=str(net_change), weakest_leg_ratio_change=str(depth_change))
+                  comparable.append(pair)
+              pairs.append(pair)
+
+          def observed_range(key):
+              values = [D(pair[key]) for pair in comparable]
+              return [str(min(values)), str(max(values))] if values else None
+
           report = {
               "sample_count": len(samples),
               "max_local_receive_age_ms": age_ms,
@@ -146,13 +163,22 @@ jobs:
               "coverage_by_window_ms": coverage,
               "fixed_snapshot_delay_screen": timings,
               "stake_usdt": str(stake),
+              "next_sample_summary": {
+                  "pairs": len(pairs),
+                  "comparable": len(comparable),
+                  "elapsed_ms_range": observed_range("elapsed_ms"),
+                  "net_change_usdt_range": observed_range("net_change_usdt"),
+                  "weakest_leg_ratio_change_range": observed_range("weakest_leg_ratio_change"),
+                  "changed_net": sum(D(pair["net_change_usdt"]) != 0 for pair in comparable),
+              },
+              "next_sample_pairs": pairs,
               "rest_requests": counts["rest_requests"],
               "rest_valid": counts["rest_valid"],
               "rest_errors": counts["rest_errors"],
               "samples": samples,
           }
           Path("reference-coverage.json").write_text(json.dumps(report, indent=2) + "\n")
-          print({k: v for k, v in report.items() if k != "samples"})
+          print({k: v for k, v in report.items() if k not in {"samples", "next_sample_pairs"}})
           assert coverage[age_ms]["ws_complete"] or counts["rest_valid"], "no valid reference book from either feed"
           PY
       - uses: actions/upload-artifact@v4
