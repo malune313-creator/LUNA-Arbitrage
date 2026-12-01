@@ -303,6 +303,15 @@ The [2026-12-01 virtual balance check](https://github.com/malune313-creator/LUNA
 
 The run logs per-leg output, fees, levels traversed and residuals. Both calculations completed with negative returns. This was screen-only: no ledger application or execution acceptance. The provisional rules and one snapshot limit the result to this sample.
 
+A [second 100 USDT check](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46562882189/job/142354531290) passed each example to the paper hunter and applied only a matching selected route to its own in-memory ledger. It used the same provisional rules as the pricing screen. The REST snapshot SHA-256 was `7def4bcfd26f9e1e04bdf5fbeb6c49a4ce64662ce229b12c441e30bb17c9afad`.
+
+| Route | Screen net USDT | Hunter rejection | Closing USDT | Realized P&L | Trades |
+|---|---:|---|---:|---:|---:|
+| USDT → SOL → IRT → USDT | −0.948250 | `NEGATIVE_NET_PROFIT` | 100 | 0 | 0 |
+| USDT → BTC → IRT → ETH → USDT | −1.37832766162 | `MARKET_UNTRUSTED` | 100 | 0 | 0 |
+
+This confirms the rejection path for the two samples through hunter selection and in-memory ledger application. Positive settlement, restart recovery and execution acceptance on verified market rules remain separate checks.
+
 `BTCUSDT`, `BTCIRT` and `USDTIRT` are the markets in the measured reference example. Choose an acceptance route from the catalog using the same evidence checks for every leg. Verify overlapping book freshness at decision time from the receive-time history, then establish dated tick, step, minimum quantity/value and fee evidence for every leg. The [consolidated operating rules](../nexus/RULES_CONSOLIDATED_2026-11-28.md) record base taker fees of 0.25% for IRT and 0.13% for USDT. The [market evidence](../nexus/MARKET_RULES_EVIDENCE_2026-11-23.md) records observed BTC price and quantity grids, with minimum quantity still unknown. Treat those observations as evidence for investigation and use the configured rules gate for acceptance. A subscription acknowledgment establishes channel access only. If any leg lacks sufficient coverage or verified metadata, keep the cycle in screen-only evaluation.
 
 ### Build order on the existing project
