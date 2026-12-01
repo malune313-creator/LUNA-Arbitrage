@@ -461,16 +461,32 @@ def test_ledger_trades_must_reconcile_with_realized_pnl(tmp_path, monkeypatch):
         LunaService(cfg, clock_ms=lambda: 2_000_000)
 
 
-def test_restart_refused_when_trades_exist_but_dedupe_state_is_missing(tmp_path, monkeypatch):
-    cfg = _cfg(tmp_path)
+@pytest.mark.parametrize("damage, error", [
+    ("missing", "dedupe state missing"),
+    ("corrupt", "dedupe state unreadable"),
+])
+def test_restore_refused_when_trades_exist_but_dedupe_is_unusable(tmp_path, monkeypatch, damage, error):
+    cfg = _cfg(tmp_path / "original")
     svc = LunaService(cfg, clock_ms=lambda: 2_000_000)
     _warm(svc)
     _force_routes(monkeypatch, [_route()])
     svc.step(_payload(), 2_000_000)
+    assert len(svc.ledger.trades) == 1
     svc.close()
-    cfg.dedupe_path.unlink()
-    with pytest.raises(RuntimeError, match="dedupe state missing"):
-        LunaService(cfg, clock_ms=lambda: 2_000_000)
+    original_dedupe = cfg.dedupe_path.read_bytes()
+    restored_cfg = replace(cfg, state_dir=tmp_path / "restored")
+    copytree(cfg.state_dir, restored_cfg.state_dir)
+    ledger_before = restored_cfg.ledger_path.read_bytes()
+    if damage == "missing":
+        restored_cfg.dedupe_path.unlink()
+    else:
+        restored_cfg.dedupe_path.write_text("{", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match=error):
+        LunaService(restored_cfg, clock_ms=lambda: 2_000_000)
+
+    assert cfg.dedupe_path.read_bytes() == original_dedupe
+    assert cfg.ledger_path.read_bytes() == restored_cfg.ledger_path.read_bytes() == ledger_before
 
 
 def test_balance_below_min_entry_is_idle_not_a_crash(tmp_path, monkeypatch):
