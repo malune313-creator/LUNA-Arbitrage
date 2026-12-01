@@ -102,21 +102,40 @@ def test_interrupted_settlement_rolls_back_at_each_write_boundary(tmp_path):
         args["ledger"].close()
 
 
-def test_legacy_partial_balance_write_requires_reconciliation(tmp_path):
-    pf, cycles, ledger = setup(tmp_path)
+def test_restored_legacy_partial_balance_write_requires_reconciliation(tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    original = tmp_path / "original"
+    restored = tmp_path / "restored"
+    original.mkdir()
+    restored.mkdir()
+    pf, cycles, ledger = setup(original)
     snap = cycles.create("c1", "batch:c1", "r")
     pf.reserve_many("batch:c1", {"IRT": D("1000")})
     for target in (CycleState.RESERVED, CycleState.RUNNING, CycleState.FILLED):
         snap = cycles.transition("c1", target.value, target, expected_version=snap.version)
     pf.settle_many("batch:c1", "settle:c1", {"IRT": D("60.5")})
+    ledger.close()
+
+    for name in ("pf.db", "c.db", "pnl.db"):
+        with closing(sqlite3.connect(original / name)) as source, closing(sqlite3.connect(restored / name)) as target:
+            source.backup(target)
+            assert target.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+
+    restored_pf = PaperPortfolio(restored / "pf.db")
+    restored_cycles = PaperCycleStore(restored / "c.db")
+    restored_ledger = PnlLedger(restored / "pnl.db")
     outcome = settle_paper_cycle(
         cycle_id="c1", route_id="r", accounting_asset="IRT", initial_amount=D("1000"),
-        final_amount=D("1060.5"), utc_day="2026-11-20", portfolio=pf, cycles=cycles, ledger=ledger,
+        final_amount=D("1060.5"), utc_day="2026-11-20", portfolio=restored_pf, cycles=restored_cycles, ledger=restored_ledger,
     )
     assert outcome.state is CycleState.NEEDS_RECONCILIATION
-    assert pf.available_balance("IRT") == D("1060.5")
-    assert ledger.realized_on("2026-11-20", "IRT") == D("0")
-    ledger.close()
+    assert restored_pf.available_balance("IRT") == D("1060.5")
+    assert restored_ledger.realized_on("2026-11-20", "IRT") == D("0")
+    assert restored_cycles.get("c1").state is CycleState.NEEDS_RECONCILIATION
+    assert cycles.get("c1").state is CycleState.FILLED
+    restored_ledger.close()
 
 
 def test_concurrent_duplicate_settlement_commits_once_in_shared_database(tmp_path):
