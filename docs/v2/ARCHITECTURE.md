@@ -380,6 +380,17 @@ The laptop checkpoint requires access to the private GitHub archive. Continue sy
 | Verify recovery of the actual paper state | Restore a quiesced backup into isolation. Reconcile incomplete cycles and verify balances and P&L across restart and retry. Record which ledger backend the acceptance run uses. |
 | Close stage 6 | Run the isolated paper session and full CI. Archive readiness, progressing snapshots, reason counts, rule versions and a traceable outcome. Stage 7 expansion uses independent recordings after acceptance. |
 
+#### Operational recovery acceptance on an isolated copy
+
+For the deployed JSON paper backend, use a quiesced backup of the entire configured state directory. Record the backup timestamp and file hashes, including `ledger.json` and `dedupe.json`. Check that both files come from the same capture. Preserve the source backup and point the test service to a separate writable copy. Record the revision and rules version used in the test.
+
+1. Before feeding data, compare per-origin balances, realized P&L, and trade count with the backup. If the copied state fails to load, retain the startup error and reconcile the source files before retrying.
+2. Replay the last known book input with a fresh decision clock and the saved rules. When the test input exercises an already-applied opportunity, verify the duplicate rejection, unchanged balances and P&L, and unchanged trade count.
+3. Restart the isolated service and compare the JSON state again. Verify the source backup hashes and retain the startup and decision outputs. If the recorded books or rules required for the duplicate check are unavailable, record that portion as pending.
+4. For a SQLite-based acceptance run, use the backend's backup API while writers are quiesced, verify integrity, and reconcile incomplete cycles on the copies. Record the backend actually used.
+
+Seven focused JSON ledger checks passed in a direct local run after the Decimal reconciliation fix, including JSON reload and recovery after an interrupted save. The [full CI](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46654285871) and [archive replay](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46654286033) on `3de791c` reported failure. The actual-state recovery evidence is pending.
+
 #### Reference route evidence for paper acceptance
 
 Use the NEXUS [change-impact review](https://github.com/malune313-creator/NEXUS/blob/feature/whale-flight-core/nexus-core/docs/CIE_CHANGE_IMPACT.md) to trace the prerequisites for one paper decision. The reference candidate is `USDT → BTC → IRT → USDT`. Its three markets were present in the [public options probe](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46562079558/job/142351814050) on 2026-12-01.
