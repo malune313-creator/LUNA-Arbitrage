@@ -1,5 +1,7 @@
 """Replay the same synthetic market through independent paper services."""
+import json
 from decimal import Decimal
+from io import BytesIO
 from unittest.mock import Mock
 
 from luna.market_constraints import MarketConstraints
@@ -42,4 +44,29 @@ def test_replay_reproduces_decisions_and_ledger(tmp_path):
 
     first, second = results
     assert first == second
-    assert first[0][-1]["trades_total"] > 0
+    assert first[0][-1]["trades_total"] == 1
+
+    cfg = MvpConfig(state_dir=tmp_path / "rest")
+    clock_ms = 0
+
+    def open_snapshot(request, *, timeout):
+        response = BytesIO(json.dumps(payload).encode("utf-8"))
+        response.status = 200
+        return response
+
+    opener = Mock(side_effect=open_snapshot)
+    service = LunaService(cfg, rules=rules, opener=opener, clock_ms=lambda: clock_ms)
+    try:
+        polled = []
+        for record in records:
+            clock_ms = record["received_ms"]
+            polled.append(service.poll())
+        assert cfg.ledger_path.read_bytes() == first[1]
+    finally:
+        service.close()
+
+    assert opener.call_count == len(records)
+    fields = ("generated_ms", "last_snapshot", "balances", "realized", "trades_total")
+    assert [[doc[key] for key in fields] for doc in polled] == [
+        [doc[key] for key in fields] for doc in first[0]
+    ]
