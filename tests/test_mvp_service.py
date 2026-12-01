@@ -658,10 +658,22 @@ def test_min_edge_ratio_out_of_range_is_refused(tmp_path):
 
 
 def test_replay_matches_direct_paper_steps_for_repeated_opportunities(tmp_path):
-    rules = {
-        symbol: MarketConstraints(D("1"), D("0.000001"), D("0.000001"), D("1"))
-        for symbol in ("BTCIRT", "BTCUSDT", "USDTIRT")
-    }
+    symbols = ("BTCIRT", "BTCUSDT", "USDTIRT")
+    rules_path = tmp_path / "market-rules.json"
+    rules_path.write_text(json.dumps({"markets": [
+        {
+            "symbol": symbol,
+            "tick_size": "1",
+            "step_size": "0.000001",
+            "min_quantity": "0.000001",
+            "min_notional": "1",
+            "source": "synthetic parity fixture",
+            "verification": dict.fromkeys(
+                ("tick_size", "step_size", "min_quantity", "min_notional"), "VERIFIED"
+            ),
+        }
+        for symbol in symbols
+    ]}), encoding="utf-8")
 
     def snapshot(extra):
         payload = _payload()
@@ -669,7 +681,7 @@ def test_replay_matches_direct_paper_steps_for_repeated_opportunities(tmp_path):
         payload["USDTIRT"]["asks"][0][0] = "101100"
         payload["USDTIRT"]["bids"][0][1] = "1000"
         payload["USDTIRT"]["asks"][0][1] = "1000"
-        for symbol in rules:
+        for symbol in symbols:
             for side in ("bids", "asks"):
                 quantity = D(payload[symbol][side][0][1])
                 payload[symbol][side][0][1] = str(quantity + extra)
@@ -680,8 +692,8 @@ def test_replay_matches_direct_paper_steps_for_repeated_opportunities(tmp_path):
         for i in range(8)
     ]
     now = [0]
-    direct = LunaService(_cfg(tmp_path / "direct"), clock_ms=lambda: now[0], rules=rules)
-    replay = LunaService(_cfg(tmp_path / "replay"), clock_ms=lambda: 10**13, rules=rules)
+    direct = LunaService(_cfg(tmp_path / "direct", market_rules_path=rules_path), clock_ms=lambda: now[0])
+    replay = LunaService(_cfg(tmp_path / "replay", market_rules_path=rules_path), clock_ms=lambda: 10**13)
     try:
         direct_docs = []
         for record in records:
@@ -706,8 +718,8 @@ def test_replay_matches_direct_paper_steps_for_repeated_opportunities(tmp_path):
         {"received_ms": records[-1]["received_ms"] + i * 1000, "payload": records[-1]["payload"]}
         for i in range(1, 5)
     ]
-    resumed_direct = LunaService(direct.cfg, clock_ms=lambda: now[0], rules=rules)
-    resumed_replay = LunaService(replay.cfg, clock_ms=lambda: 10**13, rules=rules)
+    resumed_direct = LunaService(direct.cfg, clock_ms=lambda: now[0])
+    resumed_replay = LunaService(replay.cfg, clock_ms=lambda: 10**13)
     try:
         direct_docs = []
         for record in resumed_records:
