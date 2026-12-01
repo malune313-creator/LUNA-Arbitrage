@@ -268,16 +268,17 @@ def test_consumed_market_frees_when_its_book_changes(tmp_path, monkeypatch):
 
 
 def test_trade_size_is_capped_below_full_balance(tmp_path, monkeypatch):
-    """Sizing cap: the hunter receives at most max_trade_irt, never the whole balance."""
+    """The hunter receives independent per-trade caps and wallet budgets."""
     seen = {}
     def fake_hunt(markets, books, constraints, feed_gate, *, now_ms, capital, min_entry, recorder=None, **kw):
-        seen.update(capital)
+        seen.update(capital=capital, trade_caps=kw['max_trade_by_origin'])
         feed_gate.admit(markets, books, now_ms)
         return HuntReport(now_ms, (), {}, {})
     monkeypatch.setattr(svc_mod, "run_paper_hunt", fake_hunt)
     svc = LunaService(_cfg(tmp_path, max_trade_irt=D("10000000"), max_trade_usdt=D("10")))
     svc.step(_payload(), 1_000_000)
-    assert seen["IRT"] == D("10000000") and seen["USDT"] == D("10")
+    assert seen["capital"] == {origin: svc.ledger.balance(origin) for origin in ("IRT", "USDT")}
+    assert seen["trade_caps"] == {"IRT": D("10000000"), "USDT": D("10")}
     svc.close()
 
 
