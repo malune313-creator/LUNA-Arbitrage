@@ -79,13 +79,15 @@ class PaperLedger:
         for route in routes:
             self._commit(route, ts=ts)
 
-    def save(self, path: str | Path) -> None:
+    def save(self, path: str | Path, *, dedupe: dict | None = None) -> None:
         doc = {
             "paper_only": True,
             "balances": {k: str(v) for k, v in sorted(self._balances.items())},
             "realized": {k: str(v) for k, v in sorted(self._realized.items())},
             "trades": self.trades,
         }
+        if dedupe is not None:
+            doc["dedupe"] = dedupe
         # Atomic replace: a crash mid-write leaves the previous file intact (R-4).
         target = Path(path)
         tmp = target.with_name(target.name + ".tmp")
@@ -98,8 +100,11 @@ class PaperLedger:
     @classmethod
     def load(cls, path: str | Path) -> "PaperLedger":
         """Load and validate: paper_only flag, known origins, finite non-negative balances."""
-        doc = json.loads(Path(path).read_text(encoding="utf-8"))
-        if doc.get("paper_only") is not True:
+        return cls.from_document(json.loads(Path(path).read_text(encoding="utf-8")))
+
+    @classmethod
+    def from_document(cls, doc: dict) -> "PaperLedger":
+        if not isinstance(doc, dict) or doc.get("paper_only") is not True:
             raise ValueError("ledger file is not marked paper_only")
         balances = {k: Decimal(v) for k, v in doc["balances"].items()}
         realized = {k: Decimal(v) for k, v in doc["realized"].items()}
