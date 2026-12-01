@@ -321,6 +321,15 @@ The [depth-sized check](https://github.com/malune313-creator/LUNA-Arbitrage/acti
 
 Both best-price bounds were below one. Deeper levels and quantity flooring can only reduce the return on this snapshot, so no tested route was allocated funds. Both ledgers recorded zero trades. The run used provisional market rules and one REST snapshot (SHA-256 `ee67688e14cf2be72821779ad4e55f5c7d06d36dcc61cec1aa8d9e22b708b2fd`). Positive selection and settlement still require acceptance evidence.
 
+The [2026-12-01 timing probe](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46563791845/job/142357576378) measured the sizing and hunter calls separately with a monotonic performance counter. The snapshot SHA-256 was `9927de910dfa49cbcbe34c190c807fed726d05b78c29d706cd668fe0a3020265`.
+
+| Route | Local book age at start (ms) | Sizing call (ms) | Hunter call (ms) |
+|---|---:|---:|---:|
+| USDT → SOL → IRT → USDT | 31 | 2.155 | 0.178 |
+| USDT → BTC → IRT → ETH → USDT | 34 | 2.142 | 0.106 |
+
+The hunter rejected both paths with `NEGATIVE_NET_PROFIT`. The two timings are independent diagnostic calls on one CI runner and one snapshot. They exclude network retrieval and do not measure positive settlement or exchange order fills. The 5-second threshold applies to book age at decision time. Full-catalog scan latency and positive paper settlement latency remain unmeasured.
+
 `BTCUSDT`, `BTCIRT` and `USDTIRT` are the markets in the measured reference example. Choose an acceptance route from the catalog using the same evidence checks for every leg. Verify overlapping book freshness at decision time from the receive-time history, then establish dated tick, step, minimum quantity/value and fee evidence for every leg. The [consolidated operating rules](../nexus/RULES_CONSOLIDATED_2026-11-28.md) record base taker fees of 0.25% for IRT and 0.13% for USDT. The [market evidence](../nexus/MARKET_RULES_EVIDENCE_2026-11-23.md) records observed BTC price and quantity grids, with minimum quantity still unknown. Treat those observations as evidence for investigation and use the configured rules gate for acceptance. A subscription acknowledgment establishes channel access only. If any leg lacks sufficient coverage or verified metadata, keep the cycle in screen-only evaluation.
 
 ### Build order on the existing project
