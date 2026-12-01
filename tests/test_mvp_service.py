@@ -518,6 +518,27 @@ def test_replay_uses_each_record_time_as_the_clock(tmp_path, monkeypatch):
     svc.close()
 
 
+def test_replay_preserves_per_book_receive_times(tmp_path, monkeypatch):
+    svc = LunaService(_cfg(tmp_path), clock_ms=lambda: 10**13)
+    _force_routes(monkeypatch, [_route()])
+    now = 2_000_000
+    timestamps = {"BTCIRT": now, "BTCUSDT": now - 5_001, "USDTIRT": now}
+    record = {"received_ms": now, "payload": _payload(), "book_received_ms": timestamps}
+    try:
+        doc, = svc.replay([record])
+        decision, = doc["last_snapshot"]["decisions"]
+        assert (decision["rule"], decision["symbol"], decision["book_age_ms"]) == (
+            "STALE_AT_DECISION", "BTCUSDT", 5_001,
+        )
+        assert svc.ledger.trades == []
+        with pytest.raises(ValueError, match="cover every parsed book"):
+            list(svc.replay([{**record, "book_received_ms": {"USDTIRT": now}}]))
+        with pytest.raises(ValueError, match="at or before the snapshot"):
+            list(svc.replay([{**record, "book_received_ms": {**timestamps, "USDTIRT": now + 1}}]))
+    finally:
+        svc.close()
+
+
 def test_ws_uses_rest_snapshot_when_fresh_reference_market_is_missing(tmp_path):
     """A large partial WS set must not bypass the required USDTIRT cross-rate reference."""
     class Resp:
