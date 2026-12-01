@@ -1,6 +1,8 @@
 """Paper ledger (E2): simulated balances, realized PnL, persistence. No exchange calls."""
 import json
 from decimal import Decimal as D
+from pathlib import Path
+from shutil import copyfile
 
 import pytest
 
@@ -52,6 +54,44 @@ def test_ledger_round_trips_through_json(tmp_path):
     assert loaded.balance("IRT") == led.balance("IRT")
     assert loaded.trades == led.trades
     json.loads(path.read_text())  # valid JSON
+
+
+def test_interrupted_json_save_keeps_last_committed_ledger(tmp_path, monkeypatch):
+    state = tmp_path / "paper-ledger.json"
+    backup = tmp_path / "restored-ledger.json"
+    ledger = PaperLedger.fresh()
+    first = _route("IRT", "500000", "4000", "IRT|first")
+    pending = _route("IRT", "500000", "2000", "IRT|pending")
+    ledger.apply(first, ts=1)
+    ledger.save(state)
+    committed = state.read_bytes()
+    copyfile(state, backup)
+
+    def interrupted_replace(source, target):
+        assert Path(source).is_file()
+        assert target == state
+        raise OSError("interrupted before replacing ledger")
+
+    ledger.apply(pending, ts=2)
+    with monkeypatch.context() as patch:
+        patch.setattr("luna.paper_ledger.os.replace", interrupted_replace)
+        with pytest.raises(OSError, match="interrupted"):
+            ledger.save(state)
+
+    assert state.read_bytes() == committed
+    restarted = PaperLedger.load(state)
+    restored = PaperLedger.load(backup)
+    assert restarted.trades == restored.trades
+    assert [trade["route_id"] for trade in restored.trades] == ["IRT|first"]
+    assert restored.balance("IRT") == PAPER_START_IRT_RIAL + D("4000")
+    assert restored.realized("IRT") == D("4000")
+    restored.apply(pending, ts=2)
+    restored.save(backup)
+    resumed = PaperLedger.load(backup)
+    assert resumed.balance("IRT") == PAPER_START_IRT_RIAL + D("6000")
+    assert resumed.realized("IRT") == D("6000")
+    assert [trade["route_id"] for trade in resumed.trades] == ["IRT|first", "IRT|pending"]
+    assert state.read_bytes() == committed
 
 
 def test_plan_over_committing_an_origin_is_rejected_whole():

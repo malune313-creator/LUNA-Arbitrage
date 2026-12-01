@@ -68,13 +68,14 @@ def run_paper_hunt(
     now_ms: int,
     capital: Mapping[str, Decimal],
     min_entry: Mapping[str, Decimal],
-    max_per_origin: int = 3,
+    max_per_origin: int = 2,
+    max_trade_by_origin: Mapping[str, Decimal] | None = None,
     max_cross_deviation: Decimal | None = Decimal("0.05"),
     max_spread: Decimal | None = None,
     max_book_age_ms: int = HUNT_MAX_BOOK_AGE_MS,
     pool: int = 60,
     recorder: OpportunityRecorder | None = None,
-    min_legs: int = 4,
+    min_legs: int = 3,
 ) -> HuntReport:
     if feed_gate is None:
         raise ValueError("run_paper_hunt requires a MarketFeedGate (fed with every snapshot)")
@@ -82,6 +83,7 @@ def run_paper_hunt(
     plan = hunt_opportunities(
         kept_markets, kept_books, constraints,
         capital=capital, min_entry=min_entry, max_per_origin=max_per_origin,
+        max_trade_by_origin=max_trade_by_origin,
         max_cross_deviation=max_cross_deviation, max_spread=max_spread, pool=pool,
         now_ms=now_ms, max_book_age_ms=max_book_age_ms, min_legs=min_legs,
     )

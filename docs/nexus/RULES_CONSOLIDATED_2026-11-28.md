@@ -19,7 +19,7 @@ Approval of this structure: PENDING owner. Nothing here is a profit claim.
 | Rule | Value | Status | Enforced in |
 |---|---|---|---|
 | Hubs | IRT and USDT | OWNER | `paper_config`, `replay` |
-| Cycle length | Four legs (min 4). Three-leg cycles do not exist in this market | OWNER (2026-11-27) | discovery config |
+| Cycle length | Three to five legs in the NEXUS design. Discover closed routes from listed spot pairs, with IRT or USDT as the accounting origin. | Owner clarification (2026-12-01), supersedes the four-leg-only rule | [NEXUS migration design](../v2/ARCHITECTURE.md#13-nexus-design-and-migration-on-the-current-luna-pipeline) |
 | Last price | Reference only, never an executable price | OWNER | pricing uses bid and ask |
 
 ## 3. Minimums and tick, step
@@ -67,6 +67,8 @@ Choice between DECISION-8 and DECISION-5: DECISION-8 is the active rule. DECISIO
 | Kill switch and halts | Existing | DONE | YES |
 | Audit log | Existing | DONE | YES |
 | Per-cycle and aggregate capital caps | Config | DONE | YES |
+| Paper allocation by wallet | Separate IRT and USDT budgets. Prefer one eligible route per wallet, then allow one additional route per wallet within its available balance and per-trade cap. Selected routes must use disjoint markets. | Implemented on the NEXUS branch | `hunter`, `discovery.plan_best`, `mvp.service` |
+| Repeat paper route | A settled route can be selected again on changed, fresh books when remaining depth, current budget, profitability and risk checks pass. Deduplicate unchanged opportunities. | Implemented for the paper MVP | `mvp.service` |
 | Fail-closed when a rule is missing | Zero executable markets | DONE | YES |
 
 ## 8. Recording, logs and retention

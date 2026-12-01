@@ -8,6 +8,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Mapping
 
+from luna.sqlite_write import write_transaction
+
 class CycleState(str, Enum):
     CREATED="CREATED"; RESERVED="RESERVED"; RUNNING="RUNNING"
     PARTIALLY_FILLED="PARTIALLY_FILLED"; FILLED="FILLED"; COMPLETED="COMPLETED"
@@ -64,44 +66,39 @@ class PaperCycleStore:
  @staticmethod
  def _snapshot(row):
   return CycleSnapshot(row[0],row[1],row[2],CycleState(row[3]),row[4],json.loads(row[5]))
- def create(self,cycle_id,opportunity_id,route_id):
+ def create(self,cycle_id,opportunity_id,route_id,*,db=None):
   if not cycle_id or not opportunity_id or not route_id: raise ValueError("cycle_id, opportunity_id and route_id are required")
-  with self._connect() as db:
-   db.execute("BEGIN IMMEDIATE")
+  with write_transaction(self._connect, db) as db:
    row=db.execute("SELECT cycle_id,opportunity_id,route_id,state,version,details_json FROM paper_cycles WHERE cycle_id=?",(cycle_id,)).fetchone()
    if row:
-    db.rollback()
     if row[1:3]==(opportunity_id,route_id): return self._snapshot(row)
     raise CycleEventConflict("cycle_id already belongs to another opportunity or route")
-   db.execute("INSERT INTO paper_cycles VALUES(?,?,?,'CREATED',0,'{}')",(cycle_id,opportunity_id,route_id)); db.commit()
+   db.execute("INSERT INTO paper_cycles VALUES(?,?,?,'CREATED',0,'{}')",(cycle_id,opportunity_id,route_id))
   return CycleSnapshot(cycle_id,opportunity_id,route_id,CycleState.CREATED,0,{})
  def get(self,cycle_id):
   with self._connect() as db:
    row=db.execute("SELECT cycle_id,opportunity_id,route_id,state,version,details_json FROM paper_cycles WHERE cycle_id=?",(cycle_id,)).fetchone()
   if row is None: raise KeyError(cycle_id)
   return self._snapshot(row)
- def transition(self,cycle_id,event_id,target,*,expected_version,details=None):
+ def transition(self,cycle_id,event_id,target,*,expected_version,details=None,db=None):
   if not event_id: raise ValueError("event_id is required")
   if not isinstance(target,CycleState): raise ValueError("target must be a CycleState")
   payload=self._details(details)
-  with self._connect() as db:
-   db.execute("BEGIN IMMEDIATE")
+  with write_transaction(self._connect, db) as db:
    row=db.execute("SELECT cycle_id,opportunity_id,route_id,state,version,details_json FROM paper_cycles WHERE cycle_id=?",(cycle_id,)).fetchone()
-   if row is None: db.rollback(); raise KeyError(cycle_id)
+   if row is None: raise KeyError(cycle_id)
    prior=db.execute("SELECT to_state,version,details_json FROM paper_cycle_events WHERE cycle_id=? AND event_id=?",(cycle_id,event_id)).fetchone()
    if prior:
-    db.rollback()
     if prior==(target.value,expected_version+1,payload): return self._snapshot(row)
     raise CycleEventConflict("event_id was already used with a different payload")
    current=CycleState(row[3])
    if row[4]!=expected_version:
-    db.rollback(); raise CycleVersionConflict(f"expected version {expected_version}, current version is {row[4]}")
+    raise CycleVersionConflict(f"expected version {expected_version}, current version is {row[4]}")
    if target not in _ALLOWED[current]:
-    db.rollback(); raise CycleStateError(f"transition not allowed: {current.value} -> {target.value}")
+    raise CycleStateError(f"transition not allowed: {current.value} -> {target.value}")
    version=row[4]+1
    db.execute("INSERT INTO paper_cycle_events VALUES(?,?,?,?,?,?)",(cycle_id,event_id,current.value,target.value,version,payload))
    db.execute("UPDATE paper_cycles SET state=?,version=?,details_json=? WHERE cycle_id=?",(target.value,version,payload,cycle_id))
-   db.commit()
   return CycleSnapshot(row[0],row[1],row[2],target,version,json.loads(payload))
  def events(self,cycle_id):
   with self._connect() as db:

@@ -37,6 +37,7 @@ def test_parse_publication_handles_push_and_ignores_others():
     assert parse_publication(text) == (PREFIX + "BTCIRT", GOOD)
     assert parse_publication('{"id":1,"connect":{}}') is None
     assert parse_publication("not json") is None
+    assert parse_publication('{"push":{"channel":null,"pub":{"data":{}}}}') is None
 
 
 class ScriptedConn:
@@ -66,7 +67,8 @@ def test_feed_subscribes_in_chunks_answers_keepalive_and_applies_books(monkeypat
     subs = [m["subscribe"]["channel"] for m in sent[1:] if "subscribe" in m]
     assert subs == [PREFIX + "BTCIRT", PREFIX + "ETHIRT"]
     assert "{}" in conn.sent  # keepalive reply
-    assert set(store.fresh(1000, 10_000)) == {"BTCIRT"}
+    assert store.publications == 1
+    assert store.fresh(1000, 10_000) == {}
     assert conn.closed
 
 
@@ -80,7 +82,8 @@ def test_feed_applies_multiple_books_in_one_frame():
     conn = ScriptedConn(["\n".join(["{}", *publications])])
     feed = WsBookFeed(store, connect=lambda url: conn, clock_ms=lambda: 1000, sleep=lambda s: None)
     feed.run(max_sessions=1)
-    assert set(store.fresh(1000, 0)) == {"BTCIRT", "ETHIRT"}
+    assert store.publications == 2
+    assert store.fresh(1000, 0) == {}
     assert "{}" in conn.sent
 
 
@@ -156,3 +159,33 @@ def test_status_explains_why_nothing_is_executable(tmp_path):
     doc = svc._publish_status()
     assert doc["execution_blocked_reason"].startswith("NO_VERIFIED_MARKET_RULES")
     svc.close()
+
+
+def test_gap_retires_only_books_from_the_disconnected_session():
+    store = WsBookStore()
+    first = store.start_session(0, ["BTCIRT"])
+    other = store.start_session(1, ["ETHIRT"])
+    store.apply(PREFIX + "BTCIRT", GOOD, 1000, session=first)
+    store.apply(PREFIX + "ETHIRT", GOOD, 1000, session=other)
+
+    store.end_session(0, first)
+    assert store.connected
+    assert set(store.fresh(1000, 0)) == {"ETHIRT"}
+
+    second = store.start_session(0, ["BTCIRT"])
+    assert second != first
+    assert set(store.fresh(1000, 0)) == {"ETHIRT"}
+    store.apply(PREFIX + "BTCIRT", GOOD, 1001, session=second)
+    assert set(store.fresh(1001, 1)) == {"BTCIRT", "ETHIRT"}
+    assert store.session_status()["gaps"] == 1
+
+
+def test_reconnect_resubscribes_and_backs_off_until_valid_publication():
+    store = WsBookStore()
+    store.set_symbols(["BTCIRT"])
+    pending = iter([ScriptedConn([]), ScriptedConn([]), ScriptedConn([])])
+    sleeps = []
+    feed = WsBookFeed(store, connect=lambda url: next(pending), sleep=sleeps.append)
+    feed.run(max_sessions=3)
+    assert sleeps == [2.0, 4.0, 8.0]
+    assert store.session_status() == {"started": 3, "gaps": 3, "active": []}

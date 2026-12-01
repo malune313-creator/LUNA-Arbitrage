@@ -1,0 +1,378 @@
+name: Nobitex public feed check
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/nobitex-public-check.yml']
+permissions:
+  contents: read
+jobs:
+  public-feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check public REST and WebSocket
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          import hashlib
+          import json
+          from datetime import UTC, datetime
+          from decimal import Decimal
+          import time
+          from http.server import ThreadingHTTPServer
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from threading import Thread
+          from urllib.request import Request, urlopen
+          from luna.cycle_pricing import MarketSpec
+          from luna.cycles import ArbitrageCycle, ConversionEdge
+          from luna.hunter import hunt_opportunities
+          from luna.market_constraints import MarketConstraints
+          from luna.paper_ledger import PaperLedger
+          from luna.route_sizing import size_route, top_of_book_product
+          from luna.mvp.config import MvpConfig
+          from luna.mvp.service import LunaService
+          from luna.mvp.web import make_handler
+          from luna.mvp.wsclient import WsConnection
+          from luna.mvp.ws_feed import DEFAULT_URL, PREFIX, parse_publication
+          from luna.orderbook import books_from_all_payload
+
+          def rest():
+              with urlopen("https://apiv2.nobitex.ir/v3/orderbook/all", timeout=10) as response:
+                  raw = response.read()
+              received_ms = time.time_ns() // 1_000_000
+              data = json.loads(raw)
+              assert data.get("status") == "ok", "REST response was not ok"
+              books = books_from_all_payload(data, received_ms)
+              assert books, "REST returned no valid books"
+              print(f"REST: {len(books)} valid books")
+              print(f"Depth snapshot: received_ms={received_ms} sha256={hashlib.sha256(raw).hexdigest()}")
+              legs = (
+                  ("SOLUSDT", "asks"), ("SOLIRT", "bids"), ("USDTIRT", "asks"),
+                  ("BTCUSDT", "asks"), ("BTCIRT", "bids"), ("ETHIRT", "asks"), ("ETHUSDT", "bids"),
+              )
+              for symbol, side in legs:
+                  book = books.get(symbol)
+                  levels = getattr(book, side) if book is not None else ()
+                  if not levels:
+                      print(f"Depth {symbol} {side}: missing")
+                      continue
+                  base_total = sum(level.quantity for level in levels)
+                  quote_total = sum(level.price * level.quantity for level in levels)
+                  print(f"Depth {symbol} {side}: levels={len(levels)} best_base={levels[0].quantity} "
+                        f"visible_base={base_total} visible_quote={quote_total} "
+                        f"lastUpdate={data[symbol].get('lastUpdate')}")
+
+              examples = {
+                  "USDT-SOL-IRT-USDT": (("SOLUSDT",), ("SOLIRT",), ("USDTIRT",)),
+                  "USDT-BTC-IRT-ETH-USDT": (("BTCUSDT",), ("BTCIRT",), ("ETHIRT",), ("ETHUSDT",)),
+                  "IRT-BTC-ETH-USDT-DOGE-IRT": (
+                      ("BTCIRT",), ("ETHBTC", "BTCETH"), ("ETHUSDT",), ("DOGEUSDT",), ("DOGEIRT",)
+                  ),
+              }
+              for route, legs in examples.items():
+                  absent = ["/".join(leg) for leg in legs if not any(symbol in data for symbol in leg)]
+                  invalid = [
+                      "/".join(leg) for leg in legs
+                      if any(symbol in data for symbol in leg) and not any(symbol in books for symbol in leg)
+                  ]
+                  print(f"Route inventory {route}: absent={absent}, without_valid_book={invalid}")
+
+              screen_virtual_wallet(books, received_ms)
+
+          def screen_virtual_wallet(books, received_ms):
+              # Dated public options values used only for this isolated screening calculation.
+              specs = {
+                  "SOLUSDT": ("SOL", "USDT", "0.001", "0.0001"),
+                  "SOLIRT": ("SOL", "IRT", "10", "0.0001"),
+                  "USDTIRT": ("USDT", "IRT", "10", "0.01"),
+                  "BTCUSDT": ("BTC", "USDT", "0.01", "0.000001"),
+                  "BTCIRT": ("BTC", "IRT", "10", "0.000001"),
+                  "ETHIRT": ("ETH", "IRT", "10", "0.00001"),
+                  "ETHUSDT": ("ETH", "USDT", "0.01", "0.00001"),
+              }
+              fees = {"IRT": Decimal("0.0025"), "USDT": Decimal("0.0013")}
+              minimums = {"IRT": Decimal("500000"), "USDT": Decimal("0.5")}
+              markets = {
+                  symbol: MarketSpec(symbol, base, quote, fees[quote])
+                  for symbol, (base, quote, _, _) in specs.items()
+              }
+              rules = {
+                  symbol: MarketConstraints(Decimal(tick), Decimal(step), Decimal(0), minimums[quote])
+                  for symbol, (_, quote, tick, step) in specs.items()
+              }
+              examples = (
+                  (("USDT", "SOL", "IRT", "USDT"), ("SOLUSDT", "SOLIRT", "USDTIRT")),
+                  (("USDT", "BTC", "IRT", "ETH", "USDT"), ("BTCUSDT", "BTCIRT", "ETHIRT", "ETHUSDT")),
+              )
+              opening = Decimal("100")
+              minimum_entry = minimums["USDT"]
+              for assets, symbols in examples:
+                  route = "->".join(assets)
+                  age_ms = time.time_ns() // 1_000_000 - received_ms
+                  if not 0 <= age_ms <= 5000:
+                      print(f"Virtual wallet {route}: held=STALE_ORDERBOOK age_ms={age_ms}")
+                      continue
+                  cycle = ArbitrageCycle(tuple(
+                      ConversionEdge(source, target, symbol)
+                      for source, target, symbol in zip(assets[:-1], assets[1:], symbols, strict=True)
+                  ))
+                  sizing_start_ns = time.perf_counter_ns()
+                  sized = size_route(cycle, minimum_entry, opening, markets, books, rules)
+                  sizing_ns = time.perf_counter_ns() - sizing_start_ns
+                  upper_bound = top_of_book_product(cycle, markets, books)
+                  if sized is None:
+                      print(f"Virtual sizing {route}: no_positive_size_found budget={opening} "
+                            f"min_entry={minimum_entry} top_product={upper_bound} age_ms={age_ms}")
+                  else:
+                      assert minimum_entry <= sized.best_amount <= sized.capacity <= opening
+                      print(f"Virtual sizing {route}: budget={opening} min_entry={minimum_entry} "
+                            f"capacity={sized.capacity} best_amount={sized.best_amount} "
+                            f"net={sized.net_profit} top_product={upper_bound} age_ms={age_ms}")
+                      for leg in sized.quote.legs:
+                          print(f"Virtual leg {leg.market}: input={leg.input_amount} {leg.input_asset} "
+                                f"fee={leg.fee_amount} {leg.output_asset} net_output={leg.net_output} "
+                                f"{leg.output_asset} levels={leg.levels_consumed}")
+
+                  ledger = PaperLedger({"USDT": opening}, {"USDT": Decimal(0)}, [])
+                  hunter_start_ns = time.perf_counter_ns()
+                  plan = hunt_opportunities(
+                      {symbol: markets[symbol] for symbol in symbols},
+                      {symbol: books[symbol] for symbol in (*symbols, "USDTIRT") if symbol in books},
+                      {symbol: rules[symbol] for symbol in symbols},
+                      capital={"USDT": opening},
+                      min_entry={"USDT": minimum_entry},
+                      now_ms=time.time_ns() // 1_000_000,
+                      max_book_age_ms=5000,
+                  )
+                  hunter_ns = time.perf_counter_ns() - hunter_start_ns
+                  print(f"Virtual timing {route}: sizing_ms={sizing_ns / 1e6:.3f} "
+                        f"hunter_ms={hunter_ns / 1e6:.3f} book_age_at_start_ms={age_ms}")
+                  selected = tuple(candidate for candidate in plan.routes if candidate.route_id == cycle.route_id)
+                  reasons = sorted({
+                      rejection.code for rejection in plan.discovery.rejections
+                      if rejection.route_id == cycle.route_id
+                  })
+                  assert all(candidate.net_profit > 0 for candidate in selected)
+                  assert all(minimum_entry <= candidate.best_amount <= opening for candidate in selected)
+                  ledger.apply_plan(selected, ts=received_ms)
+                  expected = sum((candidate.net_profit for candidate in selected), Decimal(0))
+                  assert ledger.balance("USDT") == opening + expected
+                  assert ledger.realized("USDT") == expected
+                  assert len(ledger.trades) == len(selected)
+                  print(f"Virtual ledger {route}: selected={len(selected)} reasons={reasons} "
+                        f"closing={ledger.balance('USDT')} realized={ledger.realized('USDT')} "
+                        f"trades={len(ledger.trades)}")
+
+          def options():
+              with urlopen("https://apiv2.nobitex.ir/v2/options", timeout=10) as response:
+                  raw = response.read()
+              data = json.loads(raw)
+              assert data.get("status") == "ok", "options response was not ok"
+              options = data["nobitex"]
+              print(f"Options evidence: observed_at={datetime.now(UTC).isoformat()} sha256={hashlib.sha256(raw).hexdigest()}")
+              for symbol in ("SOLUSDT", "SOLIRT", "USDTIRT", "BTCUSDT", "BTCIRT", "ETHIRT", "ETHUSDT"):
+                  price = options.get("pricePrecisions", {}).get(symbol)
+                  amount = options.get("amountPrecisions", {}).get(symbol)
+                  print(f"Options market {symbol}: pricePrecision={price}, amountPrecision={amount}")
+              minimums = options.get("minOrders", {})
+              fees = options.get("tradingFees", {})
+              print(f"Options minimums: rls={minimums.get('rls')}, usdt={minimums.get('usdt')}")
+              print(f"Options base taker: rls={(fees.get('takerFees') or [None])[0]}, "
+                    f"usdt={(fees.get('takerFeesTether') or [None])[0]}")
+
+          def websocket():
+              channel = PREFIX + "BTCUSDT"
+              conn = WsConnection.connect(DEFAULT_URL, timeout=10)
+              try:
+                  conn.send_text(json.dumps({"id": 1, "connect": {}}))
+                  conn.send_text(json.dumps({"id": 2, "subscribe": {"channel": channel}}))
+                  deadline = time.monotonic() + 30
+                  while time.monotonic() < deadline:
+                      kind, frame = conn.recv_message()
+                      if kind == "close":
+                          raise RuntimeError("WebSocket closed before a valid book")
+                      for line in frame.splitlines():
+                          if line.strip() == "{}":
+                              conn.send_text("{}")
+                              continue
+                          publication = parse_publication(line)
+                          if publication and publication[0] == channel:
+                              books = books_from_all_payload(
+                                  {"BTCUSDT": publication[1]}, time.time_ns() // 1_000_000
+                              )
+                              if books:
+                                  print("WebSocket: valid BTCUSDT publication")
+                                  return
+                  raise RuntimeError("WebSocket timed out before a valid book")
+              finally:
+                  conn.close_quietly()
+
+          def isolated_paper_service():
+              with TemporaryDirectory() as state:
+                  config = MvpConfig(
+                      state_dir=Path(state), base_url="https://apiv2.nobitex.ir",
+                      dashboard_token="isolated-probe", feed_mode="rest",
+                  )
+                  service = LunaService(config, rules={})
+                  try:
+                      httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(config))
+                      thread = Thread(target=httpd.serve_forever, daemon=True)
+                      thread.start()
+                      try:
+                          base = f"http://127.0.0.1:{httpd.server_port}"
+                          with urlopen(base + "/healthz", timeout=5) as response:
+                              assert response.read() == b"ok"
+                          snapshots = []
+                          for _ in range(2):
+                              status = service.poll()
+                              assert status["status"] == "running", status["last_error"]
+                              snapshots.append(status["last_snapshot"]["received_ms"])
+                              assert status["execution_blocked_reason"].startswith("NO_VERIFIED_MARKET_RULES")
+                              assert status["trades_total"] == 0
+                              with urlopen(base + "/readyz", timeout=5) as response:
+                                  assert response.read() == b"ready"
+                          assert snapshots[0] < snapshots[1]
+                          request = Request(base + "/api/trades", headers={"Authorization": "Bearer isolated-probe"})
+                          with urlopen(request, timeout=5) as response:
+                              assert json.load(response) == {"paper_only": True, "trades": []}
+                          print(f"Isolated paper service: snapshots={snapshots}; ready=2; trades=0; rules_gate=closed")
+                      finally:
+                          httpd.shutdown()
+                          thread.join()
+                          httpd.server_close()
+                  finally:
+                      service.close()
+
+          failed = False
+          for probe in (rest, options, websocket, isolated_paper_service):
+              try:
+                  probe()
+              except Exception as exc:
+                  print(f"{probe.__name__}: {type(exc).__name__}: {exc}")
+                  failed = True
+          raise SystemExit(int(failed))
+          PY
+  capture:
+    name: Public capture (${{ matrix.seconds }} seconds)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        seconds: [30, 1800]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record and validate public books
+        env:
+          CAPTURE_SECONDS: ${{ matrix.seconds }}
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import platform
+          import time
+          from collections import Counter
+          from concurrent.futures import ThreadPoolExecutor
+          from pathlib import Path
+          from urllib.request import urlopen
+
+          from luna.mvp.ws_feed import CHUNK, PREFIX, parse_publication
+          from luna.orderbook import books_from_all_payload
+          from tools.nobitex_ws_recorder.recorder import RecorderConfig, run
+
+          output = Path("nexus-capture")
+          output.mkdir()
+          with urlopen("https://apiv2.nobitex.ir/v3/orderbook/all", timeout=10) as response:
+              raw_inventory = response.read()
+          (output / "inventory.json").write_bytes(raw_inventory)
+          inventory = json.loads(raw_inventory)
+          assert inventory.get("status") == "ok", "REST inventory failed"
+          symbols = sorted(symbol for symbol, data in inventory.items() if isinstance(data, dict))
+          assert symbols, "REST returned no market entries"
+          channels = [PREFIX + symbol for symbol in symbols]
+          seconds = int(os.environ["CAPTURE_SECONDS"])
+          started = time.monotonic()
+          configs = [
+              RecorderConfig(channels=channels[offset:offset + CHUNK], out_dir=output, duration_s=seconds)
+              for offset in range(0, len(channels), CHUNK)
+          ]
+          with ThreadPoolExecutor(max_workers=len(configs)) as executor:
+              results = list(executor.map(run, configs))
+          files = [
+              (filename, dict(enumerate(config.channels, start=2)), set(config.channels))
+              for config, stats in zip(configs, results, strict=True)
+              for filename in stats.files
+          ]
+          elapsed = time.monotonic() - started
+
+          events = Counter()
+          coverage = Counter(dict.fromkeys(symbols, 0))
+          invalid = Counter()
+          replies = Counter()
+          first_book_ms = last_book_ms = None
+          for filename, subscriptions, subscribed in files:
+              with Path(filename).open() as stream:
+                  for line in stream:
+                      record = json.loads(line)
+                      events[record["event"]] += 1
+                      for part in record.get("raw", "").splitlines():
+                          publication = parse_publication(part)
+                          if publication and publication[0] in subscribed:
+                              symbol = publication[0][len(PREFIX):]
+                              received = record["received_ms"]
+                              if books_from_all_payload({symbol: publication[1]}, received):
+                                  coverage[symbol] += 1
+                                  first_book_ms = min(first_book_ms, received) if first_book_ms is not None else received
+                                  last_book_ms = max(last_book_ms, received) if last_book_ms is not None else received
+                              else:
+                                  invalid[symbol] += 1
+                              continue
+                          try:
+                              reply = json.loads(part)
+                          except json.JSONDecodeError:
+                              continue
+                          if isinstance(reply, dict) and isinstance(reply.get("id"), int):
+                              channel = subscriptions.get(reply["id"])
+                              if channel is not None:
+                                  outcome = "error" if "error" in reply else "ack" if "subscribe" in reply else "other"
+                                  replies[f"{channel}:{outcome}"] += 1
+          hashes = {}
+          for file in sorted(output.iterdir()):
+              with file.open("rb") as stream:
+                  hashes[file.name] = hashlib.file_digest(stream, "sha256").hexdigest()
+          manifest = {
+              "collector_commit": os.environ["GITHUB_SHA"],
+              "python": platform.python_version(),
+              "requested_seconds": seconds,
+              "elapsed_seconds": round(elapsed, 2),
+              "inventory_markets": len(symbols),
+              "shard_sizes": [len(config.channels) for config in configs],
+              "subscribed_symbols": symbols,
+              "valid_books": dict(coverage),
+              "invalid_books": dict(invalid),
+              "first_book_ms": first_book_ms,
+              "last_book_ms": last_book_ms,
+              "events": dict(events),
+              "reconnects": sum(stats.reconnects for stats in results),
+              "subscription_responses": dict(replies),
+              "sha256": hashes,
+          }
+          report = json.dumps(manifest, indent=2, sort_keys=True)
+          (output / "manifest.json").write_text(report + "\n")
+          acknowledged = sum(bool(replies[f"{channel}:ack"]) for channel in channels)
+          observed = sum(count > 0 for count in coverage.values())
+          print(f"Markets: {len(symbols)}; acknowledged: {acknowledged}; valid WS coverage: {observed}")
+          print(f"Valid updates: {sum(coverage.values())}; elapsed: {elapsed:.2f}s; reconnects: {manifest['reconnects']}")
+          print(f"Reference coverage: {{BTCIRT: {coverage['BTCIRT']}, BTCUSDT: {coverage['BTCUSDT']}, USDTIRT: {coverage['USDTIRT']}}}")
+          assert elapsed >= seconds, "capture ended early"
+          assert not events["reconnect_budget_exhausted"], "reconnect budget exhausted"
+          assert observed, "no valid WebSocket books received"
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nexus-public-capture-${{ matrix.seconds }}s
+          path: nexus-capture/
+          retention-days: 7

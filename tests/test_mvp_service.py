@@ -5,6 +5,7 @@ import json
 import urllib.error
 from dataclasses import replace
 from decimal import Decimal as D
+from shutil import copytree
 
 import pytest
 
@@ -268,16 +269,17 @@ def test_consumed_market_frees_when_its_book_changes(tmp_path, monkeypatch):
 
 
 def test_trade_size_is_capped_below_full_balance(tmp_path, monkeypatch):
-    """Sizing cap: the hunter receives at most max_trade_irt, never the whole balance."""
+    """The hunter receives independent per-trade caps and wallet budgets."""
     seen = {}
     def fake_hunt(markets, books, constraints, feed_gate, *, now_ms, capital, min_entry, recorder=None, **kw):
-        seen.update(capital)
+        seen.update(capital=capital, trade_caps=kw['max_trade_by_origin'])
         feed_gate.admit(markets, books, now_ms)
         return HuntReport(now_ms, (), {}, {})
     monkeypatch.setattr(svc_mod, "run_paper_hunt", fake_hunt)
     svc = LunaService(_cfg(tmp_path, max_trade_irt=D("10000000"), max_trade_usdt=D("10")))
     svc.step(_payload(), 1_000_000)
-    assert seen["IRT"] == D("10000000") and seen["USDT"] == D("10")
+    assert seen["capital"] == {origin: svc.ledger.balance(origin) for origin in ("IRT", "USDT")}
+    assert seen["trade_caps"] == {"IRT": D("10000000"), "USDT": D("10")}
     svc.close()
 
 
@@ -334,20 +336,30 @@ def test_daily_loss_counts_losses_already_planned_in_the_same_snapshot(tmp_path,
     svc.close()
 
 
-def test_restart_does_not_rebook_a_route_on_unchanged_books(tmp_path, monkeypatch):
-    cfg = _cfg(tmp_path)
+@pytest.mark.parametrize("restore_backup", [False, True], ids=["restart", "restored-copy"])
+def test_restart_does_not_rebook_a_route_on_unchanged_books(tmp_path, monkeypatch, restore_backup):
+    cfg = _cfg(tmp_path / "original")
     svc = LunaService(cfg)
     _warm(svc)
     _force_routes(monkeypatch, [_route()])
     svc.step(_payload(), 2_000_000)
     assert len(svc.ledger.trades) == 1
     svc.close()
-    restarted = LunaService(cfg)  # same state directory, same books
+    restart_cfg = cfg
+    if restore_backup:
+        original_files = {path: path.read_bytes() for path in (cfg.ledger_path, cfg.dedupe_path)}
+        restored_dir = tmp_path / "restored"
+        copytree(cfg.state_dir, restored_dir)
+        restart_cfg = replace(cfg, state_dir=restored_dir)
+
+    restarted = LunaService(restart_cfg)
     doc = restarted.step(_payload(), 3_000_000)
     rules = {d["rule"] for d in doc["last_snapshot"]["decisions"]}
     assert rules == {"UNCHANGED_BOOK"}
     assert len(restarted.ledger.trades) == 1
     restarted.close()
+    if restore_backup:
+        assert all(path.read_bytes() == contents for path, contents in original_files.items())
 
 
 def test_books_too_old_at_decision_time_are_not_applied(tmp_path, monkeypatch):
@@ -449,16 +461,32 @@ def test_ledger_trades_must_reconcile_with_realized_pnl(tmp_path, monkeypatch):
         LunaService(cfg, clock_ms=lambda: 2_000_000)
 
 
-def test_restart_refused_when_trades_exist_but_dedupe_state_is_missing(tmp_path, monkeypatch):
-    cfg = _cfg(tmp_path)
+@pytest.mark.parametrize("damage, error", [
+    ("missing", "dedupe state missing"),
+    ("corrupt", "dedupe state unreadable"),
+])
+def test_restore_refused_when_trades_exist_but_dedupe_is_unusable(tmp_path, monkeypatch, damage, error):
+    cfg = _cfg(tmp_path / "original")
     svc = LunaService(cfg, clock_ms=lambda: 2_000_000)
     _warm(svc)
     _force_routes(monkeypatch, [_route()])
     svc.step(_payload(), 2_000_000)
+    assert len(svc.ledger.trades) == 1
     svc.close()
-    cfg.dedupe_path.unlink()
-    with pytest.raises(RuntimeError, match="dedupe state missing"):
-        LunaService(cfg, clock_ms=lambda: 2_000_000)
+    original_dedupe = cfg.dedupe_path.read_bytes()
+    restored_cfg = replace(cfg, state_dir=tmp_path / "restored")
+    copytree(cfg.state_dir, restored_cfg.state_dir)
+    ledger_before = restored_cfg.ledger_path.read_bytes()
+    if damage == "missing":
+        restored_cfg.dedupe_path.unlink()
+    else:
+        restored_cfg.dedupe_path.write_text("{", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match=error):
+        LunaService(restored_cfg, clock_ms=lambda: 2_000_000)
+
+    assert cfg.dedupe_path.read_bytes() == original_dedupe
+    assert cfg.ledger_path.read_bytes() == restored_cfg.ledger_path.read_bytes() == ledger_before
 
 
 def test_balance_below_min_entry_is_idle_not_a_crash(tmp_path, monkeypatch):
@@ -488,6 +516,27 @@ def test_replay_uses_each_record_time_as_the_clock(tmp_path, monkeypatch):
     assert "STALE_AT_DECISION" not in rules
     assert "ALLOWED" in rules
     svc.close()
+
+
+def test_replay_preserves_per_book_receive_times(tmp_path, monkeypatch):
+    svc = LunaService(_cfg(tmp_path), clock_ms=lambda: 10**13)
+    _force_routes(monkeypatch, [_route()])
+    now = 2_000_000
+    timestamps = {"BTCIRT": now, "BTCUSDT": now - 5_001, "USDTIRT": now}
+    record = {"received_ms": now, "payload": _payload(), "book_received_ms": timestamps}
+    try:
+        doc, = svc.replay([record])
+        decision, = doc["last_snapshot"]["decisions"]
+        assert (decision["rule"], decision["symbol"], decision["book_age_ms"]) == (
+            "STALE_AT_DECISION", "BTCUSDT", 5_001,
+        )
+        assert svc.ledger.trades == []
+        with pytest.raises(ValueError, match="cover every parsed book"):
+            list(svc.replay([{**record, "book_received_ms": {"USDTIRT": now}}]))
+        with pytest.raises(ValueError, match="at or before the snapshot"):
+            list(svc.replay([{**record, "book_received_ms": {**timestamps, "USDTIRT": now + 1}}]))
+    finally:
+        svc.close()
 
 
 def test_ws_uses_rest_snapshot_when_fresh_reference_market_is_missing(tmp_path):
@@ -627,3 +676,81 @@ def test_min_edge_ratio_out_of_range_is_refused(tmp_path):
     from luna.mvp.config import ConfigError
     with _p.raises(ConfigError):
         _cfg(tmp_path, min_edge_ratio=D("1"))
+
+
+def test_replay_matches_direct_paper_steps_for_repeated_opportunities(tmp_path):
+    symbols = ("BTCIRT", "BTCUSDT", "USDTIRT")
+    rules_path = tmp_path / "market-rules.json"
+    rules_path.write_text(json.dumps({"markets": [
+        {
+            "symbol": symbol,
+            "tick_size": "1",
+            "step_size": "0.000001",
+            "min_quantity": "0.000001",
+            "min_notional": "1",
+            "source": "synthetic parity fixture",
+            "verification": dict.fromkeys(
+                ("tick_size", "step_size", "min_quantity", "min_notional"), "VERIFIED"
+            ),
+        }
+        for symbol in symbols
+    ]}), encoding="utf-8")
+
+    def snapshot(extra):
+        payload = _payload()
+        payload["USDTIRT"]["bids"][0][0] = "101000"
+        payload["USDTIRT"]["asks"][0][0] = "101100"
+        payload["USDTIRT"]["bids"][0][1] = "1000"
+        payload["USDTIRT"]["asks"][0][1] = "1000"
+        for symbol in symbols:
+            for side in ("bids", "asks"):
+                quantity = D(payload[symbol][side][0][1])
+                payload[symbol][side][0][1] = str(quantity + extra)
+        return payload
+
+    records = [
+        {"received_ms": 1_000_000 + i * 1000, "payload": snapshot(D("0") if i < 6 else D("0.01"))}
+        for i in range(8)
+    ]
+    now = [0]
+    direct = LunaService(_cfg(tmp_path / "direct", market_rules_path=rules_path), clock_ms=lambda: now[0])
+    replay = LunaService(_cfg(tmp_path / "replay", market_rules_path=rules_path), clock_ms=lambda: 10**13)
+    try:
+        direct_docs = []
+        for record in records:
+            now[0] = record["received_ms"]
+            direct_docs.append(direct.step(record["payload"], now[0]))
+        replay_docs = list(replay.replay(records))
+
+        assert [doc["last_snapshot"] for doc in direct_docs] == [doc["last_snapshot"] for doc in replay_docs]
+        assert [doc["balances"] for doc in direct_docs] == [doc["balances"] for doc in replay_docs]
+        assert [doc["realized"] for doc in direct_docs] == [doc["realized"] for doc in replay_docs]
+        assert direct.ledger.trades == replay.ledger.trades
+        assert direct.cfg.ledger_path.read_bytes() == replay.cfg.ledger_path.read_bytes()
+        assert direct.cfg.dedupe_path.read_bytes() == replay.cfg.dedupe_path.read_bytes()
+        assert len(replay.ledger.trades) == 2
+        assert replay.ledger.trades[0]["route_id"] == replay.ledger.trades[1]["route_id"]
+        assert replay.ledger.trades[0]["ts"] < records[6]["received_ms"] == replay.ledger.trades[1]["ts"]
+    finally:
+        direct.close()
+        replay.close()
+
+    resumed_records = [
+        {"received_ms": records[-1]["received_ms"] + i * 1000, "payload": records[-1]["payload"]}
+        for i in range(1, 5)
+    ]
+    resumed_direct = LunaService(direct.cfg, clock_ms=lambda: now[0])
+    resumed_replay = LunaService(replay.cfg, clock_ms=lambda: 10**13)
+    try:
+        direct_docs = []
+        for record in resumed_records:
+            now[0] = record["received_ms"]
+            direct_docs.append(resumed_direct.step(record["payload"], now[0]))
+        replay_docs = list(resumed_replay.replay(resumed_records))
+        assert [doc["last_snapshot"] for doc in direct_docs] == [doc["last_snapshot"] for doc in replay_docs]
+        assert resumed_direct.ledger.trades == resumed_replay.ledger.trades == direct.ledger.trades
+        assert resumed_direct.cfg.ledger_path.read_bytes() == resumed_replay.cfg.ledger_path.read_bytes()
+        assert resumed_direct.cfg.dedupe_path.read_bytes() == resumed_replay.cfg.dedupe_path.read_bytes()
+    finally:
+        resumed_direct.close()
+        resumed_replay.close()

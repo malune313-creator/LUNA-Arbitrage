@@ -1,4 +1,4 @@
-"""Two-hub market policy: only markets that touch a hub asset are permitted.
+"""Market policy with optional cross pairs between intermediate assets.
 
 Pure predicate and filter. Wired into discovery (`discover` applies it before building edges).
 """
@@ -31,19 +31,19 @@ def is_multiplier_denominated(symbol: str) -> bool:
     return symbol.startswith(MULTIPLIER_PREFIXES)
 
 
-def is_permitted_market(market: MarketSpec, hubs: Collection[str] = DEFAULT_HUBS) -> bool:
+def is_permitted_market(market: MarketSpec, hubs: Collection[str] = DEFAULT_HUBS, *, allow_cross_pairs: bool = False) -> bool:
     """A market is permitted when at least one side is a hub asset.
 
-    Hub/hub (IRT/USDT) is permitted. Intermediate/intermediate (e.g. BTC/BNB) is not.
+    Hub/hub (IRT/USDT) is permitted. Intermediate pairs require allow_cross_pairs.
     """
     if not hubs:
         raise ValueError("hub set must not be empty")
-    return market.base_asset in hubs or market.quote_asset in hubs
+    return allow_cross_pairs or market.base_asset in hubs or market.quote_asset in hubs
 
 
-def apply_market_policy(markets: Iterable[MarketSpec], hubs: Collection[str] = DEFAULT_HUBS) -> PolicyResult:
+def apply_market_policy(markets: Iterable[MarketSpec], hubs: Collection[str] = DEFAULT_HUBS, *, allow_cross_pairs: bool = False) -> PolicyResult:
     permitted: list[MarketSpec] = []
     rejected: list[MarketSpec] = []
     for market in markets:
-        (permitted if is_permitted_market(market, hubs) else rejected).append(market)
+        (permitted if is_permitted_market(market, hubs, allow_cross_pairs=allow_cross_pairs) else rejected).append(market)
     return PolicyResult(tuple(permitted), tuple(rejected))

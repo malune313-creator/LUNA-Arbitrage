@@ -118,3 +118,33 @@ def test_config_requires_token_off_loopback(tmp_path):
         MvpConfig(state_dir=tmp_path, base_url="https://example.invalid", dashboard_host="0.0.0.0")
     MvpConfig(state_dir=tmp_path, base_url="https://example.invalid", dashboard_host="0.0.0.0",
               dashboard_token="x")
+
+
+def test_dashboard_tracks_paper_service_snapshots_and_closed_rules_gate(server):
+    from luna.mvp.service import LunaService
+    from test_mvp_service import _payload
+
+    srv, cfg = server
+    with urllib.request.urlopen(_url(srv, "/healthz"), timeout=5) as response:
+        assert response.status == 200
+    with pytest.raises(urllib.error.HTTPError) as error:
+        urllib.request.urlopen(_url(srv, "/readyz"), timeout=5)
+    assert error.value.code == 503
+    error.value.close()
+
+    now = int(time.time() * 1000)
+    service = LunaService(cfg, clock_ms=lambda: now)
+    try:
+        for received_ms in (now - 1000, now):
+            service.step(_payload(), received_ms)
+            with urllib.request.urlopen(_url(srv, "/readyz"), timeout=5) as response:
+                assert response.read() == b"ready"
+            with urllib.request.urlopen(_request(srv, "/api/status"), timeout=5) as response:
+                status = json.load(response)
+            assert status["last_snapshot"]["received_ms"] == received_ms
+            assert status["paper_only"] is True
+            assert status["execution_blocked_reason"].startswith("NO_VERIFIED_MARKET_RULES")
+        with urllib.request.urlopen(_request(srv, "/api/trades"), timeout=5) as response:
+            assert json.load(response) == {"paper_only": True, "trades": []}
+    finally:
+        service.close()

@@ -1,6 +1,8 @@
 import json
 from decimal import Decimal as D
 
+from luna.cycles import find_cycles
+from luna.graph_builder import build_conversion_edges
 from luna.market_constraints import MarketConstraints
 from luna.mvp.feed import markets_for
 from luna.mvp.rules import load_verified_rules
@@ -81,3 +83,32 @@ def test_market_without_a_source_is_excluded(tmp_path):
                              "min_quantity": "OPERATOR_CONFIRMED", "min_notional": "OFFICIAL_DOCUMENTED"}}
     (tmp_path / "s3.json").write_text(json.dumps({"markets": [item]}), encoding="utf-8")
     assert load_verified_rules(tmp_path / "s3.json") == {}
+
+
+def test_reference_cycle_requires_activated_rules_with_evidence_for_every_market(tmp_path):
+    path = _doc(tmp_path / "r.json")
+    fixture, = json.loads(path.read_text(encoding="utf-8"))["markets"]
+    symbols = ("BTCUSDT", "BTCIRT", "USDTIRT")
+    rows = [
+        {**fixture, "symbol": symbol, "verification": {
+            **fixture["verification"], "min_quantity": "VALUE_BASED_MINIMUM",
+        }}
+        for symbol in symbols
+    ]
+    doc = {"markets": rows}
+    books = {symbol: _book(symbol) for symbol in symbols}
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    assert load_verified_rules(path) == {}
+
+    doc["owner_activation"] = {"approved_by": "test fixture", "approved_on": "2026-12-01"}
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    markets, _ = markets_for(books, D("0.0025"), D("0.0013"), load_verified_rules(path))
+    assert set(markets) == set(symbols)
+    cycles = find_cycles(build_conversion_edges(markets.values()), min_legs=3, max_legs=3, starts={"USDT"})
+    assert any(tuple(edge.market for edge in route.edges) == symbols for route in cycles)
+
+    rows[2] = {**rows[2], "source": ""}
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    markets, _ = markets_for(books, D("0.0025"), D("0.0013"), load_verified_rules(path))
+    assert set(markets) == {"BTCUSDT", "BTCIRT"}
+    assert not find_cycles(build_conversion_edges(markets.values()), min_legs=3, max_legs=3, starts={"USDT"})

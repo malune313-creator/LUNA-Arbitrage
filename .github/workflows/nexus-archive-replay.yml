@@ -1,0 +1,39 @@
+name: NEXUS archived reference replay
+on:
+  pull_request:
+    paths:
+      - .github/workflows/nexus-archive-replay.yml
+      - tools/replay_reference_archive.py
+      - tests/test_replay_reference_archive.py
+      - src/luna/mvp/ws_feed.py
+      - src/luna/orderbook.py
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify the replay command with a synthetic archive
+        run: |
+          python -m pip install -e '.[test]'
+          python -m pytest -q tests/test_replay_reference_archive.py
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46545905381
+          name: nexus-public-capture-1800s
+          path: capture
+      - name: Replay reference book availability
+        env:
+          PYTHONPATH: src
+        run: python tools/replay_reference_archive.py capture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-reference-coverage
+          path: archive-reference-coverage.json
