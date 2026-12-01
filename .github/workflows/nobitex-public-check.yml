@@ -110,7 +110,9 @@ jobs:
                       ConversionEdge(source, target, symbol)
                       for source, target, symbol in zip(assets[:-1], assets[1:], symbols, strict=True)
                   ))
+                  sizing_start_ns = time.perf_counter_ns()
                   sized = size_route(cycle, minimum_entry, opening, markets, books, rules)
+                  sizing_ns = time.perf_counter_ns() - sizing_start_ns
                   upper_bound = top_of_book_product(cycle, markets, books)
                   if sized is None:
                       print(f"Virtual sizing {route}: no_positive_size_found budget={opening} "
@@ -126,6 +128,7 @@ jobs:
                                 f"{leg.output_asset} levels={leg.levels_consumed}")
 
                   ledger = PaperLedger({"USDT": opening}, {"USDT": Decimal(0)}, [])
+                  hunter_start_ns = time.perf_counter_ns()
                   plan = hunt_opportunities(
                       {symbol: markets[symbol] for symbol in symbols},
                       {symbol: books[symbol] for symbol in (*symbols, "USDTIRT") if symbol in books},
@@ -135,6 +138,9 @@ jobs:
                       now_ms=time.time_ns() // 1_000_000,
                       max_book_age_ms=5000,
                   )
+                  hunter_ns = time.perf_counter_ns() - hunter_start_ns
+                  print(f"Virtual timing {route}: sizing_ms={sizing_ns / 1e6:.3f} "
+                        f"hunter_ms={hunter_ns / 1e6:.3f} book_age_at_start_ms={age_ms}")
                   selected = tuple(candidate for candidate in plan.routes if candidate.route_id == cycle.route_id)
                   reasons = sorted({
                       rejection.code for rejection in plan.discovery.rejections
