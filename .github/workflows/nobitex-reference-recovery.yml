@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
-      - name: Compare reference coverage at a five-second receive age
+      - name: Compare reference coverage at four receive-age windows
         run: |
           PYTHONPATH=src python - <<'PY'
           import json
@@ -25,7 +25,9 @@ jobs:
 
           symbols = {"BTCIRT", "BTCUSDT", "USDTIRT"}
           reference = "USDTIRT"
-          age_ms = 5000
+          age_ms = 5000  # keep the existing REST retrieval policy fixed
+          windows_ms = (2000, 3000, 5000, 8000)
+          coverage = {window: Counter(ws_complete=0, hybrid_complete=0) for window in windows_ms}
 
           def clock_ms():
               return time.monotonic_ns() // 1_000_000
@@ -58,29 +60,27 @@ jobs:
                           counts["rest_errors"] += 1
                           print(f"REST recovery error: {type(exc).__name__}: {exc}")
                   now_ms = clock_ms()
-                  ws = store.fresh(now_ms, age_ms)
-                  hybrid = dict(ws)
-                  if reference not in hybrid and rest_book is not None:
-                      if 0 <= now_ms - rest_book.received_timestamp_ms <= age_ms:
-                          hybrid[reference] = rest_book
-                  counts["ws_complete"] += symbols <= ws.keys()
-                  counts["hybrid_complete"] += symbols <= hybrid.keys()
-                  samples.append({
-                      "ws_age_ms": {symbol: now_ms - book.received_timestamp_ms for symbol, book in ws.items()},
-                      "hybrid_reference_age_ms": (
-                          now_ms - hybrid[reference].received_timestamp_ms if reference in hybrid else None
-                      ),
-                      "hybrid_reference_source": (
-                          "ws" if reference in ws else "rest" if reference in hybrid else None
-                      ),
-                  })
+                  ws = store.fresh(now_ms, max(windows_ms))
+                  ws_ages = {symbol: now_ms - book.received_timestamp_ms for symbol, book in ws.items()}
+                  rest_age = None if rest_book is None else now_ms - rest_book.received_timestamp_ms
+                  outcomes = {}
+                  for window_ms in windows_ms:
+                      fresh = {symbol for symbol, age in ws_ages.items() if 0 <= age <= window_ms}
+                      ws_complete = symbols <= fresh
+                      can_recover = rest_age is not None and 0 <= rest_age <= window_ms
+                      hybrid_complete = ws_complete or (can_recover and symbols - fresh == {reference})
+                      coverage[window_ms]["ws_complete"] += ws_complete
+                      coverage[window_ms]["hybrid_complete"] += hybrid_complete
+                      outcomes[window_ms] = {"ws_complete": ws_complete, "hybrid_complete": hybrid_complete}
+                  samples.append({"ws_age_ms": ws_ages, "rest_reference_age_ms": rest_age, "coverage": outcomes})
           finally:
               feed.stop()
           report = {
               "sample_count": len(samples),
               "max_local_receive_age_ms": age_ms,
-              "ws_complete": counts["ws_complete"],
-              "hybrid_complete": counts["hybrid_complete"],
+              "ws_complete": coverage[age_ms]["ws_complete"],
+              "hybrid_complete": coverage[age_ms]["hybrid_complete"],
+              "coverage_by_window_ms": coverage,
               "rest_requests": counts["rest_requests"],
               "rest_valid": counts["rest_valid"],
               "rest_errors": counts["rest_errors"],
@@ -88,7 +88,7 @@ jobs:
           }
           Path("reference-coverage.json").write_text(json.dumps(report, indent=2) + "\n")
           print({k: v for k, v in report.items() if k != "samples"})
-          assert counts["ws_complete"] or counts["rest_valid"], "no valid reference book from either feed"
+          assert coverage[age_ms]["ws_complete"] or counts["rest_valid"], "no valid reference book from either feed"
           PY
       - uses: actions/upload-artifact@v4
         if: always()
