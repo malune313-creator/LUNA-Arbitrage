@@ -39,9 +39,17 @@ python tools/full_run/run_all.py --skip-tests --rules "$LUNA_MARKET_RULES_PATH" 
   --cycle 'IRT>ETH@ETHIRT|ETH>USDT@ETHUSDT|USDT>BTC@BTCUSDT|BTC>IRT@BTCIRT'
 ```
 
-The example is the four-leg synthetic rehearsal route. Substitute the route selected for the session. In the generated `report.json`, retain the rules SHA-256, ordered leg markets, reference book and any `missing_rule_symbols` or `rejected_rule_symbols`. A blocked cycle returns exit code 1. Include the reference book in coverage even when it is outside the route. Record dated rule and fee evidence and measure market coverage during the acceptance session.
+The example is the four-leg synthetic rehearsal route. Substitute the route selected for the session. In the generated `report.json`, retain the rules SHA-256, ordered leg markets, reference book and any `missing_rule_symbols` or `rejected_rule_symbols`. Each rejected symbol has row numbers and field-level issues under `rejected_rule_details`. A blocked cycle returns exit code 1. Include the reference book in coverage even when it is outside the route. Record dated rule and fee evidence and measure market coverage during the acceptance session.
 
-Running the example against the repository's [candidate rules file](../../artifacts/nobitex/market_rules_candidate_2026-11-24.json) returned `ETHUSDT` missing and `BTCIRT`, `BTCUSDT` and `ETHIRT` rejected.
+Running the example against the repository's [candidate rules file](../../artifacts/nobitex/market_rules_candidate_2026-11-24.json) returned these blockers.
+
+| Markets | Evidence still needed |
+| --- | --- |
+| ETHUSDT | A rules row with verified values and a dated source |
+| BTCIRT, BTCUSDT, ETHIRT | Written source, verified tick size, quantity step and supported minimum quantity. The numeric values for those three fields are empty in the candidate rows. |
+| ETHIRT | Verification for minimum order value |
+
+The same runtime checks also explain when a value-based minimum needs owner activation or a derived minimum is disabled. The preflight report records the gate state.
 
 ## Measure REST recording coverage
 

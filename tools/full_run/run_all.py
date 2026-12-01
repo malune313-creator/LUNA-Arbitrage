@@ -107,7 +107,8 @@ def stage_rules(rules_path: Path | None, route_id: str | None = None) -> dict:
             raise ValueError("expected an object with a markets array")
     except (OSError, ValueError) as exc:
         return {**result, "passed": False, "error": str(exc)}
-    loaded = parse_verified_rules(doc)
+    rule_issues: dict[str, list[dict]] = {}
+    loaded = parse_verified_rules(doc, rejected_rows=rule_issues if route_id is not None else None)
     result.update(
         passed=True, rules_sha256=hashlib.sha256(raw).hexdigest(),
         owner_activation_present=owner_activation_present(doc), markets_in_file=len(doc["markets"]),
@@ -131,6 +132,7 @@ def stage_rules(rules_path: Path | None, route_id: str | None = None) -> dict:
         "markets_in_leg_order": [edge.market for edge in cycle.edges],
         "missing_rule_symbols": sorted(missing),
         "rejected_rule_symbols": sorted(rejected),
+        "rejected_rule_details": {symbol: rule_issues[symbol] for symbol in sorted(rejected)},
         "reference_book": REF_HUB,
     }
 
@@ -189,6 +191,12 @@ def main(argv: list[str] | None = None) -> int:
             lines.append(f"  - Missing rules: {', '.join(s['missing_rule_symbols'])}")
         if s.get("rejected_rule_symbols"):
             lines.append(f"  - Rejected rules: {', '.join(s['rejected_rule_symbols'])}")
+            for symbol, rows in s["rejected_rule_details"].items():
+                for row in rows:
+                    summary = " / ".join(
+                        f"{reason} ({', '.join(fields)})" for reason, fields in row["issues"].items()
+                    )
+                    lines.append(f"    - {symbol}, row {row['row']}: {summary}")
         if s.get("cycle_error"):
             lines.append(f"  - Invalid cycle: {s['cycle_error']}")
     lines += ["", "## Gates (OFF or NOT_WIRED unless the owner approves)"]
