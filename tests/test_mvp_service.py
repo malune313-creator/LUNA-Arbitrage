@@ -502,6 +502,32 @@ def test_restart_refused_when_trades_exist_but_dedupe_state_is_missing(tmp_path,
         LunaService(cfg, clock_ms=lambda: 2_000_000)
 
 
+@pytest.mark.parametrize("has_consumed_depth", [False, True])
+def test_legacy_dedupe_without_ledger(tmp_path, has_consumed_depth):
+    cfg = _cfg(tmp_path)
+    cfg.state_dir.mkdir()
+    state = {
+        "last_seen": {},
+        "consumed": {"BTCIRT": "book fingerprint"} if has_consumed_depth else {},
+        "cooldown": {},
+        "level_used": {},
+    }
+    cfg.dedupe_path.write_text(json.dumps(state), encoding="utf-8")
+
+    if has_consumed_depth:
+        with pytest.raises(RuntimeError, match="legacy dedupe state exists without a ledger"):
+            LunaService(cfg)
+    else:
+        svc = LunaService(cfg)
+        try:
+            assert svc.ledger.trades == []
+        finally:
+            svc.close()
+
+    assert json.loads(cfg.dedupe_path.read_text(encoding="utf-8")) == state
+    assert not cfg.ledger_path.exists()
+
+
 def test_balance_below_min_entry_is_idle_not_a_crash(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
     svc = LunaService(cfg, clock_ms=lambda: 2_000_000)
