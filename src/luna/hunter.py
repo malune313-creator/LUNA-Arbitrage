@@ -38,7 +38,7 @@ def hunt_opportunities(
     pool: int = 60,
     now_ms: int | None = None,
     max_book_age_ms: int | None = None,
-    min_legs: int = 4,  # owner decision 2026-11-27: Iranian-market routes are four-leg
+    min_legs: int = 3,
 ) -> HuntPlan:
     if max_per_origin < 1:
         raise ValueError("max_per_origin must be at least 1")
