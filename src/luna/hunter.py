@@ -31,7 +31,8 @@ def hunt_opportunities(
     *,
     capital: Mapping[str, Decimal],
     min_entry: Mapping[str, Decimal],
-    max_per_origin: int = 3,
+    max_per_origin: int = 2,
+    max_trade_by_origin: Mapping[str, Decimal] | None = None,
     max_cross_deviation: Decimal | None = Decimal("0.05"),
     max_spread: Decimal | None = None,
     sizing_points: int = 32,
@@ -47,15 +48,19 @@ def hunt_opportunities(
         raise ValueError("capital must name one or both of the hubs IRT and USDT")
     if set(min_entry) != set(capital):
         raise ValueError("min_entry and capital must name the same origins")
-    for origin in origins:
-        if not (Decimal("0") < min_entry[origin] <= capital[origin]):
-            raise ValueError(f"{origin}: require 0 < min_entry <= capital")
+    trade_caps = capital if max_trade_by_origin is None else max_trade_by_origin
+    if set(trade_caps) != set(capital):
+        raise ValueError("trade caps and capital must name the same origins")
+    size_bounds = {origin: (min_entry[origin], min(capital[origin], trade_caps[origin])) for origin in origins}
+    for origin, (lo, hi) in size_bounds.items():
+        if not (Decimal("0") < lo <= hi):
+            raise ValueError(f"{origin}: require 0 < min_entry <= trade size ceiling")
     config = DiscoveryConfig(
         min_legs=min_legs,
         max_legs=5,
         allow_cross_pairs=True,
         origins=origins,
-        size_bounds={o: (min_entry[o], capital[o]) for o in origins},
+        size_bounds=size_bounds,
         sizing_points=sizing_points,
         max_cross_deviation=max_cross_deviation,
         max_spread=max_spread,
