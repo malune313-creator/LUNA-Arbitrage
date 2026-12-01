@@ -51,14 +51,19 @@ def test_public_shell_and_protected_status_placeholder(server):
         assert b"no-data" in r.read()
 
 
-def test_status_and_trades_served_from_state(server):
+@pytest.mark.parametrize("with_dedupe", [False, True])
+def test_status_and_trades_served_from_state(server, with_dedupe):
     srv, cfg = server
-    (cfg.state_dir / "status.json").write_text('{"status":"running","paper_only":true}', encoding="utf-8")
-    (cfg.state_dir / "ledger.json").write_text('{"trades":[{"ts":1,"origin":"IRT"}]}', encoding="utf-8")
+    cfg.status_path.write_text('{"status":"running","paper_only":true}', encoding="utf-8")
+    trades = [{"ts": 1, "origin": "IRT"}]
+    ledger = {"paper_only": True, "trades": trades}
+    if with_dedupe:
+        ledger["dedupe"] = {"consumed": {"BTCIRT": "book fingerprint"}}
+    cfg.ledger_path.write_text(json.dumps(ledger), encoding="utf-8")
     with urllib.request.urlopen(_request(srv, "/api/status")) as r:
         assert b'"running"' in r.read()
     with urllib.request.urlopen(_request(srv, "/api/trades")) as r:
-        assert b'"origin": "IRT"' in r.read() or b'"origin":"IRT"' in r.read()
+        assert json.load(r) == {"paper_only": True, "trades": trades}
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
