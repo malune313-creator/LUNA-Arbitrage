@@ -6,6 +6,8 @@ from runpy import run_path
 
 import pytest
 
+from luna.mvp.config import MvpConfig
+from luna.mvp.service import LunaService
 from luna.mvp.ws_feed import PREFIX
 
 SCRIPT = Path(__file__).resolve().parents[1] / "tools" / "replay_reference_archive.py"
@@ -31,10 +33,11 @@ def write_stream(capture, session, events):
     return path
 
 
-def test_replay_retires_invalid_and_disconnected_books(tmp_path, monkeypatch):
+def test_replay_retires_invalid_and_disconnected_books(tmp_path, monkeypatch, capsys):
     books = write_stream(tmp_path, "books", [
         publication(1000, "BTCIRT"),
         publication(1000, "BTCUSDT"),
+        publication(1050, "BTCIRT"),
         publication(1200, "BTCIRT"),
         publication(1500, "BTCIRT"),
         publication(1700, "BTCUSDT"),
@@ -51,7 +54,7 @@ def test_replay_retires_invalid_and_disconnected_books(tmp_path, monkeypatch):
         "collector_commit": "synthetic",
         "sha256": {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
                    for path in (books, reference)},
-        "valid_books": {"BTCIRT": 4, "BTCUSDT": 2, "USDTIRT": 2},
+        "valid_books": {"BTCIRT": 5, "BTCUSDT": 2, "USDTIRT": 2},
     }
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     report = tmp_path / "report.json"
@@ -62,7 +65,7 @@ def test_replay_retires_invalid_and_disconnected_books(tmp_path, monkeypatch):
     ])
     run_path(str(SCRIPT), run_name="__main__")
     result = json.loads(report.read_text(encoding="utf-8"))
-    assert result["complete_by_receive_age_ms"] == dict.fromkeys(("2000", "3000", "5000", "8000"), 2)
+    assert result["complete_by_receive_age_ms"] == dict.fromkeys(("2000", "3000", "5000", "8000"), 3)
     assert result["session_disconnect_or_close_events"] == 1
     assert result["blocking_books_at_5000_ms"] == {
         "BTCIRT": {"missing": 0, "stale": 0},
@@ -76,6 +79,22 @@ def test_replay_retires_invalid_and_disconnected_books(tmp_path, monkeypatch):
     assert "USDTIRT" not in records[1100]["payload"]
     assert "USDTIRT" not in records[1400]["payload"]
     assert records[7000]["book_received_ms"]["BTCUSDT"] == 1700
+
+    service = LunaService(MvpConfig(state_dir=tmp_path / "paper"))
+    try:
+        assert len(list(service.replay(records.values()))) == len(records)
+        snapshots = {}
+        for line in capsys.readouterr().out.splitlines():
+            if line.startswith("snapshot "):
+                snapshot = json.loads(line.removeprefix("snapshot "))
+                snapshots[snapshot["received_ms"]] = snapshot
+        assert snapshots[1050]["ref_usdtirt"]["age_ms"] == 50
+        assert snapshots[1100]["ref_usdtirt"] is None
+        assert snapshots[1300]["ref_usdtirt"]["age_ms"] == 0
+        assert snapshots[1400]["ref_usdtirt"] is None
+        assert service.ledger.trades == []
+    finally:
+        service.close()
 
     records_path.unlink()
     report.unlink()
