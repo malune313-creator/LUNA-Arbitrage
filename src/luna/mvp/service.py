@@ -308,6 +308,9 @@ class LunaService:
                                   "net_profit": str(route.net_profit)})
                 continue
             stale_symbol = min((symbol for symbol in route.markets if not book_freshness[symbol][0]), default=None)
+            # The cross-rate reference can age out during pricing even when it is not a route leg.
+            if stale_symbol is None and not book_freshness.get("USDTIRT", (True, ""))[0]:
+                stale_symbol = "USDTIRT"
             if stale_symbol is not None:
                 decisions.append({"route_id": route.route_id, "origin": route.origin, "allowed": False,
                                   "rule": "STALE_AT_DECISION",
