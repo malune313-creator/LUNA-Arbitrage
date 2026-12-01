@@ -475,8 +475,13 @@ class LunaService:
         """Feed recorded lines ({received_ms, payload}) through the same step() path."""
         for record in records:
             ms = int(record["received_ms"])
-            self._clock_ms = lambda ms=ms: ms  # the recording's own time, not the wall clock
-            yield self.step(record["payload"], ms)
+            live_clock = self._clock_ms
+            self._clock_ms = lambda ms=ms: ms
+            try:
+                status = self.step(record["payload"], ms)
+            finally:
+                self._clock_ms = live_clock
+            yield status
 
     def run(self, *, cycles: int | None = None) -> None:
         from luna.mvp.options_refresh import OptionsRefresher

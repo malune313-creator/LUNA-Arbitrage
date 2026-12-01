@@ -482,7 +482,11 @@ def test_replay_uses_each_record_time_as_the_clock(tmp_path, monkeypatch):
     svc = LunaService(cfg, clock_ms=lambda: 10**13)  # wall clock far from the recording
     _force_routes(monkeypatch, [_route()])
     records = [{"received_ms": 1_000_000 + i * 1000, "payload": _payload()} for i in range(4)]
-    docs = list(svc.replay(records))
+    docs = []
+    for doc in svc.replay(records):
+        assert svc._clock_ms() == 10**13
+        docs.append(doc)
+    assert [doc["generated_ms"] for doc in docs] == [record["received_ms"] for record in records]
     rules = {d["rule"] for doc in docs for d in doc["last_snapshot"]["decisions"]}
     assert rules == {"ALLOWED", "MARKET_COOLDOWN", "UNCHANGED_BOOK", "DEPTH_CONSUMED"} & rules
     assert "STALE_AT_DECISION" not in rules
