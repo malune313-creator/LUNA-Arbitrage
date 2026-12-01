@@ -15,9 +15,26 @@
 | Replay and REST parity | Passed on synthetic input | Two replays and simulated REST yielded matching decisions and ledgers. Stable serialization was checked with three hash seeds. [Replay regression](../../tests/test_mvp_replay.py) |
 | Freshness and restart | Passed in direct tests | Reference boundary at 5,000/5,001 ms, interrupted save and retry, and restart on both ledger formats. [Service regressions](../../tests/test_mvp_service.py) |
 | Market eligibility and coverage | Pending | Requires recorded public data and dated rules for the selected cycle. |
-| Readiness, traceability and target storage | Pending | Requires an isolated market session with advancing data, a decision traced to its raw input, and a backup restore on persistent storage. |
+| Decision trace | Passed on synthetic input | The dashboard trade handler returned one trade. Its receive timestamp mapped uniquely to raw JSONL record 3. Replay through that record regenerated the same trade and decision. |
+| Backup and restore | Passed in isolated cloud directories | Restoring the combined ledger and replaying the archived input preserved the trade and balances without adding a trade. |
+| Market readiness and target storage | Pending | Requires an isolated market session with advancing data, a trace on the market recording, and a backup restore on the target persistent storage. |
 | Cloud test suite | 651 passed on each Python version | The full run collected 669 cases on each version. The other 18 hit `PermissionError` on local socket creation in the dashboard and recorder tests. A second run deselecting those exact cases passed on both versions. Source and tests compiled on both versions. |
 | GitHub Actions | Pending | The jobs for the tested commit ended before runner assignment and recorded no steps. [GitHub Actions](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46717852547) |
+
+## Trace and restore evidence
+
+Both Python versions produced identical evidence with different hash seeds. The rehearsal ran against `2f19c3a72488d04b325d2123d8721345d9ae7d28`, whose runtime and test files match the tested source commit above.
+
+- **Raw input** uses the five-market payload from [the replay regression](../../tests/test_mvp_replay.py). It repeats at 1,000 ms intervals from 1,000,000 ms. The synthetic rules use tick sizes of 1 for IRT markets and 0.01 for USDT markets, quantity step and minimum quantity of 0.000001, and minimum notional of 0.01. The raw input and rules use sorted JSON keys, compact separators and a trailing LF. Rule entries are sorted by symbol with source `synthetic replay fixture` and `OPERATOR_CONFIRMED` for the four fields.
+- **Decision reconstruction** starts with the `/api/trades` handler response. The trade timestamp `1002000` points to record 3. Replaying the first two records in a fresh directory produced zero trades. Including record 3 reproduced the `ALLOWED` decision and the trade for `IRT>ETH@ETHIRT|ETH>USDT@ETHUSDT|USDT>BTC@BTCUSDT|BTC>IRT@BTCIRT`. The trade amount was `10000000` IRT and the resulting simulated balance was `100115487.9000000000` IRT.
+- **Backup restore** copied the archive, rules and combined ledger. The ledger restored byte for byte into a fresh state directory. A new process replayed the full archive using the restored rules. The trade count remained 1 and the balances, realized amounts and trade record matched the original.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Raw JSONL archive | `6c2b9af2f4369d5bfaf104b2c41effe7fa32371f340051decc14010c9e37bb37` |
+| Raw JSONL record 3, including LF | `31aa7f505e82bc114e00cc176c52d6a7445b68d5a0649a3b971644d206d1e939` |
+| Synthetic rules JSON | `8a3a29fe64635e76cf798b64cc1f8ffe4f22971c91c7f9857d603db7d85ad068` |
+| Ledger backup | `48dcca686bcfb2582955259e25df00721df0147f551e6df1e05df409e9a23a78` |
 
 ## Remaining test run
 
