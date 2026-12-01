@@ -65,3 +65,49 @@ def test_raw_ws_recording_is_rejected_with_file_and_line(tmp_path, capsys):
               "--window-ms", "1000"])
     assert exc.value.code == 2
     assert f"{raw}:2: expected a successful REST snapshot" in capsys.readouterr().err
+
+
+def test_websocket_coverage_counts_batched_books_and_reconnects(tmp_path, capsys):
+    def push(channel, bids, asks):
+        return json.dumps({"push": {"channel": channel, "pub": {"data": {"bids": bids, "asks": asks}}}})
+
+    levels = [["10", "1"]], [["11", "1"]]
+    btc = push("public:orderbook-BTCIRT", *levels)
+    eth = push("public:orderbook-ETHIRT", *levels)
+    invalid = push("public:orderbook-ETHIRT", [], levels[1])
+    trades = push("public:trades-BTCIRT", *levels)
+    first = tmp_path / "session_000.jsonl"
+    second = tmp_path / "session_001.jsonl"
+    for path, frames in (
+        (first, [(1, 900, "connected", ""), (2, 1_100, "publication", f"{{}}\n{btc}\n{eth}"),
+                 (3, 1_500, "disconnected", ""), (4, 2_100, "connect_failed", "")]),
+        (second, [(5, 2_500, "connected", ""), (6, 2_600, "publication", trades),
+                  (7, 3_100, "unparsed", f"{btc}\n{invalid}"), (8, 4_100, "ping_or_empty", "{}"),
+                  (9, 5_000, "publication", eth)]),
+    ):
+        path.write_text("".join(
+            json.dumps({"session_id": "session", "seq": seq, "received_ms": timestamp,
+                        "event": event, "raw": raw}) + "\n"
+            for seq, timestamp, event, raw in frames
+        ), encoding="utf-8")
+
+    assert main([
+        str(second), str(first), "--format", "websocket", "--symbols", "BTCIRT", "ETHIRT",
+        "--start-ms", "1000", "--end-ms", "5000", "--window-ms", "1000",
+    ]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["planned_windows"] == 4
+    assert result["records_in_span"] == 7
+    assert result["windows_with_snapshot"] == 2
+    assert result["snapshot_gaps"] == [
+        {"start_ms": 2000, "end_ms": 3000, "windows": 1},
+        {"start_ms": 4000, "end_ms": 5000, "windows": 1},
+    ]
+    assert result["markets"] == {
+        "BTCIRT": {"valid_windows": 2, "missing_windows": 2},
+        "ETHIRT": {"valid_windows": 1, "missing_windows": 3},
+    }
+    assert result["reconnects"] == 1
+    assert [(row["seq"], row["event"]) for row in result["connection_events"]] == [
+        (3, "disconnected"), (4, "connect_failed"), (5, "connected"),
+    ]

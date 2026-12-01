@@ -41,7 +41,22 @@ python -m luna.capture_coverage recordings/rest/*.jsonl \
   --window-ms 5000 > coverage.json
 ```
 
-Record `valid_windows / planned_windows` per symbol and attach `coverage.json`. A window counts once per market if it contains a valid book for that market. Empty windows at the start and end of the planned span count toward the denominator. The report includes the first and last received times, intervals with no snapshots, and SHA-256 for each input file. For a raw WebSocket capture, use the recorder connection events as reconnect evidence and normalize its publications before applying a REST snapshot coverage calculation.
+Record `valid_windows / planned_windows` per symbol and attach `coverage.json`. A window counts once per market if it contains a valid book for that market. Empty windows at the start and end of the planned span count toward the denominator. The report includes the first and last received times, intervals with no snapshots, and SHA-256 for each input file.
+
+## Measure raw WebSocket recording coverage
+
+Pass all rotated JSONL files from the WebSocket recorder, including files that begin before the planned coverage span.
+
+```bash
+python -m luna.capture_coverage recordings/nobitex/websocket/*.jsonl \
+  --format websocket --symbols BTCIRT BTCUSDT ETHIRT ETHUSDT USDTIRT \
+  --start-ms "$LUNA_CAPTURE_START_MS" --end-ms "$LUNA_CAPTURE_END_MS" \
+  --window-ms 5000 > ws-coverage.json
+```
+
+Per-market coverage counts windows with at least one valid full order book on that market's public channel. A book received in an earlier window contributes to that earlier window. Snapshot gaps identify windows with no order-book publication for any requested market. A window with only invalid publications can still count as observed while contributing zero valid books. The first and last received times cover all recorder rows in the span, including control messages.
+
+Use `connection_events` to identify disconnects, failed connection attempts and successful reconnects. A successful connection in the planned span counts as a reconnect when the supplied files contain an earlier successful connection in the same recorder session. Keep the event times and snapshot gaps with the acceptance evidence.
 
 ## Outcome
 
