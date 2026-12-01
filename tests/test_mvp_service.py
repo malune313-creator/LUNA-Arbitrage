@@ -5,6 +5,7 @@ import json
 import urllib.error
 from dataclasses import replace
 from decimal import Decimal as D
+from shutil import copytree
 
 import pytest
 
@@ -335,20 +336,30 @@ def test_daily_loss_counts_losses_already_planned_in_the_same_snapshot(tmp_path,
     svc.close()
 
 
-def test_restart_does_not_rebook_a_route_on_unchanged_books(tmp_path, monkeypatch):
-    cfg = _cfg(tmp_path)
+@pytest.mark.parametrize("restore_backup", [False, True], ids=["restart", "restored-copy"])
+def test_restart_does_not_rebook_a_route_on_unchanged_books(tmp_path, monkeypatch, restore_backup):
+    cfg = _cfg(tmp_path / "original")
     svc = LunaService(cfg)
     _warm(svc)
     _force_routes(monkeypatch, [_route()])
     svc.step(_payload(), 2_000_000)
     assert len(svc.ledger.trades) == 1
     svc.close()
-    restarted = LunaService(cfg)  # same state directory, same books
+    restart_cfg = cfg
+    if restore_backup:
+        original_files = {path: path.read_bytes() for path in (cfg.ledger_path, cfg.dedupe_path)}
+        restored_dir = tmp_path / "restored"
+        copytree(cfg.state_dir, restored_dir)
+        restart_cfg = replace(cfg, state_dir=restored_dir)
+
+    restarted = LunaService(restart_cfg)
     doc = restarted.step(_payload(), 3_000_000)
     rules = {d["rule"] for d in doc["last_snapshot"]["decisions"]}
     assert rules == {"UNCHANGED_BOOK"}
     assert len(restarted.ledger.trades) == 1
     restarted.close()
+    if restore_backup:
+        assert all(path.read_bytes() == contents for path, contents in original_files.items())
 
 
 def test_books_too_old_at_decision_time_are_not_applied(tmp_path, monkeypatch):
