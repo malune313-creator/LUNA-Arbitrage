@@ -19,13 +19,20 @@ jobs:
           from datetime import UTC, datetime
           from decimal import Decimal
           import time
-          from urllib.request import urlopen
+          from http.server import ThreadingHTTPServer
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from threading import Thread
+          from urllib.request import Request, urlopen
           from luna.cycle_pricing import MarketSpec
           from luna.cycles import ArbitrageCycle, ConversionEdge
           from luna.hunter import hunt_opportunities
           from luna.market_constraints import MarketConstraints
           from luna.paper_ledger import PaperLedger
           from luna.route_sizing import size_route, top_of_book_product
+          from luna.mvp.config import MvpConfig
+          from luna.mvp.service import LunaService
+          from luna.mvp.web import make_handler
           from luna.mvp.wsclient import WsConnection
           from luna.mvp.ws_feed import DEFAULT_URL, PREFIX, parse_publication
           from luna.orderbook import books_from_all_payload
@@ -201,8 +208,44 @@ jobs:
               finally:
                   conn.close_quietly()
 
+          def isolated_paper_service():
+              with TemporaryDirectory() as state:
+                  config = MvpConfig(
+                      state_dir=Path(state), base_url="https://apiv2.nobitex.ir",
+                      dashboard_token="isolated-probe", feed_mode="rest",
+                  )
+                  service = LunaService(config, rules={})
+                  try:
+                      httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(config))
+                      thread = Thread(target=httpd.serve_forever, daemon=True)
+                      thread.start()
+                      try:
+                          base = f"http://127.0.0.1:{httpd.server_port}"
+                          with urlopen(base + "/healthz", timeout=5) as response:
+                              assert response.read() == b"ok"
+                          snapshots = []
+                          for _ in range(2):
+                              status = service.poll()
+                              assert status["status"] == "running", status["last_error"]
+                              snapshots.append(status["last_snapshot"]["received_ms"])
+                              assert status["execution_blocked_reason"].startswith("NO_VERIFIED_MARKET_RULES")
+                              assert status["trades_total"] == 0
+                              with urlopen(base + "/readyz", timeout=5) as response:
+                                  assert response.read() == b"ready"
+                          assert snapshots[0] < snapshots[1]
+                          request = Request(base + "/api/trades", headers={"Authorization": "Bearer isolated-probe"})
+                          with urlopen(request, timeout=5) as response:
+                              assert json.load(response) == {"paper_only": True, "trades": []}
+                          print(f"Isolated paper service: snapshots={snapshots}; ready=2; trades=0; rules_gate=closed")
+                      finally:
+                          httpd.shutdown()
+                          thread.join()
+                          httpd.server_close()
+                  finally:
+                      service.close()
+
           failed = False
-          for probe in (rest, options, websocket):
+          for probe in (rest, options, websocket, isolated_paper_service):
               try:
                   probe()
               except Exception as exc:
