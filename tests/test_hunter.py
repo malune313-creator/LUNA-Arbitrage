@@ -42,12 +42,12 @@ def test_hunter_caps_three_per_origin_and_respects_minimum_entry():
     assert plan.routes, "fixture must yield at least one route, else the loop above proves nothing"
 
 
-def test_default_hunt_excludes_three_leg_routes():
+def test_default_hunt_includes_three_leg_routes():
     symbols = {"BTCIRT", "BTCUSDT", "USDTIRT"}
     plan = hunt_opportunities(
         {symbol: spec for symbol, spec in markets().items() if symbol in symbols},
         _triangle_books(D("3")), constraints(),
         capital={"IRT": D("10000")}, min_entry={"IRT": D("1")}, max_cross_deviation=None,
     )
-    assert not plan.routes
-    assert all(len(r.markets) == 4 for r in plan.routes)
+    assert plan.routes
+    assert all(len(r.markets) == 3 for r in plan.routes)
