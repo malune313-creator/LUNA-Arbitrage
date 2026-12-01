@@ -111,13 +111,14 @@ class PaperLedger:
         for asset, value in realized.items():
             if asset not in START or not value.is_finite():
                 raise ValueError(f"invalid realized PnL for {asset}")
-        # Accounting identity: every balance is its start plus its realized PnL (apply adds net profit to both).
-        for asset in START:
-            if balances.get(asset, START[asset]) != START[asset] + realized.get(asset, Decimal("0")):
+        for asset, opening_balance in START.items():
+            profits = [Decimal(trade["net_profit"]) for trade in doc["trades"] if trade["origin"] == asset]
+            balance = balances.get(asset, opening_balance)
+            pnl = realized.get(asset, Decimal("0"))
+            # Decimal addition can round differently when profit is accumulated from zero.
+            # Replay the balance in posting order, while accepting the aggregate form too.
+            if balance != opening_balance + pnl and balance != sum(profits, opening_balance):
                 raise ValueError(f"balance does not reconcile with realized PnL for {asset}")
-        # Trades are the audit trail: their net profit per origin must add up to realized PnL.
-        for asset in START:
-            total = sum((Decimal(t["net_profit"]) for t in doc["trades"] if t["origin"] == asset), Decimal("0"))
-            if total != realized.get(asset, Decimal("0")):
+            if sum(profits, Decimal("0")) != pnl:
                 raise ValueError(f"trades do not reconcile with realized PnL for {asset}")
         return cls(balances, realized, doc["trades"])
