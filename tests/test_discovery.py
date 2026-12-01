@@ -81,7 +81,18 @@ def test_missing_constraints_fail_closed():
     partial = {s: RULE for s in markets() if s != "USDTIRT"}
     result = discover(markets(), books(), partial)
     assert all("USDTIRT" not in r.markets for r in result.priced)
-    assert any(x.code == "INVALID_ROUTE" for x in result.rejections)
+    assert any(x.code == "MISSING_MARKET_RULES" and x.detail == "USDTIRT" for x in result.rejections)
+
+
+def test_listed_cycle_stays_visible_when_a_book_is_missing():
+    partial = books()
+    del partial["USDTIRT"]
+    result = discover(markets(), partial, constraints())
+    restored = discover(markets(), books(), constraints())
+    assert result.cycles_considered == restored.cycles_considered
+    blocked = {r.route_id for r in result.rejections if r.code == "MISSING_ORDERBOOK" and r.detail == "USDTIRT"}
+    assert blocked
+    assert any(route.route_id in blocked for route in restored.priced)
 
 def test_discovery_is_deterministic_under_input_order():
     m = markets()

@@ -303,6 +303,10 @@ def discover(
     guard_on = config.max_cross_deviation is not None or config.max_spread is not None
     reference_problem = _reference_problem(books, now_ms, max_book_age_ms) if guard_on else None
     for cycle in cycles:
+        missing_books = [edge.market for edge in cycle.edges if edge.market not in books]
+        if missing_books:
+            rejections.append(Rejection(cycle.route_id, cycle.origin, "MISSING_ORDERBOOK", ",".join(missing_books)))
+            continue
         if now_ms is not None:
             stale = _stale_markets(cycle, books, now_ms, max_book_age_ms)
             if stale:
@@ -311,6 +315,10 @@ def discover(
         non_valid = [e.market for e in cycle.edges if e.market in books and books[e.market].status is not BookStatus.VALID]
         if non_valid:
             rejections.append(Rejection(cycle.route_id, cycle.origin, "MARKET_UNTRUSTED", ",".join(non_valid)))
+            continue
+        missing_rules = [edge.market for edge in cycle.edges if edge.market not in constraints]
+        if missing_rules:
+            rejections.append(Rejection(cycle.route_id, cycle.origin, "MISSING_MARKET_RULES", ",".join(missing_rules)))
             continue
         if guard_on and reference_problem is not None:
             rejections.append(Rejection(cycle.route_id, cycle.origin, reference_problem[0], reference_problem[1]))

@@ -247,6 +247,12 @@ Paths under `src/luna/` are relative unless otherwise noted.
 | 12. Accounting and settlement | `paper_ledger.py`, `portfolio.py`, `settlement.py`, `accounting.py`, `controls.py` | Identify the active ledger and migrate in an isolated copy. Place balance delta, P&L record and terminal state in one SQLite transaction with a stable settlement ID. Test interruption, retries, concurrent duplicate requests and recovery of legacy incomplete cycles. |
 | 13. Archive, diagnostics and dashboard | `recorder.py`, `data_log.py`, `funnel_log.py`, `mvp/web.py`, `tools/nobitex_ws_recorder/recorder.py` | Link run, route and decision IDs to input book IDs, capture hash, software revision and rules version. Trace one read-only dashboard result to the original input and regenerate it. |
 
+### Diagnosing missing cycles
+
+Build candidate routes from the listed spot market metadata supplied to discovery. A pair absent from that catalog cannot form a conversion edge. A listed market can still form a candidate when its order book or constraints are unavailable. Discovery keeps the route ID and names the blocking symbols in `MISSING_ORDERBOOK`, `STALE_ORDERBOOK`, `MARKET_UNTRUSTED` or `MISSING_MARKET_RULES` rejections. These are first-blocking reasons per evaluation. The catalog supplied by the deployed MVP is still limited to markets admitted by its feed and rules layer.
+
+For a listed market with a missing or stale book, use a valid REST recovery snapshot with its own local receive time. Re-evaluate the same route at the five-second freshness limit and record whether it became priceable. Aggregate impacted routes by blocking symbol to prioritize recovery and report unverified rules separately from unprofitable routes.
+
 ### Public feed evidence recorded on 2026-12-01
 
 - A [live connectivity check](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46542432650) normalized 478 valid REST books and one WebSocket `BTCUSDT` publication from GitHub Actions.
