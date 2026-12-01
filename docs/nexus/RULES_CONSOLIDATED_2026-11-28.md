@@ -67,6 +67,7 @@ Choice between DECISION-8 and DECISION-5: DECISION-8 is the active rule. DECISIO
 | Kill switch and halts | Existing | DONE | YES |
 | Audit log | Existing | DONE | YES |
 | Per-cycle and aggregate capital caps | Config | DONE | YES |
+| Paper allocation by wallet | Separate IRT and USDT budgets. Prefer one eligible route per wallet, then allow one additional route per wallet within its available balance and per-trade cap. Selected routes must use disjoint markets. | Implemented on the NEXUS branch | `hunter`, `discovery.plan_best`, `mvp.service` |
 | Fail-closed when a rule is missing | Zero executable markets | DONE | YES |
 
 ## 8. Recording, logs and retention
