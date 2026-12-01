@@ -1,0 +1,96 @@
+name: Nobitex reference recovery
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/nobitex-reference-recovery.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare reference coverage at a five-second receive age
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          import json
+          import time
+          from collections import Counter
+          from pathlib import Path
+          from urllib.request import urlopen
+
+          from luna.mvp.ws_feed import WsBookFeed, WsBookStore
+          from luna.orderbook import parse_orderbook
+
+          symbols = {"BTCIRT", "BTCUSDT", "USDTIRT"}
+          reference = "USDTIRT"
+          age_ms = 5000
+
+          def clock_ms():
+              return time.monotonic_ns() // 1_000_000
+
+          store = WsBookStore()
+          store.set_symbols(symbols)
+          feed = WsBookFeed(store, clock_ms=clock_ms)
+          counts = Counter()
+          samples = []
+          rest_book = None
+          next_rest_ms = 0
+          feed.start()
+          try:
+              for _ in range(30):
+                  time.sleep(1)
+                  now_ms = clock_ms()
+                  if (now_ms >= next_rest_ms
+                      and reference not in store.fresh(now_ms, age_ms)
+                      and (rest_book is None or now_ms - rest_book.received_timestamp_ms >= 4000)):
+                      counts["rest_requests"] += 1
+                      next_rest_ms = now_ms + 4000
+                      try:
+                          with urlopen("https://apiv2.nobitex.ir/v3/orderbook/USDTIRT", timeout=4) as response:
+                              payload = json.load(response)
+                          rest_book = parse_orderbook(payload, reference, clock_ms())
+                          counts["rest_valid"] += 1
+                      except (OSError, ValueError, KeyError, TypeError) as exc:
+                          counts["rest_errors"] += 1
+                          print(f"REST recovery error: {type(exc).__name__}: {exc}")
+                  now_ms = clock_ms()
+                  ws = store.fresh(now_ms, age_ms)
+                  hybrid = dict(ws)
+                  if reference not in hybrid and rest_book is not None:
+                      if 0 <= now_ms - rest_book.received_timestamp_ms <= age_ms:
+                          hybrid[reference] = rest_book
+                  counts["ws_complete"] += symbols <= ws.keys()
+                  counts["hybrid_complete"] += symbols <= hybrid.keys()
+                  samples.append({
+                      "ws_age_ms": {symbol: now_ms - book.received_timestamp_ms for symbol, book in ws.items()},
+                      "hybrid_reference_age_ms": (
+                          now_ms - hybrid[reference].received_timestamp_ms if reference in hybrid else None
+                      ),
+                      "hybrid_reference_source": (
+                          "ws" if reference in ws else "rest" if reference in hybrid else None
+                      ),
+                  })
+          finally:
+              feed.stop()
+          report = {
+              "sample_count": len(samples),
+              "max_local_receive_age_ms": age_ms,
+              "ws_complete": counts["ws_complete"],
+              "hybrid_complete": counts["hybrid_complete"],
+              "rest_requests": counts["rest_requests"],
+              "rest_valid": counts["rest_valid"],
+              "rest_errors": counts["rest_errors"],
+              "samples": samples,
+          }
+          Path("reference-coverage.json").write_text(json.dumps(report, indent=2) + "\n")
+          print({k: v for k, v in report.items() if k != "samples"})
+          assert counts["ws_complete"] or counts["rest_valid"], "no valid reference book from either feed"
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nexus-reference-coverage
+          path: reference-coverage.json
+          retention-days: 7
