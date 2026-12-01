@@ -628,3 +628,46 @@ def test_min_edge_ratio_out_of_range_is_refused(tmp_path):
     from luna.mvp.config import ConfigError
     with _p.raises(ConfigError):
         _cfg(tmp_path, min_edge_ratio=D("1"))
+
+
+def test_replay_matches_direct_paper_steps_for_repeated_opportunities(tmp_path):
+    rules = {
+        symbol: MarketConstraints(D("1"), D("0.000001"), D("0.000001"), D("1"))
+        for symbol in ("BTCIRT", "BTCUSDT", "USDTIRT")
+    }
+
+    def snapshot(extra):
+        payload = _payload()
+        payload["USDTIRT"]["bids"][0][0] = "101000"
+        payload["USDTIRT"]["asks"][0][0] = "101100"
+        payload["USDTIRT"]["bids"][0][1] = "1000"
+        payload["USDTIRT"]["asks"][0][1] = "1000"
+        for symbol in rules:
+            for side in ("bids", "asks"):
+                quantity = D(payload[symbol][side][0][1])
+                payload[symbol][side][0][1] = str(quantity + extra)
+        return payload
+
+    records = [
+        {"received_ms": 1_000_000 + i * 1000, "payload": snapshot(D("0") if i < 6 else D("0.01"))}
+        for i in range(8)
+    ]
+    now = [0]
+    direct = LunaService(_cfg(tmp_path / "direct"), clock_ms=lambda: now[0], rules=rules)
+    replay = LunaService(_cfg(tmp_path / "replay"), clock_ms=lambda: 10**13, rules=rules)
+    try:
+        direct_docs = []
+        for record in records:
+            now[0] = record["received_ms"]
+            direct_docs.append(direct.step(record["payload"], now[0]))
+        replay_docs = list(replay.replay(records))
+
+        assert [doc["last_snapshot"] for doc in direct_docs] == [doc["last_snapshot"] for doc in replay_docs]
+        assert [doc["balances"] for doc in direct_docs] == [doc["balances"] for doc in replay_docs]
+        assert direct.ledger.trades == replay.ledger.trades
+        assert len(replay.ledger.trades) == 2
+        assert replay.ledger.trades[0]["route_id"] == replay.ledger.trades[1]["route_id"]
+        assert replay.ledger.trades[0]["ts"] < records[6]["received_ms"] == replay.ledger.trades[1]["ts"]
+    finally:
+        direct.close()
+        replay.close()
