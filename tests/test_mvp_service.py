@@ -701,3 +701,23 @@ def test_replay_matches_direct_paper_steps_for_repeated_opportunities(tmp_path):
     finally:
         direct.close()
         replay.close()
+
+    resumed_records = [
+        {"received_ms": records[-1]["received_ms"] + i * 1000, "payload": records[-1]["payload"]}
+        for i in range(1, 5)
+    ]
+    resumed_direct = LunaService(direct.cfg, clock_ms=lambda: now[0], rules=rules)
+    resumed_replay = LunaService(replay.cfg, clock_ms=lambda: 10**13, rules=rules)
+    try:
+        direct_docs = []
+        for record in resumed_records:
+            now[0] = record["received_ms"]
+            direct_docs.append(resumed_direct.step(record["payload"], now[0]))
+        replay_docs = list(resumed_replay.replay(resumed_records))
+        assert [doc["last_snapshot"] for doc in direct_docs] == [doc["last_snapshot"] for doc in replay_docs]
+        assert resumed_direct.ledger.trades == resumed_replay.ledger.trades == direct.ledger.trades
+        assert resumed_direct.cfg.ledger_path.read_bytes() == resumed_replay.cfg.ledger_path.read_bytes()
+        assert resumed_direct.cfg.dedupe_path.read_bytes() == resumed_replay.cfg.dedupe_path.read_bytes()
+    finally:
+        resumed_direct.close()
+        resumed_replay.close()
