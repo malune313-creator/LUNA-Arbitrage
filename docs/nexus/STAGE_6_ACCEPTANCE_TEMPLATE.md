@@ -20,7 +20,7 @@ Service builds that retain the four-leg default require a four-leg candidate. Re
 
 | Check | Expected evidence | Result and link |
 | --- | --- | --- |
-| Input and market coverage | Actual UTC span, valid windows over planned windows per symbol, reconnects and gaps | |
+| Input and market coverage | Actual UTC span, valid windows over planned windows per symbol and for the complete route and reference, reconnects and gaps | |
 | Market eligibility | Dated evidence for tick, quantity step, supported minimums, fee and deduction asset for every leg | |
 | Readiness and live feed progress | Readiness status and advancing timestamps during the isolated session | |
 | Decisions and replay | Match route IDs, amounts, balances and reason codes for identical inputs and clocks. Report candidate, acceptance and rejection counts, including zero eligible opportunities if observed | |
@@ -59,7 +59,7 @@ After capture, run the coverage report against the REST JSONL file or all rotate
 python -m luna.capture_coverage recordings/rest/*.jsonl \
   --symbols BTCIRT BTCUSDT ETHIRT ETHUSDT USDTIRT \
   --start-ms "$LUNA_CAPTURE_START_MS" --end-ms "$LUNA_CAPTURE_END_MS" \
-  --window-ms 5000 > coverage.json
+  --window-ms 5000 --joint-max-age-ms 5000 > coverage.json
 ```
 
 Record `valid_windows / planned_windows` per symbol and attach `coverage.json`. A window counts once per market if it contains a valid book for that market. Empty windows at the start and end of the planned span count toward the denominator. The report includes the first and last received times, intervals with no snapshots, and SHA-256 for each input file.
@@ -72,12 +72,21 @@ Pass all rotated JSONL files from the WebSocket recorder, including files that b
 python -m luna.capture_coverage recordings/nobitex/websocket/*.jsonl \
   --format websocket --symbols BTCIRT BTCUSDT ETHIRT ETHUSDT USDTIRT \
   --start-ms "$LUNA_CAPTURE_START_MS" --end-ms "$LUNA_CAPTURE_END_MS" \
-  --window-ms 5000 > ws-coverage.json
+  --window-ms 5000 --joint-max-age-ms 5000 > ws-coverage.json
 ```
 
 Per-market coverage counts windows with at least one valid full order book on that market's public channel. A book received in an earlier window contributes to that earlier window. Snapshot gaps identify windows with no order-book publication for any requested market. A window with only invalid publications can still count as observed while contributing zero valid books. The first and last received times cover all recorder rows in the span, including control messages.
 
 Use `connection_events` to identify disconnects, failed connection attempts and successful reconnects. A successful connection in the planned span counts as a reconnect when the supplied files contain an earlier successful connection in the same recorder session. Keep the event times and snapshot gaps with the acceptance evidence.
+
+## Measure joint coverage for the cycle and reference
+
+Pass only the selected cycle's markets and required reference to `--symbols`. Record `joint_coverage.valid_windows / planned_windows` alongside the individual-market ratios.
+
+- For REST, a joint window contains at least one successful response with a valid order book for every requested symbol in that response.
+- For WebSocket, a joint window contains at least one requested order-book frame after which all requested books are valid and within the age limit. Use full books received inside the planned span. A book expires when its age exceeds the limit, and an invalid update retires the corresponding book. Connection boundaries, sequence gaps and a regressing receive clock reset the accumulated books. Evaluate each recorder session independently.
+
+The acceptance freshness limit is 5,000 ms. For an offline comparison, rerun the WebSocket report with different `--joint-max-age-ms` values on the same files, symbols and window boundaries. Joint coverage measures input availability. Record rule eligibility and paper decisions in their own rows above.
 
 ## Outcome
 

@@ -57,6 +57,23 @@ def test_empty_recording_reports_entire_span_as_a_gap(tmp_path):
     assert result["markets"]["BTCIRT"] == {"valid_windows": 0, "missing_windows": 2}
 
 
+def test_joint_rest_coverage_requires_one_complete_snapshot(tmp_path):
+    path = tmp_path / "rest.jsonl"
+    book = {"bids": [["10", "1"]], "asks": [["11", "1"]]}
+    path.write_text("".join(
+        json.dumps({"received_ms": timestamp, "payload": {"status": "ok", **dict.fromkeys(symbols, book)}}) + "\n"
+        for timestamp, symbols in (
+            (1000, ("BTCIRT",)), (1100, ("ETHIRT",)), (2000, ("BTCIRT", "ETHIRT")),
+        )
+    ), encoding="utf-8")
+    result = report_coverage(
+        [path], symbols=["BTCIRT", "ETHIRT"], start_ms=1000, end_ms=3000, window_ms=1000,
+        joint_max_age_ms=5000,
+    )
+    assert all(market["valid_windows"] == 2 for market in result["markets"].values())
+    assert result["joint_coverage"] == {"max_age_ms": 5000, "valid_windows": 1, "missing_windows": 1}
+
+
 def test_raw_ws_recording_is_rejected_with_file_and_line(tmp_path, capsys):
     raw = tmp_path / "ws.jsonl"
     raw.write_text('\n{"received_ms":2000,"event":"connected"}\n', encoding="utf-8")
@@ -111,3 +128,36 @@ def test_websocket_coverage_counts_batched_books_and_reconnects(tmp_path, capsys
     assert [(row["seq"], row["event"]) for row in result["connection_events"]] == [
         (3, "disconnected"), (4, "connect_failed"), (5, "connected"),
     ]
+
+
+def test_joint_websocket_coverage_uses_fresh_books_from_one_contiguous_session(tmp_path):
+    def book(symbol, valid=True):
+        return json.dumps({"push": {"channel": f"public:orderbook-{symbol}", "pub": {"data": {
+            "bids": [["10", "1"]], "asks": [["11", "1"]] if valid else [],
+        }}}})
+
+    btc, eth = book("BTCIRT"), book("ETHIRT")
+    earlier = tmp_path / "session_000.jsonl"
+    later = tmp_path / "session_001.jsonl"
+    for path, frames in (
+        (earlier, [("one", 1, 1000, "publication", btc), ("one", 2, 5999, "publication", eth),
+                   ("one", 3, 6000, "publication", eth), ("one", 4, 6001, "publication", eth)]),
+        (later, [("one", 5, 6100, "publication", btc + "\n" + book("BTCIRT", False)),
+                 ("one", 6, 6200, "publication", eth), ("one", 7, 6300, "publication", btc),
+                 ("one", 8, 6400, "disconnected", ""), ("one", 9, 6450, "connected", ""),
+                 ("one", 10, 6500, "publication", eth), ("one", 12, 6600, "publication", btc),
+                 ("one", 13, 6700, "publication", eth),
+                 ("two", 1, 6800, "publication", eth)]),
+    ):
+        path.write_text("".join(
+            json.dumps({"session_id": session, "seq": seq, "received_ms": timestamp,
+                        "event": event, "raw": raw}) + "\n"
+            for session, seq, timestamp, event, raw in frames
+        ), encoding="utf-8")
+
+    params = dict(symbols=["BTCIRT", "ETHIRT"], start_ms=1000, end_ms=7000, window_ms=1,
+                  recording_format="websocket")
+    inclusive = report_coverage([later, earlier], **params, joint_max_age_ms=5000)
+    strict = report_coverage([later, earlier], **params, joint_max_age_ms=4999)
+    assert inclusive["joint_coverage"] == {"max_age_ms": 5000, "valid_windows": 4, "missing_windows": 5996}
+    assert strict["joint_coverage"]["valid_windows"] == 3
