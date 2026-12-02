@@ -21,7 +21,7 @@
 | Backup and restore | Passed in isolated cloud directories | Restoring the combined ledger and replaying the archived input preserved the trade and balances without adding a trade. |
 | Market readiness and target storage | Pending | Requires an isolated market session with advancing data, a trace on the market recording, and a backup restore on the target persistent storage. |
 | Latest cloud test suite | 664 passed on each Python version | Python 3.12.14 and 3.13.5 completed the offline subset including capture evidence packaging. The same 18 loopback cases were deselected because this environment blocks local socket creation. |
-| GitHub Actions | Pending | The jobs for `59add49` ended before runner assignment and recorded no steps. [GitHub Actions](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46777262269) |
+| GitHub Actions | Pending | The jobs for `dd59641` ended before runner assignment and recorded no steps. [GitHub Actions](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46777761377) |
 
 ## Trace and restore evidence
 
@@ -50,6 +50,16 @@ On Python 3.12 and 3.13, the normal replay command processed the same synthetic 
 | `STOP` file present | Three decisions rejected with `KILL_SWITCH`, with zero trades. After removing the file in the isolated state and restarting, replay recorded one trade |
 
 The dashboard gate table and snapshot log count the missing-input reasons alongside feed gate rejections. The [service regression](../../tests/test_mvp_service.py) checks both output surfaces. With this change, the offline subset passed **652 tests** on each Python version, with the same 18 loopback cases deselected. Source and tests compiled on both versions.
+
+## Offline dashboard and recorder checks
+
+On Python 3.12.14 and 3.13.5, an offline rehearsal exercised the dashboard and recorder paths with in-memory transports.
+
+- Dashboard requests went through the HTTP handler. Bearer authentication, write rejection, readiness based on snapshot age and the response for both ledger formats matched expectations.
+- The REST recorder received scripted responses. It capped the rate-limit delay, recorded the valid response after recovery, and stopped when consecutive failures reached the configured limit.
+- The WebSocket client rejected an invalid upgrade accept key. The recorder handled a valid upgrade, sent subscription and keepalive responses, and preserved the raw publication.
+
+Direct attempts to create a loopback TCP socket and a local socket pair returned permission errors in the command sandbox. The retry requesting network access was canceled before it returned a result. The 18 socket integration cases remain open. The in-memory checks provide separate evidence for the application behavior.
 
 ## Remaining test run
 
