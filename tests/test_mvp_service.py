@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import urllib.error
 from dataclasses import replace
 from decimal import Decimal as D
@@ -80,6 +81,24 @@ def test_no_warm_up_means_no_routes_and_status_written(tmp_path):
     assert doc["trades_total"] == 0
     assert (tmp_path / "state" / "status.json").exists()
     svc.close()
+
+
+def test_snapshot_reports_missing_rules_and_books(tmp_path, capsys):
+    constraint = MarketConstraints(D("1"), D("0.001"), D("0.001"), D("1"))
+    rules = {symbol: constraint for symbol in ("BTCIRT", "ETHIRT", "USDTIRT")}
+    svc = LunaService(_cfg(tmp_path), rules=rules)
+    try:
+        doc = svc.step(_payload(), 1_000_000)
+    finally:
+        svc.close()
+
+    snapshot = doc["last_snapshot"]
+    assert snapshot["markets"] == 2
+    assert doc["trades_total"] == 0
+    evidence = json.loads(capsys.readouterr().out.removeprefix("snapshot "))
+    for reason in ("UNVERIFIED_MARKET_RULES", "NO_BOOK"):
+        assert snapshot["gate_rejections"][reason] == 1
+        assert evidence["gate"][reason] == 1
 
 
 def test_kill_switch_blocks_every_route(tmp_path, monkeypatch):
@@ -334,7 +353,8 @@ def test_daily_loss_counts_losses_already_planned_in_the_same_snapshot(tmp_path,
     svc.close()
 
 
-def test_restart_does_not_rebook_a_route_on_unchanged_books(tmp_path, monkeypatch):
+@pytest.mark.parametrize("legacy", [False, True])
+def test_restart_does_not_rebook_a_route_on_unchanged_books(tmp_path, monkeypatch, legacy):
     cfg = _cfg(tmp_path)
     svc = LunaService(cfg)
     _warm(svc)
@@ -342,6 +362,11 @@ def test_restart_does_not_rebook_a_route_on_unchanged_books(tmp_path, monkeypatc
     svc.step(_payload(), 2_000_000)
     assert len(svc.ledger.trades) == 1
     svc.close()
+    if legacy:
+        doc = json.loads(cfg.ledger_path.read_text(encoding="utf-8"))
+        cfg.dedupe_path.write_text(json.dumps(doc.pop("dedupe")), encoding="utf-8")
+        cfg.ledger_path.write_text(json.dumps(doc), encoding="utf-8")
+
     restarted = LunaService(cfg)  # same state directory, same books
     doc = restarted.step(_payload(), 3_000_000)
     rules = {d["rule"] for d in doc["last_snapshot"]["decisions"]}
@@ -449,6 +474,38 @@ def test_ledger_trades_must_reconcile_with_realized_pnl(tmp_path, monkeypatch):
         LunaService(cfg, clock_ms=lambda: 2_000_000)
 
 
+def test_failed_ledger_commit_retries_once_after_restart(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    svc = LunaService(cfg, clock_ms=lambda: 2_000_000)
+    try:
+        _warm(svc)
+        _force_routes(monkeypatch, [_route()])
+        replace_file = os.replace
+
+        def fail_ledger_replace(source, target):
+            if target == cfg.ledger_path:
+                raise OSError("interrupted ledger write")
+            replace_file(source, target)
+
+        with monkeypatch.context() as failure:
+            failure.setattr(os, "replace", fail_ledger_replace)
+            with pytest.raises(OSError, match="interrupted ledger write"):
+                svc.step(_payload(), 2_000_000)
+        assert not cfg.ledger_path.exists()
+        assert not cfg.dedupe_path.exists()
+        assert not svc.ledger.trades
+    finally:
+        svc.close()
+
+    for _ in range(2):
+        restarted = LunaService(cfg, clock_ms=lambda: 2_000_000)
+        try:
+            restarted.step(_payload(), 2_000_000)
+            assert len(restarted.ledger.trades) == 1
+        finally:
+            restarted.close()
+
+
 def test_restart_refused_when_trades_exist_but_dedupe_state_is_missing(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
     svc = LunaService(cfg, clock_ms=lambda: 2_000_000)
@@ -456,9 +513,37 @@ def test_restart_refused_when_trades_exist_but_dedupe_state_is_missing(tmp_path,
     _force_routes(monkeypatch, [_route()])
     svc.step(_payload(), 2_000_000)
     svc.close()
-    cfg.dedupe_path.unlink()
+    ledger_doc = json.loads(cfg.ledger_path.read_text(encoding="utf-8"))
+    del ledger_doc["dedupe"]
+    cfg.ledger_path.write_text(json.dumps(ledger_doc), encoding="utf-8")
     with pytest.raises(RuntimeError, match="dedupe state missing"):
         LunaService(cfg, clock_ms=lambda: 2_000_000)
+
+
+@pytest.mark.parametrize("has_consumed_depth", [False, True])
+def test_legacy_dedupe_without_ledger(tmp_path, has_consumed_depth):
+    cfg = _cfg(tmp_path)
+    cfg.state_dir.mkdir()
+    state = {
+        "last_seen": {},
+        "consumed": {"BTCIRT": "book fingerprint"} if has_consumed_depth else {},
+        "cooldown": {},
+        "level_used": {},
+    }
+    cfg.dedupe_path.write_text(json.dumps(state), encoding="utf-8")
+
+    if has_consumed_depth:
+        with pytest.raises(RuntimeError, match="legacy dedupe state exists without a ledger"):
+            LunaService(cfg)
+    else:
+        svc = LunaService(cfg)
+        try:
+            assert svc.ledger.trades == []
+        finally:
+            svc.close()
+
+    assert json.loads(cfg.dedupe_path.read_text(encoding="utf-8")) == state
+    assert not cfg.ledger_path.exists()
 
 
 def test_balance_below_min_entry_is_idle_not_a_crash(tmp_path, monkeypatch):
@@ -482,7 +567,11 @@ def test_replay_uses_each_record_time_as_the_clock(tmp_path, monkeypatch):
     svc = LunaService(cfg, clock_ms=lambda: 10**13)  # wall clock far from the recording
     _force_routes(monkeypatch, [_route()])
     records = [{"received_ms": 1_000_000 + i * 1000, "payload": _payload()} for i in range(4)]
-    docs = list(svc.replay(records))
+    docs = []
+    for doc in svc.replay(records):
+        assert svc._clock_ms() == 10**13
+        docs.append(doc)
+    assert [doc["generated_ms"] for doc in docs] == [record["received_ms"] for record in records]
     rules = {d["rule"] for doc in docs for d in doc["last_snapshot"]["decisions"]}
     assert rules == {"ALLOWED", "MARKET_COOLDOWN", "UNCHANGED_BOOK", "DEPTH_CONSUMED"} & rules
     assert "STALE_AT_DECISION" not in rules
@@ -569,6 +658,38 @@ def test_older_ws_leg_is_rejected_even_when_poll_is_fresh(tmp_path, monkeypatch)
     assert decision["symbol"] == "BTCUSDT"
     assert decision["book_age_ms"] == 5_001
     assert doc["trades_total"] == 0
+
+
+@pytest.mark.parametrize("reference_age_ms", [5_000, 5_001])
+def test_reference_outside_route_is_checked_at_decision(tmp_path, monkeypatch, reference_age_ms):
+    received_ms = 1_010_000
+    decision_ms = received_ms + 2
+    svc = LunaService(_cfg(tmp_path), clock_ms=lambda: decision_ms)
+    try:
+        _warm(svc)
+        route = replace(
+            _route(),
+            assets=("IRT", "ETH", "BTC", "IRT"),
+            markets=frozenset({"ETHIRT", "ETHBTC", "BTCIRT"}),
+        )
+        _force_routes(monkeypatch, [route])
+        books = books_from_poll(_payload_eth(), received_ms)
+        books["USDTIRT"] = replace(
+            books["USDTIRT"], received_timestamp_ms=decision_ms - reference_age_ms,
+        )
+        doc = svc.step_books(books, received_ms)
+    finally:
+        svc.close()
+
+    decision, = doc["last_snapshot"]["decisions"]
+    if reference_age_ms == 5_000:
+        assert decision["rule"] == "ALLOWED"
+        assert doc["trades_total"] == 1
+    else:
+        assert decision["rule"] == "STALE_AT_DECISION"
+        assert decision["symbol"] == "USDTIRT"
+        assert decision["book_age_ms"] == 5_001
+        assert doc["trades_total"] == 0
 
 
 def test_default_has_no_time_cooldown(tmp_path):

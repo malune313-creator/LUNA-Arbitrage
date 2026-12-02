@@ -70,6 +70,13 @@ def load_verified_rules(path: Path | None, *, now_ms: int | None = None,
     if path is None:
         return {}
     doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    return parse_verified_rules(doc, now_ms=now_ms, max_reference_age_ms=max_reference_age_ms)
+
+
+def parse_verified_rules(doc: object, *, now_ms: int | None = None,
+                         max_reference_age_ms: int | None = None,
+                         rejected_rows: dict[str, list[dict]] | None = None) -> dict[str, MarketConstraints]:
+    """Apply runtime rule checks and optionally collect issues by symbol and input row."""
     if not isinstance(doc, dict):
         return {}
     items = doc.get("markets")
@@ -77,46 +84,68 @@ def load_verified_rules(path: Path | None, *, now_ms: int | None = None,
         return {}
     activated = owner_activation_present(doc)
     out: dict[str, MarketConstraints] = {}
-    for item in items:
+    for row_number, item in enumerate(items, start=1):
         if not isinstance(item, dict):
             continue
         symbol = item.get("symbol")
-        verification = item.get("verification")
-        if not isinstance(symbol, str) or not symbol or not isinstance(verification, dict):
+        if not isinstance(symbol, str) or not symbol:
             continue
-        if any(not isinstance(verification.get(name), str)
-               or verification[name] not in ACCEPTED_BY_FIELD[name] for name in REQUIRED):
-            continue
-        if verification.get("min_quantity") == VALUE_BASED_STATUS and not activated:
-            continue  # DECISION-8 gate: off until the owner approval block is in the file
-        # Every accepted rule needs a written source (order-form screenshot, support reply, or
-        # official page with its date). The source text is not parsed; its presence is required.
-        source = item.get("source")
-        if not isinstance(source, str) or not source.strip():
-            continue
-        values = {name: _dec(item.get(name)) for name in REQUIRED if name != "min_quantity"}
-        if any(v is None for v in values.values()):
-            continue
-        if values["tick_size"] <= 0 or values["step_size"] <= 0 or values["min_notional"] <= 0:
-            continue
-        if verification.get("min_quantity") == VALUE_BASED_STATUS:
-            # DECISION-8: no base-quantity minimum. The order value check (min_notional) still applies in
-            # pricing and normalisation, and quantity is still floored to the step.
-            min_quantity = Decimal("0")
-        elif verification.get("min_quantity") == DERIVED_STATUS:
-            min_quantity = _derived_min_quantity(item, values["step_size"], now_ms, max_reference_age_ms)
-            if min_quantity is None:
-                continue
-        else:
-            min_quantity = _dec(item.get("min_quantity"))
-            if min_quantity is None or min_quantity < 0:
-                continue
-        try:
-            out[symbol] = MarketConstraints(values["tick_size"], values["step_size"], min_quantity,
-                                            min_notional_for(quote_of(symbol), values["min_notional"]))
-        except ValueError:
-            continue
+        constraints, issues = _evaluate_rule(item, symbol, activated, now_ms, max_reference_age_ms)
+        if constraints is not None:
+            out[symbol] = constraints
+        elif rejected_rows is not None:
+            rejected_rows.setdefault(symbol, []).append({"row": row_number, "issues": issues})
     return out
+
+
+def _evaluate_rule(
+    item: dict, symbol: str, activated: bool, now_ms: int | None, max_age_ms: int | None,
+) -> tuple[MarketConstraints | None, dict[str, list[str]]]:
+    verification = item.get("verification")
+    if not isinstance(verification, dict):
+        verification = {}
+    unverified = [
+        name for name in REQUIRED
+        if not isinstance(verification.get(name), str) or verification[name] not in ACCEPTED_BY_FIELD[name]
+    ]
+    issues = {}
+    if unverified:
+        issues["UNVERIFIED_FIELDS"] = unverified
+    source = item.get("source")
+    if not isinstance(source, str) or not source.strip():
+        issues["MISSING_SOURCE"] = ["source"]
+
+    values = {name: _dec(item.get(name)) for name in REQUIRED if name != "min_quantity"}
+    invalid = [name for name, value in values.items() if value is None or value <= 0]
+    quantity_status = verification.get("min_quantity")
+    min_quantity = None
+    if quantity_status == VALUE_BASED_STATUS:
+        if not activated:
+            issues["OWNER_ACTIVATION_REQUIRED"] = [ACTIVATION_KEY]
+        min_quantity = Decimal("0")  # DECISION-8: enforce the order value minimum instead.
+    elif quantity_status == DERIVED_STATUS:
+        if now_ms is None or max_age_ms is None:
+            issues["DERIVED_MINIMUM_DISABLED"] = ["min_quantity"]
+        elif not issues and not invalid:
+            min_quantity = _derived_min_quantity(item, values["step_size"], now_ms, max_age_ms)
+            if min_quantity is None:
+                issues["DERIVED_MINIMUM_UNAVAILABLE"] = ["min_quantity"]
+    else:
+        min_quantity = _dec(item.get("min_quantity"))
+        if min_quantity is None or min_quantity < 0:
+            invalid.append("min_quantity")
+    if invalid:
+        issues["INVALID_VALUES"] = sorted(invalid)
+    if issues:
+        return None, issues
+
+    try:
+        return MarketConstraints(
+            values["tick_size"], values["step_size"], min_quantity,
+            min_notional_for(quote_of(symbol), values["min_notional"]),
+        ), {}
+    except ValueError:
+        return None, {"INVALID_CONSTRAINTS": list(REQUIRED)}
 
 
 def _derived_min_quantity(item: dict, step: Decimal, now_ms: int | None,

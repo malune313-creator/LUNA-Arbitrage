@@ -9,6 +9,7 @@ import json
 import os
 import time
 from collections import Counter
+from copy import deepcopy
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -152,7 +153,12 @@ class LunaService:
         self._source = "rest"
         self._ws_fallback_reason: str | None = None
         cfg.state_dir.mkdir(parents=True, exist_ok=True)
-        self.ledger = PaperLedger.load(cfg.ledger_path) if cfg.ledger_path.exists() else PaperLedger.fresh()
+        ledger_doc = None
+        if cfg.ledger_path.exists():
+            ledger_doc = json.loads(cfg.ledger_path.read_text(encoding="utf-8"))
+            self.ledger = PaperLedger.from_document(ledger_doc)
+        else:
+            self.ledger = PaperLedger.fresh()
         self.gate = MarketFeedGate(max_silence_ms=cfg.max_silence_ms)
         self.halts = HaltStore(cfg.halts_path)
         self.audit = AuditLog(cfg.audit_path, max_bytes=cfg.log_max_bytes)
@@ -169,8 +175,13 @@ class LunaService:
         self._cooldown: dict[str, int] = {}  # market -> ms until which it may not be reused
         # market -> {(side, price string): base quantity already consumed by applied paper trades}
         self._level_used: dict[str, dict[tuple[str, str], Decimal]] = {}
-        self._load_dedupe()
-        if self.ledger.trades and not cfg.dedupe_path.exists():
+        if ledger_doc is not None and "dedupe" in ledger_doc:
+            self._load_dedupe(ledger_doc["dedupe"])
+        elif cfg.dedupe_path.exists():
+            self._load_dedupe(json.loads(cfg.dedupe_path.read_text(encoding="utf-8")))
+            if ledger_doc is None and (self._last_seen or self._consumed or self._cooldown or self._level_used):
+                raise RuntimeError("legacy dedupe state exists without a ledger; reconcile before starting")
+        elif self.ledger.trades:
             # Without dedupe state, a restart would book the same opportunities again. Refuse to start.
             raise RuntimeError("dedupe state missing while the ledger has trades; refusing to start")
         self._rule_totals: Counter = Counter()
@@ -200,13 +211,9 @@ class LunaService:
         )
 
     # Dedupe memory survives a restart (on a persistent disk), so a restart does not book an
-    # opportunity again on the same unchanged books. Written atomically after each snapshot.
-    def _load_dedupe(self) -> None:
-        path = self.cfg.dedupe_path
-        if not path.exists():
-            return
+    # opportunity again on the same unchanged books.
+    def _load_dedupe(self, doc: dict) -> None:
         try:
-            doc = json.loads(path.read_text(encoding="utf-8"))
             self._last_seen = {str(k): str(v) for k, v in doc["last_seen"].items()}
             self._consumed = {str(k): str(v) for k, v in doc["consumed"].items()}
             self._cooldown = {str(k): int(v) for k, v in doc["cooldown"].items()}
@@ -216,16 +223,16 @@ class LunaService:
             }
         except (KeyError, TypeError, ValueError, AttributeError, ArithmeticError) as exc:
             # Fail closed: an unreadable memory means markets are treated as recently used.
-            raise RuntimeError(f"dedupe state unreadable, refusing to start: {path}") from exc
+            raise RuntimeError("dedupe state unreadable, refusing to start") from exc
 
-    def _save_dedupe(self) -> None:
-        _atomic_json(self.cfg.dedupe_path, {
-            "last_seen": self._last_seen,
-            "consumed": self._consumed,
-            "cooldown": self._cooldown,
-            "level_used": {m: [[side, price, str(qty)] for (side, price), qty in used.items()]
-                           for m, used in self._level_used.items()},
-        })
+    def _dedupe_document(self) -> dict:
+        return {
+            "last_seen": dict(sorted(self._last_seen.items())),
+            "consumed": dict(sorted(self._consumed.items())),
+            "cooldown": dict(sorted(self._cooldown.items())),
+            "level_used": {m: [[side, price, str(qty)] for (side, price), qty in sorted(used.items())]
+                           for m, used in sorted(self._level_used.items())},
+        }
 
     def kill_switch_on(self) -> bool:
         return self.cfg.kill_switch_path.exists()
@@ -235,6 +242,7 @@ class LunaService:
         return self.step_books(books_from_poll(payload, received_ms), received_ms)
 
     def step_books(self, books: dict, received_ms: int) -> dict:
+        previous_dedupe = self._dedupe_document()
         self.gate.observe(books, received_ms)
         markets, constraints = markets_for(books, self.cfg.fee_taker_irt, self.cfg.fee_taker_usdt, self._rules)
         # Depth records of a level that is no longer in the book are cleared (the level was replaced).
@@ -308,6 +316,9 @@ class LunaService:
                                   "net_profit": str(route.net_profit)})
                 continue
             stale_symbol = min((symbol for symbol in route.markets if not book_freshness[symbol][0]), default=None)
+            # The cross-rate reference can age out during pricing even when it is not a route leg.
+            if stale_symbol is None and not book_freshness.get("USDTIRT", (True, ""))[0]:
+                stale_symbol = "USDTIRT"
             if stale_symbol is not None:
                 decisions.append({"route_id": route.route_id, "origin": route.origin, "allowed": False,
                                   "rule": "STALE_AT_DECISION",
@@ -364,9 +375,11 @@ class LunaService:
         if allowed and self.kill_switch_on():
             ledger_error = "kill switch engaged before apply; nothing applied"
             allowed = []
+        ledger = self.ledger
         if allowed:
             try:
-                self.ledger.apply_plan(allowed, ts=received_ms)  # atomic in memory: all or nothing
+                ledger = deepcopy(self.ledger)
+                ledger.apply_plan(allowed, ts=received_ms)  # atomic in memory: all or nothing
                 applied = True
             except ValueError as exc:
                 ledger_error = str(exc)
@@ -382,19 +395,30 @@ class LunaService:
                     used = self._level_used.setdefault(market, {})
                     for price, taken in _consume(hunt_books[market], side, base_qty):
                         used[(side, price)] = used.get((side, price), Decimal("0")) + taken
-        self._save_dedupe()
-        if applied:
-            self.ledger.save(self.cfg.ledger_path)
+        dedupe = self._dedupe_document()
+        if applied or dedupe != previous_dedupe:
+            try:
+                ledger.save(self.cfg.ledger_path, dedupe=dedupe)
+            except OSError:
+                self._load_dedupe(previous_dedupe)
+                raise
+            self.ledger = ledger
         for d in decisions:
             self._rule_totals[d["rule"]] += 1
         self.state.last_received_ms = received_ms
+        # These markets were excluded before the feed gate could evaluate them.
+        eligibility_rejections = Counter(
+            UNVERIFIED_MARKET_RULES=len(books.keys() - self._rules.keys()),
+            NO_BOOK=len(self._rules.keys() - books.keys()),
+        )
         # One evidence line per snapshot, readable from platform logs: what was found and decided.
         allowed_net = sum((r.net_profit for r in allowed), Decimal("0"))
         print("snapshot " + json.dumps({
             "received_ms": received_ms, "routes_found": len(report.routes), "allowed": len(allowed),
             "allowed_net_sum": str(allowed_net), "applied": applied,
             "rules": dict(Counter(d["rule"] for d in decisions)),
-            "gate": dict(Counter(str(v).split(":")[0] for v in report.gate_rejections.values())),
+            "gate": dict(Counter(str(v).split(":")[0] for v in report.gate_rejections.values())
+                         + eligibility_rejections),
             "diag": dict(report.diagnostics),
             "markets": len(markets), "books": len(books),
             "book_status": dict(Counter(str(b.status.name) for b in books.values())),
@@ -408,7 +432,7 @@ class LunaService:
             "routes_allowed": len(allowed),
             "applied": applied,
             "ledger_error": ledger_error,
-            "gate_rejections": dict(Counter(report.gate_rejections.values())),
+            "gate_rejections": dict(Counter(report.gate_rejections.values()) + eligibility_rejections),
             "diagnostics": dict(report.diagnostics),
             "decisions": decisions[:50],
         }
@@ -472,11 +496,20 @@ class LunaService:
         return doc
 
     def replay(self, records: Iterable[dict]) -> Iterator[dict]:
-        """Feed recorded lines ({received_ms, payload}) through the same step() path."""
-        for record in records:
+        """Process records in nondecreasing receive-time order through step()."""
+        previous_ms = None
+        for record_number, record in enumerate(records, start=1):
             ms = int(record["received_ms"])
-            self._clock_ms = lambda ms=ms: ms  # the recording's own time, not the wall clock
-            yield self.step(record["payload"], ms)
+            if previous_ms is not None and ms < previous_ms:
+                raise ValueError(f"replay record {record_number}: received_ms {ms} precedes {previous_ms}")
+            previous_ms = ms
+            live_clock = self._clock_ms
+            self._clock_ms = lambda ms=ms: ms
+            try:
+                status = self.step(record["payload"], ms)
+            finally:
+                self._clock_ms = live_clock
+            yield status
 
     def run(self, *, cycles: int | None = None) -> None:
         from luna.mvp.options_refresh import OptionsRefresher

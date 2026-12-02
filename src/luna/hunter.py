@@ -16,6 +16,8 @@ from luna.market_constraints import MarketConstraints
 from luna.market_policy import DEFAULT_HUBS
 from luna.orderbook import OrderBook
 
+PAPER_MIN_LEGS = 4  # owner decision 2026-11-27: Iranian-market routes are four-leg
+
 
 @dataclass(frozen=True, slots=True)
 class HuntPlan:
@@ -38,7 +40,7 @@ def hunt_opportunities(
     pool: int = 60,
     now_ms: int | None = None,
     max_book_age_ms: int | None = None,
-    min_legs: int = 4,  # owner decision 2026-11-27: Iranian-market routes are four-leg
+    min_legs: int = PAPER_MIN_LEGS,
 ) -> HuntPlan:
     if max_per_origin < 1:
         raise ValueError("max_per_origin must be at least 1")

@@ -13,7 +13,7 @@ from typing import Iterable, Mapping
 
 from luna.cycle_pricing import MarketSpec
 from luna.discovery import PricedRoute
-from luna.hunter import hunt_opportunities
+from luna.hunter import PAPER_MIN_LEGS, hunt_opportunities
 from luna.paper_config import HUNT_MAX_BOOK_AGE_MS
 from luna.market_constraints import MarketConstraints
 from luna.orderbook import OrderBook
@@ -74,7 +74,7 @@ def run_paper_hunt(
     max_book_age_ms: int = HUNT_MAX_BOOK_AGE_MS,
     pool: int = 60,
     recorder: OpportunityRecorder | None = None,
-    min_legs: int = 4,
+    min_legs: int = PAPER_MIN_LEGS,
 ) -> HuntReport:
     if feed_gate is None:
         raise ValueError("run_paper_hunt requires a MarketFeedGate (fed with every snapshot)")
