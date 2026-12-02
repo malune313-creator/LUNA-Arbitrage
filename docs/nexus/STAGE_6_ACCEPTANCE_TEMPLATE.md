@@ -103,6 +103,27 @@ For raw WebSocket recordings, use their directory and `--coverage-format websock
 
 A structurally valid but blocked cycle still produces coverage and the command exits 1. Review the measured ratios and capture gaps before completing the coverage row. The acceptance session also requires its full test and recovery evidence.
 
+### Run the package command in Windows CMD
+
+Open the extracted repository folder that contains `pyproject.toml`, `src`, and `tools`. Type `cmd` in the File Explorer address bar and press Enter to open CMD in that folder. Confirm the script and the available Python versions.
+
+```cmd
+dir tools\full_run\run_all.py
+py --list
+py -3.12 tools\full_run\run_all.py --help
+```
+
+Choose the installed Python version. The cloud rehearsal covers 3.12 and 3.13. From CMD, use double quotes around the route ID and paths, and use a caret at the end of each continued line.
+
+```cmd
+py -3.12 tools\full_run\run_all.py --skip-tests ^
+  --rules "%LUNA_MARKET_RULES_PATH%" --cycle "%LUNA_PAPER_ROUTE_ID%" ^
+  --recordings "recordings\rest" --coverage-format rest ^
+  --coverage-span-ms %LUNA_CAPTURE_START_MS% %LUNA_CAPTURE_END_MS% 5000
+```
+
+Set the variables to the selected rules file, route, and numeric Unix millisecond bounds. The `Report:` line gives the ZIP path inside `full_run_out`.
+
 ## Outcome
 
 - **Session verdict** (Passed, Failed, or Pending)

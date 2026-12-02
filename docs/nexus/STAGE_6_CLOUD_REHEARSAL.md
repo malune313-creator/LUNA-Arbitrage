@@ -5,7 +5,7 @@
 | Field | Value |
 | --- | --- |
 | Date and environment | 2026-12-01, isolated Codex Cloud state, Python 3.12.14 and 3.13.5 |
-| Candidate | [PR #15](https://github.com/malune313-creator/LUNA-Arbitrage/pull/15), latest source tested `fc9fd5526b03e9ab2fabe2fa878624ef2554456b` |
+| Candidate | [PR #15](https://github.com/malune313-creator/LUNA-Arbitrage/pull/15), latest source tested `59add49e77d030af58b6d5096e33bd39ec3cef16` |
 | Input | Five synthetic REST snapshots, five markets, fixed receive timestamps and synthetic rules |
 | Cycle | Four legs, using the service default. The fixture includes BTCIRT, BTCUSDT, ETHIRT, ETHUSDT and the USDTIRT reference |
 
@@ -21,7 +21,7 @@
 | Backup and restore | Passed in isolated cloud directories | Restoring the combined ledger and replaying the archived input preserved the trade and balances without adding a trade. |
 | Market readiness and target storage | Pending | Requires an isolated market session with advancing data, a trace on the market recording, and a backup restore on the target persistent storage. |
 | Latest cloud test suite | 664 passed on each Python version | Python 3.12.14 and 3.13.5 completed the offline subset including capture evidence packaging. The same 18 loopback cases were deselected because this environment blocks local socket creation. |
-| GitHub Actions | Pending | The latest jobs for `53349bd` ended before runner assignment and recorded no steps. [GitHub Actions](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46770031009) |
+| GitHub Actions | Pending | The jobs for `59add49` ended before runner assignment and recorded no steps. [GitHub Actions](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46777262269) |
 
 ## Trace and restore evidence
 
@@ -64,6 +64,12 @@ python -m compileall -q src tests
 If reporting only the tests affected by the cloud socket restriction, run `python -m pytest -q tests/test_mvp_web.py tests/test_recorder.py tests/test_ws_recorder.py`. Record the commit, Python version, and test summary.
 
 Use the [acceptance report template](STAGE_6_ACCEPTANCE_TEMPLATE.md) for the market session when the deferred inputs and host access are available.
+
+## Evidence package rehearsal
+
+The full-run command generated four evidence packages from the five synthetic REST snapshots, using the planned span `[1000000, 1005000)` and 1,000 ms windows. On both Python versions, complete synthetic rules exited 0 and the repository candidate rules exited 1. Each archive retained `coverage.json`, `report.json`, and `summary.md` and reported joint coverage of 5/5 for the synthetic input. The rules and capture hashes matched the input files in every run.
+
+The combined rehearsal archive `Luna-stage6-synthetic-rehearsal-59add49.zip` contains both inputs and results for Python 3.12.14 and 3.13.5. SHA-256 `be35c511ea733d75d10688c4d1aba7a21cc793126bbea4d7dab7374d84d75bed`.
 
 ## Report command portability
 
