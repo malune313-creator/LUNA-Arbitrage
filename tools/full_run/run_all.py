@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import zipfile
@@ -48,7 +49,7 @@ GATES = [
 
 
 def run_stage(name: str, args: list[str], timeout_s: int) -> dict:
-    env = {"PYTHONPATH": f"{ROOT / 'src'}:{ROOT}"}  # minimal environment, no inherited secrets
+    env = {"PYTHONPATH": os.pathsep.join((str(ROOT / "src"), str(ROOT)))}
     t0 = datetime.now(timezone.utc)
     try:
         proc = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout_s)

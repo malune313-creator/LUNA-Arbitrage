@@ -5,7 +5,7 @@
 | Field | Value |
 | --- | --- |
 | Date and environment | 2026-12-01, isolated Codex Cloud state, Python 3.12.14 and 3.13.5 |
-| Candidate | [PR #15](https://github.com/malune313-creator/LUNA-Arbitrage/pull/15), latest source tested `53349bde0d24e11b4b96ba24ca6e054545802e40` |
+| Candidate | [PR #15](https://github.com/malune313-creator/LUNA-Arbitrage/pull/15), latest source tested `fc9fd5526b03e9ab2fabe2fa878624ef2554456b` |
 | Input | Five synthetic REST snapshots, five markets, fixed receive timestamps and synthetic rules |
 | Cycle | Four legs, using the service default. The fixture includes BTCIRT, BTCUSDT, ETHIRT, ETHUSDT and the USDTIRT reference |
 
@@ -20,7 +20,7 @@
 | Decision trace | Passed on synthetic input | The dashboard trade handler returned one trade. Its receive timestamp mapped uniquely to raw JSONL record 3. Replay through that record regenerated the same trade and decision. |
 | Backup and restore | Passed in isolated cloud directories | Restoring the combined ledger and replaying the archived input preserved the trade and balances without adding a trade. |
 | Market readiness and target storage | Pending | Requires an isolated market session with advancing data, a trace on the market recording, and a backup restore on the target persistent storage. |
-| Latest cloud test suite | 662 passed on each Python version | Python 3.12 and 3.13 each completed the offline subset. The same 18 loopback cases were deselected after an earlier full run returned a local socket `PermissionError` on those cases. |
+| Latest cloud test suite | 664 passed on each Python version | Python 3.12.14 and 3.13.5 completed the offline subset including capture evidence packaging. The same 18 loopback cases were deselected because this environment blocks local socket creation. |
 | GitHub Actions | Pending | The latest jobs for `53349bd` ended before runner assignment and recorded no steps. [GitHub Actions](https://github.com/malune313-creator/LUNA-Arbitrage/actions/runs/46770031009) |
 
 ## Trace and restore evidence
@@ -64,3 +64,7 @@ python -m compileall -q src tests
 If reporting only the tests affected by the cloud socket restriction, run `python -m pytest -q tests/test_mvp_web.py tests/test_recorder.py tests/test_ws_recorder.py`. Record the commit, Python version, and test summary.
 
 Use the [acceptance report template](STAGE_6_ACCEPTANCE_TEMPLATE.md) for the market session when the deferred inputs and host access are available.
+
+## Report command portability
+
+The full-run command builds its module search path with the operating system's path separator. The offline subset passed with this change on Python 3.12.14 and 3.13.5 in Linux. Windows execution and Python 3.15 remain unverified.
